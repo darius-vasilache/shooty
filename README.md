@@ -90,10 +90,18 @@ Shooty is built so that **your location history never leaves your devices**.
 - Reports move only the way you choose: AirDrop, USB, SD card, or a direct local-network transfer.
 - Maps and place names come from offline data bundled with the app or downloaded only when you ask.
 
-## Platforms
+## Download
 
-- 📱 **Phone:** iOS and Android
-- 💻 **Desktop:** macOS and Windows
+Get Shooty Desktop from [**Releases**](https://github.com/darius-vasilache/shooty/releases):
+
+| | |
+|---|---|
+| 🍎 **macOS** 12+ | `.dmg` for Apple chips (`arm64`) or Intel (`x64`) |
+| 🪟 **Windows** 10/11 | `.exe` installer (`x64` or `arm64`), in English or Romanian |
+
+The apps aren't signed with paid certificates yet, so the first launch needs one extra click. The release page explains how.
+
+The phone app for iOS and Android is coming next.
 
 ## Project structure
 
@@ -121,7 +129,7 @@ pnpm demo ~/Desktop/shooty-demo   # generate a demo shoot (needs ImageMagick)
 pnpm test
 ```
 
-See [apps/desktop/README.md](apps/desktop/README.md) for a walkthrough.
+See [apps/desktop/README.md](apps/desktop/README.md) for a walkthrough and [docs/RELEASING.md](docs/RELEASING.md) for building installers and publishing a release.
 
 ## Roadmap
 

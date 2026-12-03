@@ -13,18 +13,18 @@
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
-    "dist:mac": "electron-vite build && electron-builder --mac",
-    "dist:win": "electron-vite build && electron-builder --win",
+    "dist:mac": "electron-vite build && electron-builder --mac --publish never",
+    "dist:win": "electron-vite build && electron-builder --win --publish never",
     "demo": "node scripts/make-demo.mjs"
   },
   "dependencies": {
-    "@shooty/core": "workspace:*",
-    "@shooty/design-tokens": "workspace:*",
     "exiftool-vendored": "^39.4.0",
     "zxing-wasm": "^3.1.8"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.3.0",
+    "@shooty/core": "workspace:*",
+    "@shooty/design-tokens": "workspace:*",
     "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
@@ -43,8 +43,11 @@
   "build": {
     "appId": "app.shooty.desktop",
     "productName": "Shooty",
+    "copyright": "Copyright © Shooty contributors. GPL-3.0. Made in Romania.",
+    "artifactName": "Shooty-${version}-${os}-${arch}.${ext}",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "out/**",
@@ -56,14 +59,83 @@
     ],
     "mac": {
       "category": "public.app-category.photography",
+      "icon": "build/icon.png",
       "target": [
-        "dmg"
-      ]
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "minimumSystemVersion": "12.0"
+    },
+    "dmg": {
+      "title": "Shooty ${version}",
+      "contents": [
+        {
+          "x": 150,
+          "y": 190
+        },
+        {
+          "x": 390,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 380
+      }
     },
     "win": {
+      "icon": "build/icon.ico",
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
       ]
-    }
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "en_US",
+        "ro_RO"
+      ],
+      "displayLanguageSelector": false,
+      "license": "../../LICENSE",
+      "shortcutName": "Shooty",
+      "uninstallDisplayName": "Shooty",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage"
+      ],
+      "category": "Graphics",
+      "executableName": "shooty"
+    },
+    "publish": null
+  },
+  "author": {
+    "name": "Shooty contributors"
+  },
+  "homepage": "https://github.com/darius-vasilache/shooty",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/darius-vasilache/shooty.git",
+    "directory": "apps/desktop"
   }
 }

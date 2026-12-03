@@ -63,6 +63,6 @@ pnpm --filter @shooty/desktop build
 
 ## Packaging
 
-`pnpm --filter @shooty/desktop dist:mac` and `dist:win` build unsigned installers with electron-builder.
+`pnpm --filter @shooty/desktop dist:mac` builds `.dmg` files (Apple chip and Intel) on a Mac, and `dist:win` builds the `.exe` installer on Windows. Pushing a `v*` tag builds both on GitHub Actions and attaches them to a draft release: see [docs/RELEASING.md](../../docs/RELEASING.md).
 
-This is not verified yet: signing and notarization come later.
+The icon lives in [`build/`](build/). Signing with paid certificates comes later; until then macOS builds are ad-hoc signed and Windows builds are unsigned.

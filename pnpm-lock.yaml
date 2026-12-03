@@ -10,12 +10,6 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@shooty/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@shooty/design-tokens':
-        specifier: workspace:*
-        version: link:../../packages/design-tokens
       exiftool-vendored:
         specifier: ^39.4.0
         version: 39.4.0
@@ -26,6 +20,12 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
+      '@shooty/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@shooty/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -85,7 +85,11 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
 
-  packages/design-tokens: {}
+  packages/design-tokens:
+    devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
 packages:
 

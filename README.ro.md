@@ -91,10 +91,18 @@ Shooty e construit astfel încât **istoricul locațiilor tale să nu părăseas
 - Rapoartele se mută doar cum alegi tu: AirDrop, USB, card SD sau transfer direct în rețeaua locală.
 - Hărțile și numele locurilor vin din date offline incluse în aplicație sau descărcate doar când ceri tu.
 
-## Platforme
+## Descărcare
 
-- 📱 **Telefon:** iOS și Android
-- 💻 **Calculator:** macOS și Windows
+Descarcă Shooty Desktop din [**Releases**](https://github.com/darius-vasilache/shooty/releases):
+
+| | |
+|---|---|
+| 🍎 **macOS** 12+ | `.dmg` pentru cip Apple (`arm64`) sau Intel (`x64`) |
+| 🪟 **Windows** 10/11 | installer `.exe` (`x64` sau `arm64`), în engleză sau română |
+
+Aplicațiile nu sunt încă semnate cu certificate plătite, așa că la prima pornire e nevoie de un clic în plus. Pagina release-ului explică cum.
+
+Aplicația de telefon pentru iOS și Android urmează.
 
 ## Structura proiectului
 
@@ -122,7 +130,7 @@ pnpm demo ~/Desktop/shooty-demo   # generează o filmare demo (are nevoie de Ima
 pnpm test
 ```
 
-Pașii detaliați (în engleză) sunt în [apps/desktop/README.md](apps/desktop/README.md).
+Pașii detaliați (în engleză) sunt în [apps/desktop/README.md](apps/desktop/README.md), iar construirea installerelor și publicarea unui release în [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Plan
 
