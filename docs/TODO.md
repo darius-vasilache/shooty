@@ -63,10 +63,29 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 ## Event types
 
 - [ ] Full manager, not just "Import": list of types on the left, editor on the right.
-- [ ] Editor fields: name, description, icon, places (with or without coordinates and radius), grouping defaults, output defaults (folder layout, folders / bins / both, write GPS).
+- [ ] Editor fields: name, description, how you work (alone / team), icon, places (with or without coordinates and radius), grouping defaults, output defaults (folder layout, folders / bins / both, program, write GPS).
+- [ ] QR panel: square frame, code centred in it.
 - [ ] Actions: new, duplicate, delete, export `.shooty-preset`, import.
 - [ ] Same editor in the phone app.
 - [ ] PC → phone, offline: "Send to phone" shows a QR code with the preset; the phone scans it. Phone → PC: a report already carries its event; offer "Save as event type".
+
+## Output: which editor
+
+- [ ] "Bins" needs a target program. Output setting **Program**: DaVinci Resolve, Premiere Pro, Lightroom Classic (in Lightroom bins become collections). Stored in the event type and in Settings › defaults; shown only when output is "Bins" or "Both".
+- [ ] Generate what that program imports: Resolve script or plan file, Premiere XML, Lightroom collections and XMP.
+
+## Working alone or as a team
+
+- [ ] **How you work: Alone / Team**, per event type, chosen again in step 1 (Session).
+  - Alone: one folder list and one report, no "Shooter" level in the folder layout, no shooter labels in the UI.
+  - Team: one block per shooter (folders + report), "Shooter" level available in the layout, shooter shown on clocks and in the photo viewer.
+- [ ] Two shooters with the **same camera model**: never tell cameras apart by model.
+  1. Body serial number from metadata (already part of the camera key; Canon also writes an internal serial).
+  2. If a file has no serial (some video files): the shooter whose folder it came from.
+  3. "Owner name" / Artist set in the camera menu, if present.
+  4. Still ambiguous (both shooters' cards copied into one folder): ask once, showing the two cameras with sample photos and file number ranges.
+  - Show the shooter next to each camera in Clocks so two "Canon EOS R6" rows read "Canon EOS R6 · Ana" and "Canon EOS R6 · Mihai".
+  - Remind shooters to set "Owner name" in the camera; the phone app can show this tip when a team session starts.
 
 ## Cameras and sources
 
