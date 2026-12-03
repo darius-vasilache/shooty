@@ -120,10 +120,10 @@ shooty/
 
 ## Dezvoltare
 
-Ai nevoie de Node.js 20+. pnpm vine cu Node, prin Corepack.
+Ai nevoie de Node.js 22+ și pnpm (`npm install -g pnpm`).
 
 ```bash
-corepack enable
+npm install -g pnpm
 pnpm install
 pnpm desktop                      # pornește aplicația de PC
 pnpm demo ~/Desktop/shooty-demo   # generează o filmare demo (are nevoie de ImageMagick)

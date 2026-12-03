@@ -119,10 +119,10 @@ shooty/
 
 ## Development
 
-Requires Node.js 20+. pnpm comes with Node through Corepack.
+Requires Node.js 22+ and pnpm (`npm install -g pnpm`).
 
 ```bash
-corepack enable
+npm install -g pnpm
 pnpm install
 pnpm desktop                      # run the desktop app
 pnpm demo ~/Desktop/shooty-demo   # generate a demo shoot (needs ImageMagick)

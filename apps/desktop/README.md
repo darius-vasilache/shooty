@@ -6,10 +6,10 @@ Reads your card folders and the `.shooty` reports from the phone, shows where ev
 
 ## Run it
 
-Requirements: [Node.js](https://nodejs.org) 20 or newer. pnpm comes with Node through Corepack.
+Requirements: [Node.js](https://nodejs.org) 22 or newer, and pnpm (`npm install -g pnpm`).
 
 ```bash
-corepack enable
+npm install -g pnpm
 pnpm install
 pnpm desktop
 ```
