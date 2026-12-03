@@ -8,14 +8,15 @@
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "pnpm electron:ensure && electron-vite dev",
     "build": "electron-vite build",
-    "start": "electron-vite preview",
+    "start": "pnpm electron:ensure && electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "dist:mac": "electron-vite build && electron-builder --mac --publish never",
     "dist:win": "electron-vite build && electron-builder --win --publish never",
-    "demo": "node scripts/make-demo.mjs"
+    "demo": "node scripts/make-demo.mjs",
+    "electron:ensure": "node -e \"require('electron')\""
   },
   "dependencies": {
     "exiftool-vendored": "^39.4.0",

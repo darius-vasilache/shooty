@@ -3,7 +3,8 @@ packages:
   - "apps/*"
   - "plugins/*"
 
-# Dependencies allowed to run install scripts (electron downloads its binary).
+# Dependencies allowed to run install scripts. Electron 45+ downloads its
+# binary on first use instead (see "electron:ensure" in apps/desktop).
 onlyBuiltDependencies:
   - electron
   - esbuild
