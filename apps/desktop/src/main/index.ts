@@ -1,0 +1,219 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
+import { ExifTool } from "exiftool-vendored";
+import { parseReport, parseReportJson, ReportError, type Report } from "@shooty/core";
+import type {
+  ApplyRequest,
+  AppSettings,
+  LoadedReport,
+  Progress,
+  ScanRequest,
+  ScannedMedia,
+} from "../shared/types.js";
+import { applyMoves, undoJournal, type PlannedMove } from "./apply.js";
+import { createQrDecoder } from "./qr.js";
+import { scan, type MediaRecord } from "./scan.js";
+import { loadSettings, sanitize, saveSettings } from "./settings.js";
+import { createThumbnailer } from "./thumbs.js";
+
+const THUMB_SCHEME = "shooty-thumb";
+const devServer = process.env.ELECTRON_RENDERER_URL;
+const here = fileURLToPath(new URL(".", import.meta.url));
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+
+if (!app.requestSingleInstanceLock()) app.quit();
+
+const exiftool = new ExifTool({ taskTimeoutMillis: 60_000 });
+const decodeQr = createQrDecoder();
+
+/**
+ * The renderer is never trusted with paths it made up: it can only act on
+ * folders the user picked in a system dialog and files found by the last scan.
+ */
+const allowedFolders = new Set<string>();
+const journals = new Set<string>();
+let records = new Map<string, MediaRecord>();
+let thumbCache = "";
+let thumbnailer: ReturnType<typeof createThumbnailer> | undefined;
+let settingsPath = "";
+let window: BrowserWindow | undefined;
+
+const sendProgress = (progress: Progress) => window?.webContents.send("progress", progress);
+const allow = (paths: string[]) => paths.forEach((p) => allowedFolders.add(resolve(p)));
+const isAllowed = (path: string) => allowedFolders.has(resolve(path));
+
+function createWindow(): void {
+  const isMac = process.platform === "darwin";
+  window = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1080,
+    minHeight: 680,
+    show: false,
+    backgroundColor: "#0A0A0C",
+    title: "Shooty",
+    titleBarStyle: isMac ? "hiddenInset" : "hidden",
+    ...(isMac ? { trafficLightPosition: { x: 18, y: 18 } } : { titleBarOverlay: { color: "#0A0A0C", symbolColor: "#A0A0AB", height: 52 } }),
+    webPreferences: {
+      preload: join(here, "../preload/index.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+  window.once("ready-to-show", () => window?.show());
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event, url) => {
+    if (!devServer || !url.startsWith(devServer)) event.preventDefault();
+  });
+  if (devServer) void window.loadURL(devServer);
+  else void window.loadFile(join(here, "../renderer/index.html"));
+}
+
+function lockDownNetwork(): void {
+  // Offline by design: the app never talks to the internet. In development the
+  // only allowed origin is the local Vite server.
+  const devOrigin = devServer ? new URL(devServer).origin : undefined;
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] },
+    (details, callback) => {
+      const ok = devOrigin !== undefined && new URL(details.url).origin.replace(/^ws/, "http") === devOrigin;
+      callback({ cancel: !ok });
+    },
+  );
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+}
+
+function registerThumbnails(): void {
+  protocol.handle(THUMB_SCHEME, async (request) => {
+    const id = new URL(request.url).pathname.replace(/^\//, "");
+    const record = records.get(id);
+    if (!record || record.kind !== "photo" || !thumbnailer) return new Response(null, { status: 404 });
+    const jpeg = await thumbnailer.get(id, record.path);
+    if (!jpeg) return new Response(null, { status: 404 });
+    return new Response(new Uint8Array(jpeg), {
+      headers: { "content-type": "image/jpeg", "cache-control": "max-age=3600" },
+    });
+  });
+}
+
+const reportError = (error: unknown): string =>
+  error instanceof ReportError
+    ? error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).slice(0, 3).join("; ")
+    : error instanceof Error
+      ? error.message
+      : String(error);
+
+function registerIpc(): void {
+  ipcMain.handle("settings:get", () => loadSettings(settingsPath));
+  ipcMain.handle("settings:set", async (_e, patch: Partial<AppSettings>) => {
+    const next = sanitize({ ...(await loadSettings(settingsPath)), ...patch });
+    await saveSettings(settingsPath, next);
+    return next;
+  });
+  ipcMain.handle("system:languages", () => app.getPreferredSystemLanguages());
+
+  ipcMain.handle("dialog:folders", async () => {
+    const result = await dialog.showOpenDialog(window!, { properties: ["openDirectory", "multiSelections"] });
+    allow(result.filePaths);
+    return result.filePaths;
+  });
+  ipcMain.handle("dialog:destination", async () => {
+    const result = await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"] });
+    allow(result.filePaths);
+    return result.filePaths[0] ?? null;
+  });
+  ipcMain.handle("dialog:reports", async (): Promise<LoadedReport[]> => {
+    const result = await dialog.showOpenDialog(window!, {
+      properties: ["openFile", "multiSelections"],
+      filters: [{ name: "Shooty report", extensions: ["shooty", "json"] }],
+    });
+    return Promise.all(
+      result.filePaths.map(async (path) => {
+        try {
+          return { path, fileName: basename(path), report: parseReportJson(await readFile(path, "utf8")) };
+        } catch (error) {
+          return { path, fileName: basename(path), error: reportError(error) };
+        }
+      }),
+    );
+  });
+
+  ipcMain.handle("scan", async (_e, request: ScanRequest) => {
+    for (const operator of request.operators) {
+      for (const folder of operator.folders) if (!isAllowed(folder)) throw new Error(`Folder not allowed: ${folder}`);
+    }
+    // Reports come back from the renderer: validate them again.
+    const reports: Record<string, Report[]> = {};
+    for (const [id, list] of Object.entries(request.reports)) reports[id] = list.map((r) => parseReport(r));
+
+    const out = await scan(request.operators, reports, { exiftool, decodeQr, onProgress: sendProgress });
+    records = new Map(out.records.map((r) => [r.id, r]));
+    if (thumbCache) await rm(thumbCache, { recursive: true, force: true });
+    thumbCache = await mkdtemp(join(tmpdir(), "shooty-thumbs-"));
+    thumbnailer = createThumbnailer(
+      exiftool,
+      (jpeg) => {
+        const image = nativeImage.createFromBuffer(Buffer.from(jpeg));
+        if (image.isEmpty()) return null;
+        return image.resize({ width: 480, quality: "good" }).toJPEG(82);
+      },
+      thumbCache,
+    );
+    const media: ScannedMedia[] = out.records.map(({ path: _path, sidecars: _sidecars, ...rest }) => rest);
+    return { media, syncs: out.syncs, errors: out.errors };
+  });
+
+  ipcMain.handle("apply", async (_e, request: ApplyRequest) => {
+    if (!isAllowed(request.destination)) throw new Error("Destination not allowed");
+    const moves: PlannedMove[] = request.moves.map((m) => {
+      const record = records.get(m.mediaId);
+      if (!record) throw new Error(`Unknown media ${m.mediaId}`);
+      const gps =
+        request.writeGps && record.kind === "photo" && !record.hasGps && m.gps && Math.abs(m.gps.lat) <= 90 && Math.abs(m.gps.lon) <= 180
+          ? m.gps
+          : undefined;
+      return { source: record.path, sidecars: record.sidecars, segments: m.segments, ...(gps ? { gps } : {}) };
+    });
+    const result = await applyMoves(request.destination, moves, { exiftool, onProgress: sendProgress });
+    journals.add(result.journalPath);
+    return result;
+  });
+
+  ipcMain.handle("undo", async (_e, journalPath: string) => {
+    if (!journals.has(journalPath)) throw new Error("Unknown journal");
+    return undoJournal(journalPath, { exiftool, onProgress: sendProgress });
+  });
+
+  ipcMain.handle("reveal", async (_e, path: string) => {
+    if (!isAllowed(path)) throw new Error("Path not allowed");
+    await shell.openPath(path);
+  });
+}
+
+void app.whenReady().then(() => {
+  settingsPath = join(app.getPath("userData"), "settings.json");
+  lockDownNetwork();
+  registerThumbnails();
+  registerIpc();
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+app.on("will-quit", () => {
+  void exiftool.end();
+  if (thumbCache) void rm(thumbCache, { recursive: true, force: true });
+});

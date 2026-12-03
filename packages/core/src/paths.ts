@@ -7,6 +7,15 @@
  */
 export type TemplateVars = Record<string, string | number | undefined>;
 
+/** Tokens a folder template may use. */
+export const TEMPLATE_TOKENS = ["date", "seq", "place", "operator", "camera"] as const;
+
+/** True if every `{token}` in the template is a known one. */
+export function isValidTemplate(template: string): boolean {
+  const known = new Set<string>(TEMPLATE_TOKENS);
+  return [...template.matchAll(/\{([a-zA-Z]+)(?::\d)?\}/g)].every((m) => known.has(m[1]!)) && template.trim().length > 0;
+}
+
 const TOKEN = /\{([a-zA-Z]+)(?::(\d))?\}/g;
 const ILLEGAL = /[<>:"/\\|?*\u0000-\u001f]/g;
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;

@@ -1,0 +1,104 @@
+import type { LatLon, LocalePreference, Report, SyncPoint, TimeBasis } from "@shooty/core";
+
+/** One person on the shoot, as set up on the first screen. */
+export interface OperatorSetup {
+  id: string;
+  name: string;
+  folders: string[];
+}
+
+export interface LoadedReport {
+  path: string;
+  fileName: string;
+  report?: Report;
+  error?: string;
+}
+
+/** A photo or clip found while scanning, as the renderer sees it. */
+export interface ScannedMedia {
+  id: string;
+  operatorId: string;
+  fileName: string;
+  kind: "photo" | "video";
+  clock: string;
+  captureTime: number;
+  timeBasis: TimeBasis;
+  /** Where the capture time came from; `file` means no camera metadata. */
+  timeSource: "metadata" | "file";
+  cameraLabel: string;
+  hasGps: boolean;
+  sizeBytes: number;
+}
+
+export interface FoundSync extends SyncPoint {
+  mediaId: string;
+  cameraLabel: string;
+}
+
+export interface ScanRequest {
+  operators: OperatorSetup[];
+  /** Reports per operator id, used to find QR syncs near recorded sync moments. */
+  reports: Record<string, Report[]>;
+}
+
+export interface ScanResult {
+  media: ScannedMedia[];
+  syncs: FoundSync[];
+  errors: Array<{ path: string; message: string }>;
+}
+
+export type ScanPhase = "listing" | "metadata" | "sync";
+
+export interface Progress {
+  phase: ScanPhase | "moving" | "undoing";
+  done: number;
+  total: number;
+}
+
+export interface MoveInstruction {
+  mediaId: string;
+  /** Folder path below the destination, already rendered from the template. */
+  segments: string[];
+  /** Position to write if the file has no GPS yet. */
+  gps?: LatLon;
+}
+
+export interface ApplyRequest {
+  destination: string;
+  writeGps: boolean;
+  moves: MoveInstruction[];
+}
+
+export interface ApplyResult {
+  journalPath: string;
+  destination: string;
+  moved: number;
+  gpsWritten: number;
+  failed: Array<{ fileName: string; message: string }>;
+}
+
+export interface UndoResult {
+  restored: number;
+  failed: Array<{ fileName: string; message: string }>;
+}
+
+export interface AppSettings {
+  locale: LocalePreference;
+}
+
+/** The API the preload script exposes on `window.shooty`. */
+export interface ShootyApi {
+  platform: NodeJS.Platform;
+  getSettings(): Promise<AppSettings>;
+  setSettings(settings: Partial<AppSettings>): Promise<AppSettings>;
+  systemLanguages(): Promise<string[]>;
+  pickFolders(): Promise<string[]>;
+  pickDestination(): Promise<string | null>;
+  pickReports(): Promise<LoadedReport[]>;
+  scan(request: ScanRequest): Promise<ScanResult>;
+  apply(request: ApplyRequest): Promise<ApplyResult>;
+  undo(journalPath: string): Promise<UndoResult>;
+  reveal(path: string): Promise<void>;
+  thumbnailUrl(mediaId: string): string;
+  onProgress(listener: (progress: Progress) => void): () => void;
+}

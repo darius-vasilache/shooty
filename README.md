@@ -8,7 +8,7 @@ An open-source, offline, privacy-first companion for photographers and videograp
 Your phone remembers *where* you were. Your computer sorts *what* you shot.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Status: early design](https://img.shields.io/badge/status-early%20design-orange)
+![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 ![Offline](https://img.shields.io/badge/works-100%25%20offline-success)
 
 **English** · [Română](README.ro.md)
@@ -17,7 +17,9 @@ Your phone remembers *where* you were. Your computer sorts *what* you shot.
 
 ---
 
-> **🚧 Shooty is in the design stage.** Nothing is usable yet. Read the [spec](docs/SPEC.md), open an issue, or star the repo to follow along.
+> **🚧 Early days.** The desktop app works with demo data; the phone app is next. Read the [spec](docs/SPEC.md), open an issue, or star the repo to follow along.
+
+![Shooty Desktop: review](docs/images/desktop-review-en.jpg)
 
 ## The problem
 
@@ -38,7 +40,7 @@ You come home with thousands of files named `DSC04821.ARW` and `C0153.MP4`, and 
                                              └──────────────────────────────┘
 ```
 
-1. **Before the shoot**, set up a session: predefined places ("Bride's home", "Church", "Main stage"), a grouping radius, how you want files organized.
+1. **Before the shoot**, pick an event type (*Wedding*, *Festival*, *Photo session*… or your own, with its name, icon, usual places and settings) and press Start.
 2. **During the shoot**, your phone quietly logs significant location changes in the background. You can also tap **Set current location** at any time.
 3. **Sync each camera** in seconds by photographing a live QR clock on your phone, or by pointing your phone at the camera's screen.
 4. **Log as you go**: drop markers and notes, flag good and bad takes, mark rough in and out points.
@@ -66,6 +68,7 @@ Wedding_2026-06-14/
 | 🗺️ **Offline maps** | OpenStreetMap region packs, no live tile requests |
 | ↩️ **Safe** | Preview before anything moves, never overwrites, full undo |
 | 🌐 **English & Romanian** | Pick your language in settings, or follow your device |
+| 🗓️ **Event types** | Saved setups with name, icon, usual places, grouping and folder layout. Pick one and press Start. Share them as files |
 
 ## Works with
 
@@ -96,29 +99,33 @@ Shooty is built so that **your location history never leaves your devices**.
 
 ```
 shooty/
-├── packages/core       # ✅ shared TypeScript: report format, clock sync, location grouping, i18n, telemetry schema
-├── apps/mobile         # React Native + Expo (iOS & Android)
-├── apps/desktop        # Electron (macOS & Windows)
+├── packages/core           # ✅ shared TypeScript: report format, clock sync, grouping, event types, i18n, telemetry
+├── packages/design-tokens  # ✅ colors, type, spacing, motion for every app
+├── apps/desktop            # ✅ Electron (macOS & Windows)
+├── apps/mobile             # React Native + Expo (iOS & Android)
 ├── plugins/resolve     # DaVinci Resolve (Lua)
 ├── plugins/premiere    # Premiere Pro (UXP)
 ├── plugins/lightroom   # Lightroom Classic (Lua)
 └── docs/               # spec and documentation
 ```
 
-Only `packages/core` exists so far; the rest is planned.
-
 ## Development
 
-Requires Node.js 20+ and [pnpm](https://pnpm.io).
+Requires Node.js 20+. pnpm comes with Node through Corepack.
 
 ```bash
+corepack enable
 pnpm install
+pnpm desktop                      # run the desktop app
+pnpm demo ~/Desktop/shooty-demo   # generate a demo shoot (needs ImageMagick)
 pnpm test
 ```
 
+See [apps/desktop/README.md](apps/desktop/README.md) for a walkthrough.
+
 ## Roadmap
 
-- [ ] **M1 — Photos**: phone logging + QR sync → desktop grouping, moving, geotagging
+- [ ] **M1 — Photos**: phone logging + QR sync → desktop grouping, moving, geotagging *(desktop ✅, phone next)*
 - [ ] **M2 — Video**: video metadata, QR sync in clips, Premiere XML, Resolve script
 - [ ] **M3 — Logging**: markers, notes, in/out, good/bad in Resolve, Premiere and Lightroom
 - [ ] **M4 — Teams & comfort**: multiple operators, local Wi-Fi transfer, screen OCR, offline maps

@@ -8,7 +8,7 @@ Un instrument open source, offline și care îți respectă intimitatea, pentru 
 Telefonul ține minte *unde* ai fost. Calculatorul sortează *ce* ai filmat.
 
 [![Licență: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Status: în design](https://img.shields.io/badge/status-early%20design-orange)
+![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 ![Offline](https://img.shields.io/badge/works-100%25%20offline-success)
 
 [English](README.md) · **Română**
@@ -17,7 +17,9 @@ Telefonul ține minte *unde* ai fost. Calculatorul sortează *ce* ai filmat.
 
 ---
 
-> **🚧 Shooty este în faza de design.** Încă nu poate fi folosit. Citește [specificația](docs/SPEC.md) (în engleză), deschide un issue sau dă-i o stea ca să urmărești proiectul.
+> **🚧 E abia la început.** Aplicația de PC merge cu date demo; urmează aplicația de telefon. Citește [specificația](docs/SPEC.md) (în engleză), deschide un issue sau dă-i o stea ca să urmărești proiectul.
+
+![Shooty Desktop: verificare](docs/images/desktop-review-ro.jpg)
 
 ## Problema
 
@@ -39,7 +41,7 @@ Vii acasă cu mii de fișiere numite `DSC04821.ARW` și `C0153.MP4` și pierzi p
                                              └──────────────────────────────┘
 ```
 
-1. **Înainte de filmare**, configurezi sesiunea: locații predefinite („Acasă la mireasă”, „Biserica”, „Scena principală”), raza de grupare și cum vrei să fie organizate fișierele.
+1. **Înainte de filmare**, alegi tipul de eveniment (*Nuntă*, *Festival*, *Ședință foto*… sau unul al tău, cu nume, iconiță, locațiile obișnuite și setări) și apeși Start.
 2. **În timpul filmării**, telefonul notează discret, în fundal, schimbările importante de locație. Oricând poți apăsa și **Alege locația curentă**.
 3. **Sincronizezi fiecare cameră** în câteva secunde: fotografiezi un QR cu ora exactă de pe telefon sau îndrepți telefonul spre ecranul camerei.
 4. **Notezi din mers**: markere și notițe, take-uri bune și proaste, puncte aproximative de in și out.
@@ -67,6 +69,7 @@ Nunta_2026-06-14/
 | 🗺️ **Hărți offline** | Pachete de regiuni OpenStreetMap, fără cereri live către servere de hărți |
 | ↩️ **În siguranță** | Previzualizare înainte de orice mutare, nu suprascrie nimic, undo complet |
 | 🌐 **Engleză și română** | Alegi limba din setări sau o lași pe cea a dispozitivului |
+| 🗓️ **Tipuri de evenimente** | Configurări salvate cu nume, iconiță, locații obișnuite, grupare și structura folderelor. Alegi una și apeși Start. Le poți partaja ca fișiere |
 
 ## Compatibil cu
 
@@ -97,29 +100,33 @@ Shooty e construit astfel încât **istoricul locațiilor tale să nu părăseas
 
 ```
 shooty/
-├── packages/core       # ✅ TypeScript comun: formatul raportului, sincronizare, grupare, traduceri, statistici
-├── apps/mobile         # React Native + Expo (iOS și Android)
-├── apps/desktop        # Electron (macOS și Windows)
+├── packages/core           # ✅ TypeScript comun: raport, sincronizare, grupare, tipuri de evenimente, traduceri, statistici
+├── packages/design-tokens  # ✅ culori, fonturi, spațieri, animații pentru toate aplicațiile
+├── apps/desktop            # ✅ Electron (macOS și Windows)
+├── apps/mobile             # React Native + Expo (iOS și Android)
 ├── plugins/resolve     # DaVinci Resolve (Lua)
 ├── plugins/premiere    # Premiere Pro (UXP)
 ├── plugins/lightroom   # Lightroom Classic (Lua)
 └── docs/               # specificație și documentație
 ```
 
-Deocamdată există doar `packages/core`; restul e planificat.
-
 ## Dezvoltare
 
-Ai nevoie de Node.js 20+ și [pnpm](https://pnpm.io).
+Ai nevoie de Node.js 20+. pnpm vine cu Node, prin Corepack.
 
 ```bash
+corepack enable
 pnpm install
+pnpm desktop                      # pornește aplicația de PC
+pnpm demo ~/Desktop/shooty-demo   # generează o filmare demo (are nevoie de ImageMagick)
 pnpm test
 ```
 
+Pașii detaliați (în engleză) sunt în [apps/desktop/README.md](apps/desktop/README.md).
+
 ## Plan
 
-- [ ] **M1 — Poze**: notițe pe telefon + sincronizare QR → grupare, mutare și geotagging pe calculator
+- [ ] **M1 — Poze**: notițe pe telefon + sincronizare QR → grupare, mutare și geotagging pe calculator *(PC ✅, urmează telefonul)*
 - [ ] **M2 — Video**: metadata video, sincronizare QR în clipuri, XML pentru Premiere, script pentru Resolve
 - [ ] **M3 — Notițe**: markere, notițe, in/out, good/bad în Resolve, Premiere și Lightroom
 - [ ] **M4 — Echipe și confort**: mai mulți operatori, transfer pe Wi-Fi local, citirea ecranului camerei, hărți offline

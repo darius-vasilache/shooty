@@ -97,6 +97,26 @@ export const logEventSchema = z.object({
 });
 export type LogEvent = z.infer<typeof logEventSchema>;
 
+/** The event type the session was started from (see presets). Kept small and self-contained. */
+export const reportEventSchema = z.object({
+  presetId: z.string().max(64).optional(),
+  name: label,
+  icon: z.string().max(32).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+  /** Default output settings for the desktop app (folder template, folders/bins, GPS). */
+  output: z
+    .object({
+      template: z.string().max(200).optional(),
+      mode: z.enum(["folders", "bins", "both"]).optional(),
+      writeGps: z.boolean().optional(),
+    })
+    .optional(),
+});
+export type ReportEvent = z.infer<typeof reportEventSchema>;
+
 export const reportSchema = z
   .object({
     format: z.literal(REPORT_FORMAT),
@@ -112,6 +132,7 @@ export const reportSchema = z
       platform: z.enum(["ios", "android"]),
     }),
     operator: z.object({ name: label }).optional(),
+    event: reportEventSchema.optional(),
     settings: settingsSchema.partial().default({}),
     places: z.array(placeSchema).default([]),
     track: z.array(trackPointSchema).default([]),

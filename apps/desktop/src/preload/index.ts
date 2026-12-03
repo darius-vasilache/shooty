@@ -1,0 +1,24 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { Progress, ShootyApi } from "../shared/types.js";
+
+const api: ShootyApi = {
+  platform: process.platform,
+  getSettings: () => ipcRenderer.invoke("settings:get"),
+  setSettings: (settings) => ipcRenderer.invoke("settings:set", settings),
+  systemLanguages: () => ipcRenderer.invoke("system:languages"),
+  pickFolders: () => ipcRenderer.invoke("dialog:folders"),
+  pickDestination: () => ipcRenderer.invoke("dialog:destination"),
+  pickReports: () => ipcRenderer.invoke("dialog:reports"),
+  scan: (request) => ipcRenderer.invoke("scan", request),
+  apply: (request) => ipcRenderer.invoke("apply", request),
+  undo: (journalPath) => ipcRenderer.invoke("undo", journalPath),
+  reveal: (path) => ipcRenderer.invoke("reveal", path),
+  thumbnailUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}`,
+  onProgress: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, progress: Progress) => listener(progress);
+    ipcRenderer.on("progress", handler);
+    return () => ipcRenderer.removeListener("progress", handler);
+  },
+};
+
+contextBridge.exposeInMainWorld("shooty", api);

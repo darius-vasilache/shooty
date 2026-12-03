@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { cameraIdentity, captureTime, parseExifDate } from "../src/main/metadata.js";
+import { safeTargetDir, uniquePath } from "../src/main/apply.js";
+import { syncCandidates } from "../src/main/sync.js";
+
+describe("parseExifDate", () => {
+  it("keeps zone-less times naive", () => {
+    expect(parseExifDate("2026:06:14 10:08:00")).toEqual({ time: Date.UTC(2026, 5, 14, 10, 8), basis: "naive-local" });
+  });
+
+  it("applies sub-seconds and zones", () => {
+    expect(parseExifDate("2026:06:14 10:08:00.045+03:00")).toEqual({
+      time: Date.UTC(2026, 5, 14, 7, 8, 0, 45),
+      basis: "utc",
+    });
+    expect(parseExifDate("2026:06:14 10:08:00", "-05:00")!.time).toBe(Date.UTC(2026, 5, 14, 15, 8));
+    expect(parseExifDate("2026:06:14 10:08:00Z")!.basis).toBe("utc");
+  });
+
+  it("rejects empty camera dates", () => {
+    expect(parseExifDate("0000:00:00 00:00:00")).toBeNull();
+    expect(parseExifDate(undefined)).toBeNull();
+    expect(parseExifDate("yesterday")).toBeNull();
+  });
+});
+
+describe("captureTime", () => {
+  it("prefers the original capture time for photos", () => {
+    const t = captureTime({ DateTimeOriginal: "2026:06:14 10:00:00", CreateDate: "2026:06:14 11:00:00" }, "photo");
+    expect(t).toEqual({ time: Date.UTC(2026, 5, 14, 10), basis: "naive-local", source: "metadata" });
+  });
+
+  it("reads QuickTime CreateDate as UTC for video, and zoned dates first", () => {
+    expect(captureTime({ CreateDate: "2026:06:14 07:00:00" }, "video")!.basis).toBe("utc");
+    expect(
+      captureTime({ CreationDateValue: "2026:06:14 10:00:00+03:00", CreateDate: "2026:06:14 09:00:00" }, "video")!.time,
+    ).toBe(Date.UTC(2026, 5, 14, 7));
+  });
+
+  it("falls back to the file date", () => {
+    expect(captureTime({ FileModifyDate: "2026:06:14 10:00:00+03:00" }, "photo")!.source).toBe("file");
+  });
+});
+
+describe("cameraIdentity", () => {
+  it("builds a stable key and a short label", () => {
+    expect(cameraIdentity({ Make: "SONY", Model: "ILCE-7M4", SerialNumber: 4012345 })).toEqual({
+      key: "SONY ILCE-7M4#4012345",
+      label: "SONY ILCE-7M4 ·2345",
+    });
+    expect(cameraIdentity({ Make: "Canon", Model: "Canon EOS R6", InternalSerialNumber: "XYZ" }).label).toBe("Canon EOS R6 ·XYZ");
+    expect(cameraIdentity({})).toEqual({ key: "#?", label: "" });
+  });
+});
+
+describe("safeTargetDir", () => {
+  it("keeps targets inside the destination", () => {
+    expect(safeTargetDir("/d", ["01 - Home"])).toBe("/d/01 - Home");
+    expect(safeTargetDir("/d", ["..", "x"])).toBe("/d/x");
+    expect(safeTargetDir("/d", ["../../etc"])).toBe("/d/..-..-etc");
+  });
+});
+
+describe("uniquePath", () => {
+  it("adds a counter while the name is taken", () => {
+    const taken = new Set(["/d/IMG.CR3", "/d/IMG (2).CR3"]);
+    expect(uniquePath("/d", "IMG.CR3", (p) => taken.has(p))).toBe("/d/IMG (3).CR3");
+  });
+});
+
+describe("syncCandidates", () => {
+  const photo = (id: string, minutes: number, clock = "cam") => ({
+    id,
+    operatorId: "op",
+    kind: "photo" as const,
+    clock,
+    captureTime: minutes * 60_000,
+    timeBasis: "utc" as const,
+  });
+
+  it("checks each camera's first and last shots and those near a recorded QR sync", () => {
+    const media = Array.from({ length: 100 }, (_, i) => photo(`p${i}`, i * 10));
+    const report = { utcOffsetMinutes: 0, sessionId: "s", syncs: [{ method: "qr", id: "q", t: 500 * 60_000 }] };
+    const ids = syncCandidates(media, { op: [report as never] }).map((m) => m.id);
+    expect(ids).toContain("p0");
+    expect(ids).toContain("p99");
+    expect(ids).toContain("p50");
+    expect(ids).not.toContain("p30");
+  });
+});

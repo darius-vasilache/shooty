@@ -1,4 +1,4 @@
-# Shooty — Product & Technical Spec (draft v0.4)
+# Shooty — Product & Technical Spec (draft v0.5)
 
 > Living document. Open questions are listed at the end.
 
@@ -49,7 +49,21 @@ Configure session      →  Start GPS tracking          →   Import cards into 
 
 ## 3. Phone app
 
-### 3.1 Pre-shoot setup (per session; savable presets)
+### 3.1 Event types (presets) and pre-shoot setup
+
+**Event types** are saved setups. The user picks one and presses **Start**; everything below is pre-filled. Defined in `packages/core/src/presets.ts`.
+
+- **Identity:** name, description, icon (from a fixed set each app maps to its own icons), color.
+- **Usual places:**
+  - with coordinates, they match by position (a studio, a regular venue);
+  - without coordinates, they are **quick-pick buttons** for "Set current location" ("Ceremony", "Reception").
+- **Grouping settings:** radius, minimum stop, burst size, transit policy.
+- **Output defaults** for the desktop app: folder template, folders / bins / both, write GPS.
+- **Built in:** *Wedding*, *Festival*, *Photo session*, *Corporate event*, *Travel / vlog* (localized). They can be duplicated and edited as the user's own.
+- **Sharing:** `.shooty-preset` files, offline, like reports.
+- **Recorded:** the report records the event it was started from (`event`), so the desktop app shows it and uses its output defaults.
+
+Each session can still adjust these settings before Start:
 
 - **Predefined places** (optional): name + point on map + radius, e.g. "Bride's home", "Church", "Venue", "Forest".
 - **Auto-grouping radius**: default ~200 m, adjustable.
