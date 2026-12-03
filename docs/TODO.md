@@ -69,6 +69,26 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 - [ ] Same editor in the phone app.
 - [ ] PC → phone, offline: "Send to phone" shows a QR code with the preset; the phone scans it. Phone → PC: a report already carries its event; offer "Save as event type".
 
+## Feedback from the first real test (Canon EOS R, 132 photos, Windows)
+
+- [ ] **Bug:** a warning showed an internal id (`409bb909-5cf0-…`) instead of the shooter's name ("no phone report for …"). Use the shooter's label, and "Shooter 1" when unnamed.
+- [ ] **Bug:** the folder layout example lost the last letter's diacritic ("Locație necunoscuta"). Check Unicode normalisation (NFC) of path segments and Tiny5 glyph coverage.
+- [ ] **Legibility:** the face choice is right but small Tiny5 labels are hard to read. Make labels bigger (13–14 px), keep Tiny5 for short labels and numbers only, and use Inter for anything longer than two or three words (sync status, warnings, hints).
+- [ ] **Setup footer mixes two faces** in one block (Inter sentence + Tiny5 "Made in Romania"). One face per block.
+- [ ] **Keep proportions on resize:** check every screen from the 1080 px minimum width to 4K; hero number, titles and the three review columns scale instead of breaking.
+- [ ] **Say what was shot:** don't call everything "filmarea". Photos only: "ședința foto" / "photo session"; clips only: "filmarea" / "shoot"; mixed: "sesiunea" / "session". The scan title, empty state and done screen use it.
+- [ ] **"Clocks" then camera names is confusing** for tired people. Call the section "Cameras" again and show the clock status under each camera.
+- [ ] **Place menu (⋯)** on every place, in the review list and in the rail: rename, merge with another place, move all to "To check", remove (files go to "To check"), set the real place on a map.
+- [ ] **Default destination:** never the import folder itself. Default to a new folder named after the session, e.g. `Nunta Ioana & Andrei 2026-12-02`, next to the cards' folder or in a root folder chosen in Settings.
+- [ ] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
+- [ ] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
+- [ ] **Pause / resume** preview generation, with progress, so a slow laptop isn't busy while you work.
+- [ ] **My cameras (optional):** a list in Settings of the user's bodies, read from files they've imported (model + serial), each with a nickname and owner ("Canon R6 · Mihai"). It's not needed for grouping (metadata already says which camera), but it:
+  - tells two identical bodies apart even when a file has no serial;
+  - shows friendly names everywhere;
+  - lets the phone app show the right sync tips for that brand (Canon, Sony, Nikon menus differ).
+  Asking "what brand do you shoot?" up front isn't needed; offer it after the first import.
+
 ## Choosing places (decided, not built)
 
 A place is stored as name + latitude + longitude + radius. An address is only an optional label, never required: coordinates are what grouping uses.
