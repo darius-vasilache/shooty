@@ -1,163 +1,192 @@
-# Shooty — specificație (draft v0.1)
+# Shooty — Product & Technical Spec (draft v0.2)
 
-> Document de lucru. Se schimbă pe măsură ce clarificăm detaliile.
-> Secțiunea „Întrebări deschise” de la final listează ce nu e încă decis.
+> Living document. Open questions are listed at the end.
 
-## 1. Ce este
+## 1. What it is
 
-Shooty e o unealtă pentru fotografi și videografi (nunți, evenimente, festivaluri, sesiuni) care:
+Shooty is a two-part tool for photographers and videographers (weddings, events, festivals, sessions):
 
-1. **pe telefon**: înregistrează unde ești în timpul unui shooting, sincronizează ceasul camerei cu cel al telefonului și îți permite să pui markere, notițe, in/out aproximativ și good/bad take;
-2. **pe PC**: citește raportul de pe telefon împreună cu folderul de fișiere importate de pe card și **organizează automat pozele și clipurile pe locații**: în foldere pe disc, în bin-uri în programul de montaj, sau în ambele.
+1. **Phone app** — logs where you are during a shoot, syncs each camera's clock to the phone, and lets you drop markers, notes, approximate in/out points and good/bad take flags.
+2. **Desktop app** — takes the phone's report(s) plus the folder(s) you imported from your cards and **organizes every photo and clip by location**: into folders on disk, into bins in your editor, or both.
 
-### Principii (nenegociabile)
+### Principles (non-negotiable)
 
-- **Offline**: nicio funcție nu are nevoie de internet. Fără cont, fără cloud, fără server.
-- **Privacy first**: datele de locație nu părăsesc dispozitivele utilizatorului decât dacă le mută el. Fără telemetrie.
-- **Open source**: tot codul e public.
-- **Flexibil**: fiecare shooting e diferit, deci regulile de grupare sunt configurabile înainte de start și editabile după.
-- **Sigur cu fișierele**: fișierele se mută, deci se arată întotdeauna o previzualizare înainte și există un jurnal de undo.
+- **Offline.** No feature requires the internet. No accounts, no cloud, no server.
+- **Privacy first.** Location data never leaves the user's devices unless the user moves it. No telemetry. No third-party map/geocoding requests by default.
+- **Open source.** GPL-3.0.
+- **Flexible.** Every shoot is different, so grouping rules are configured before the shoot and editable afterwards.
+- **Safe with files.** Files are moved, so there is always a preview, never an overwrite, and always an undo journal.
 
-### Public țintă
+### Audience
 
-Fotografi și videografi cu camere obișnuite sau profesionale (Canon, Sony, Nikon, Fujifilm, Panasonic etc.). Dronele și camerele de acțiune **nu** sunt o prioritate.
+Photographers and videographers using regular or professional cameras (Canon, Sony, Nikon, Fujifilm, Panasonic…). Drones and action cameras are **not** a priority.
 
-### Programe prioritare
+### Target software (priority order)
 
 1. DaVinci Resolve
 2. Adobe Premiere Pro
-3. Adobe Lightroom (Classic, de confirmat)
+3. Adobe Lightroom Classic
 
-## 2. Fluxul utilizatorului
+### Platforms
+
+- **Phone:** iOS and Android.
+- **Desktop:** macOS and Windows.
+
+## 2. User flow
 
 ```
-ÎNAINTE                 PE SHOOTING                    ACASĂ
-───────                 ───────────                    ─────
-Configurează sesiunea → Start tracking GPS          →  Importă cardurile într-un folder
- - locații predefinite  Sync cameră (QR sau OCR)       Deschide Shooty Desktop
- - rază de grupare      [Alege locația curentă]        Încarcă folder(e) + raport(e) .shooty
- - mod: foldere/bin-uri Markere / notițe / in-out      Previzualizează grupele, redenumește/unește
- - șablon nume          Good / bad take                Aplică: mută fișiere + scrie GPS + export NLE
-                        Stop → exportă raport .shooty
+BEFORE                    ON THE SHOOT                    BACK HOME
+──────                    ────────────                    ─────────
+Configure session      →  Start GPS tracking          →   Import cards into a folder
+ - predefined places      Sync camera(s) (QR / OCR)       Open Shooty Desktop
+ - grouping radius        [Set current location]          Load folder(s) + .shooty report(s)
+ - folders / bins / both  Markers / notes / in-out        Preview groups, rename / merge / split
+ - naming template        Good / bad take                 Apply: move files, write GPS, export to NLE
+                          Stop → export .shooty report
 ```
 
-## 3. Aplicația de telefon
+## 3. Phone app
 
-### 3.1 Configurare înainte de start (per sesiune, cu presets salvabile)
+### 3.1 Pre-shoot setup (per session; savable presets)
 
-- **Locații predefinite** (opțional): nume + punct pe hartă/coordonate + rază. Exemplu: „Acasă mireasă”, „Biserica”, „Restaurant”, „Pădure”.
-- **Rază de grupare automată**: implicit ~200 m, reglabilă.
-- **Pauză minimă** pentru a considera că s-a schimbat locația (ex. 5 min).
-- **Frecvența GPS**: economic / normal / precis (impact pe baterie).
-- **Camere folosite** în sesiune: listă, ca să știm câte sincronizări să cerem.
-- **Mod de organizare implicit**: foldere / bin-uri / ambele (se poate schimba și pe PC).
+- **Predefined places** (optional): name + point on map + radius, e.g. "Bride's home", "Church", "Venue", "Forest".
+- **Auto-grouping radius**: default ~200 m, adjustable.
+- **Minimum dwell time** before a new place counts as a location change (e.g. 5 min).
+- **GPS frequency**: battery saver / normal / precise.
+- **Cameras in this session**, so the app knows how many syncs to ask for.
+- **Default output mode**: folders / bins / both (can be changed on desktop).
 
-### 3.2 În timpul shooting-ului
+### 3.2 During the shoot
 
-- **Tracking GPS în fundal** cu frecvență redusă (ex. la 30 s sau 50 m). Nu ne interesează precizia de interior, ci schimbările de locație semnificative (casă → venue → pădure, stage A → stage B).
-- **„Alege locația curentă”**: buton manual care are prioritate față de GPS până la următoarea schimbare manuală sau până la „înapoi la automat”.
-- **Sincronizare cameră** (vezi §5):
-  - **QR**: telefonul afișează un QR care se schimbă continuu, iar tu îl fotografiezi sau îl filmezi 2–3 secunde cu camera;
-  - **OCR**: îndrepți telefonul spre ecranul camerei și el citește ora sau timecode-ul afișat.
-- **Logging**: marker, notiță (text sau dictare offline), in, out, 👍 good take, 👎 bad take. Fiecare eveniment se salvează cu ora telefonului.
+- **Background GPS** at low frequency (e.g. every 30 s or 50 m). Indoor precision doesn't matter; we care about significant moves (home → venue → forest, stage A → stage B).
+- **Set current location**: manual override that wins over GPS until the next manual change or "back to automatic".
+- **Camera sync** (see §5):
+  - **QR**: the phone shows a constantly changing QR code; photograph it or film it for 2–3 s with each camera;
+  - **OCR**: point the phone at the camera's screen and it reads the displayed time/timecode.
+- **Logging**: marker, note (text or offline dictation), in, out, 👍 good take, 👎 bad take — each stamped with phone time.
 
-### 3.3 Exportul raportului (offline)
+### 3.3 Report export (offline)
 
-- Fișier `.shooty` (JSON, schemă versionată), trimis prin share sheet: AirDrop, Quick Share, cablu USB, card SD sau orice altceva.
-- Mai târziu: transfer pe Wi-Fi local. Aplicația de PC afișează un QR cu IP-ul local și un token de unică folosință, telefonul îl scanează și trimite raportul direct. Fără internet.
+- A `.shooty` file (versioned JSON schema) sent through the share sheet: AirDrop, Quick Share, USB, SD card, anything.
+- Later: **local Wi-Fi transfer**. The desktop app shows a QR code with its LAN address and a one-time token; the phone scans it and sends the report directly. No internet involved.
 
-## 4. Aplicația de PC
+## 4. Desktop app
 
-### 4.1 Intrări
+### 4.1 Inputs
 
-- Unul sau mai mulți **operatori**. Fiecare are:
-  - un folder cu fișiere (cardurile lui),
-  - unul sau mai multe rapoarte `.shooty`.
-- Echipele se procesează împreună: aceleași locații primesc aceleași nume între operatori.
+- One or more **operators**. Each has:
+  - a folder with their media,
+  - one or more `.shooty` reports.
+- Teams are processed together, so the same place gets the same name across operators.
 
-### 4.2 Procesare
+### 4.2 Processing
 
-1. **Scanare metadata** cu `exiftool` (poze, inclusiv RAW) și `ffprobe` (video):
-   - poze: `DateTimeOriginal`, `SubSecTime`, `OffsetTime*`, model, **număr de serie al camerei**;
-   - video: `creation_time`, timecode-ul de start, frame rate, durată; plus sidecar-urile XML Sony/Canon, unde există.
-2. **Calculul decalajului per cameră** (identificată prin model + serial):
-   - găsește pozele sau cadrele video cu QR-ul Shooty și calculează exact decalajul cameră ↔ telefon;
-   - sau folosește citirile OCR din raport;
-   - dacă nu există nicio sincronizare: presupune decalaj zero și afișează un avertisment.
-   - Video în „record run”: ora reală = `creation_time`, iar timecode-ul se folosește doar pentru poziția în clip.
-3. **Atribuirea locației** pentru fiecare fișier, în ordinea priorității:
-   1. locația manuală activă la momentul respectiv;
-   2. o locație predefinită, dacă punctul GPS interpolat cade în raza ei;
-   3. un cluster automat (DBSCAN pe punctele GPS, cu raza configurată, plus continuitate în timp);
-   4. dacă nu există GPS în apropiere în timp: „Necunoscut”.
-4. **Numire**: numele locațiilor predefinite sau manuale; altfel reverse geocoding **offline** (bază GeoNames inclusă în aplicație, care dă cel mai apropiat oraș sau localitate), plus un număr de ordine: `01 - Acasă mireasă`, `02 - Biserica`, `03 - Pădure Băneasa`.
+1. **Metadata scan** with `exiftool` (photos incl. RAW) and `ffprobe` (video):
+   - photos: `DateTimeOriginal`, `SubSecTime`, `OffsetTime*`, camera model, **camera serial number**;
+   - video: `creation_time`, start timecode, frame rate, duration; Sony/Canon XML sidecars where present.
+2. **Per-camera clock offset** (camera identified by model + serial):
+   - find photos/frames containing the Shooty QR code and compute the exact camera ↔ phone offset;
+   - or use OCR readings stored in the report;
+   - no sync at all: assume zero offset and show a warning.
+   - Record-run video: wall-clock time = `creation_time`; timecode is used only for positions within the clip.
+3. **Location assignment** per file, in priority order:
+   1. the active manual location at that moment;
+   2. a predefined place, if the interpolated GPS point falls inside its radius;
+   3. an automatic cluster (DBSCAN on GPS points with the configured radius, plus time continuity);
+   4. "Unknown" if there's no GPS fix close enough in time.
+4. **Naming**: predefined/manual names first; otherwise **offline** reverse geocoding (bundled GeoNames data, nearest town or locality), plus a sequence number: `01 - Bride's home`, `02 - Church`, `03 - Forest`.
 
-### 4.3 Previzualizare (obligatorie)
+### 4.3 Preview (mandatory)
 
-- Listă și cronologie a grupelor, cu thumbnails.
-- Redenumire, unire, despărțire, mutarea manuală a fișierelor între grupe.
-- Harta e opțională și offline (vezi întrebările deschise).
+- List and timeline of groups, with thumbnails.
+- Rename, merge, split, and manually move files between groups.
+- Optional map view (see §7).
 
-### 4.4 Aplicare
+### 4.4 Apply
 
-- **Mutare fișiere** după un șablon configurabil, ex. `{data}/{nr} - {locație}/{operator}/`. Nu suprascrie niciodată; jurnal de undo.
-- **Scriere GPS**:
-  - JPEG/HEIF: direct în fișier;
-  - RAW (CR3, ARW, NEF, RAF…): implicit în sidecar XMP (mai sigur), cu opțiune de scriere directă.
-- **Rating-uri** pentru poze: good/bad → stele sau color label în XMP (Lightroom le citește la import).
-- **Export pentru programe de montaj** (vezi §6).
+- **Move files** using a configurable template, e.g. `{date}/{seq} - {place}/{operator}/`. Never overwrites; writes an undo journal.
+- **Write GPS**:
+  - JPEG/HEIF: embedded;
+  - RAW (CR3, ARW, NEF, RAF…): XMP sidecar by default (safer), with an option to embed.
+- **Photo ratings**: good/bad → stars or color label in XMP (Lightroom Classic reads these on import).
+- **Editor export** (see §6).
 
-## 5. Sincronizarea timpului
+## 5. Time sync
 
-| Metodă | Precizie | Unde merge | Notă |
+| Method | Precision | Works with | Note |
 |---|---|---|---|
-| QR pe telefon, fotografiat sau filmat cu camera | ~1 cadru / sub o secundă | orice cameră | metoda principală |
-| OCR pe ecranul camerei | ~1 s | camerele care afișează ora sau TC-ul | comodă, mai fragilă |
-| Niciuna | ceasul camerei așa cum e setat | — | ghidăm utilizatorul să-și verifice ceasul |
+| Phone QR, photographed/filmed by the camera | ~1 frame / sub-second | any camera | primary method |
+| OCR of the camera's screen | ~1 s | cameras that show time/TC | convenient, more fragile |
+| None | whatever the camera clock says | — | we guide the user to check their camera clock |
 
-**Conținutul QR-ului**: `shooty:v1:<sessionId>:<phoneEpochMs>`, regenerat la fiecare cadru al ecranului (~30–60 Hz).
+**QR payload**: `shooty:v1:<sessionId>:<phoneEpochMs>`, regenerated on every screen refresh (~30–60 Hz).
 
-**Precizie**: in/out și good/bad sunt **aproximative**, cu o eroare de ~0,3–1 s din cauza reacției umane. Așa le și tratăm: markere sau subclip-uri cu toleranță, nu tăieturi exacte la cadru.
+**Precision**: in/out and good/bad are **approximate** (~0.3–1 s of human reaction error). We treat them as markers or subclips with tolerance, not frame-accurate cuts.
 
-Ceasul camerei poate deriva câteva secunde pe zi. Pentru un shooting de o zi e neglijabil, dar dacă există două sincronizări, interpolăm liniar între ele.
+Camera clocks can drift a few seconds per day. That's negligible for a single shoot, but if two syncs exist we interpolate linearly between them.
 
-## 6. Integrarea cu programele de montaj
+## 6. Editor integrations
 
-**Principiu de arhitectură**: toată „inteligența” stă în core și în aplicația de PC, care produc un **plan** (`.shooty-plan.json`) deja rezolvat: fișier → bin, markere în cadre sau TC, rating-uri, in/out. Plugin-urile sunt simple „executori” care citesc planul. Așa logica nu se duplică în Lua, UXP și altele.
+**Architecture rule**: all logic lives in `core` and the desktop app, which produce an already-resolved **plan** (`.shooty-plan.json`): file → bin, markers in frames/TC, ratings, in/out. Plugins are thin executors that read the plan. That way no logic is duplicated in Lua, UXP or anything else.
 
-| Program | MVP (fără plugin) | Plugin (mai târziu) |
+| Editor | MVP (no plugin) | Plugin (later) |
 |---|---|---|
-| **DaVinci Resolve** | — | Script Lua în meniul `Workspace → Scripts` (merge și în versiunea gratuită): creează bin-uri, importă media, adaugă markere, clip color, in/out |
-| **Premiere Pro** | Import FCP7 XML: bin-uri, markere, in/out | Plugin UXP: label-uri, workflow dintr-un clic |
-| **Lightroom Classic** | Folderele + GPS + rating-uri din XMP se văd la import | Plugin Lua (Lightroom SDK): colecții pe locații, pick/reject |
+| **DaVinci Resolve** | — | Lua script under `Workspace → Scripts` (expected to work in the free edition): create bins, import media, add markers, clip colors, in/out |
+| **Premiere Pro** | FCP7 XML import: bins, markers, in/out | UXP plugin: labels, one-click workflow |
+| **Lightroom Classic** | Folders + GPS + ratings in XMP show up on import | Lua plugin (Lightroom Classic SDK): collections per place, pick/reject flags |
 
-## 7. Tech stack
+## 7. Maps (OpenStreetMap, offline)
 
-| Parte | Alegere | Motiv |
+- Map data comes from **OpenStreetMap**, rendered with **MapLibre**:
+  - `@maplibre/maplibre-react-native` on the phone;
+  - `maplibre-gl` on the desktop.
+- **No live tile requests by default.** They would leak the user's location to a tile server, and bulk use of `tile.openstreetmap.org` breaks the OSM tile usage policy.
+- Instead: **offline region packs** as `.pmtiles` files (Protomaps format, built from OSM data). The user chooses one of:
+  - download a region once (explicit opt-in);
+  - import a `.pmtiles` file they already have.
+- The map is optional. Without it, everything works through lists and the timeline.
+- Attribution "© OpenStreetMap contributors" is shown wherever the map is shown (required by the ODbL).
+
+## 8. Tech stack
+
+| Part | Choice | Why |
 |---|---|---|
-| Monorepo | pnpm workspaces + TypeScript | un singur limbaj pentru telefon, PC și UXP |
-| `packages/core` | TypeScript pur, fără I/O | schema raportului (zod), calculul decalajelor, atribuirea locațiilor, clustering, generarea planului, exporturi XML; testat cu Vitest |
-| `apps/mobile` | React Native + Expo (dev build) | `expo-location` + `expo-task-manager` pentru GPS în fundal (gratuit, OSS), `react-native-vision-camera` pentru QR și OCR, stocare locală SQLite |
-| `apps/desktop` | Electron + React + Vite | rulează core-ul direct; `exiftool` și `ffmpeg/ffprobe` incluse ca executabile; Windows + macOS |
-| `plugins/resolve` | Lua | rulează în Resolve fără să fie nevoie de Python instalat |
-| `plugins/premiere` | UXP (JS) | API-ul modern Adobe; CEP e depreciat |
-| `plugins/lightroom` | Lua (Lightroom Classic SDK) | singurul SDK de plugin-uri disponibil |
+| Monorepo | pnpm workspaces + TypeScript | one language for phone, desktop and UXP |
+| `packages/core` | pure TypeScript, no I/O | report schema (zod), offset math, location assignment, clustering, plan generation, XML exporters; tested with Vitest |
+| `apps/mobile` | React Native + Expo (dev build) | `expo-location` + `expo-task-manager` for background GPS (free, OSS); `react-native-vision-camera` for QR and OCR; local SQLite storage |
+| `apps/desktop` | Electron + React + Vite | runs `core` directly; bundles `exiftool` and `ffmpeg/ffprobe`; macOS + Windows |
+| `plugins/resolve` | Lua | runs inside Resolve with no Python install needed |
+| `plugins/premiere` | UXP (JS) | Adobe's current API; CEP is deprecated |
+| `plugins/lightroom` | Lua (Lightroom Classic SDK) | the only plugin SDK available |
 
-**Notă despre OCR și open source**: ML Kit (Android) și Apple Vision (iOS) rulează offline, dar ML Kit nu e open source. Dacă vrem publicare pe F-Droid, folosim un motor OCR open source (Tesseract sau PaddleOCR-lite) pe Android. Decodarea QR folosește ZXing, care e open source.
+**OCR and open source**: Apple Vision (iOS) and ML Kit (Android) both run offline, but ML Kit is not open source. For an F-Droid build we use an open-source OCR engine on Android (Tesseract or PaddleOCR-lite). QR decoding uses ZXing (open source).
 
-## 8. Etape
+## 9. Licensing
 
-1. **M1 — Poze**: telefon (GPS + locații manuale + sync QR + export) → PC (scanare, decalaje, grupare, previzualizare, mutare, GPS în XMP).
-2. **M2 — Video**: metadata video, QR în video, export FCP7 XML pentru Premiere, script Resolve.
-3. **M3 — Logging**: markere, notițe, in/out, good/bad → plan → Resolve, Premiere, rating-uri Lightroom.
-4. **M4 — Echipe și confort**: mai mulți operatori, transfer pe Wi-Fi local, OCR pe ecranul camerei.
-5. **M5 — Plugin-uri complete**: Premiere UXP, Lightroom Classic.
+- Code: **GPL-3.0-or-later**.
+- **App Store / GPL**: Apple's App Store terms have historically clashed with the GPL (e.g. VLC in 2011). Common mitigations:
+  - the project owner publishes the iOS build (as copyright holder they aren't bound by their own license);
+  - contributors sign a lightweight CLA, or the license adds an explicit App Store exception (an additional permission under GPLv3 §7).
 
-## 9. Întrebări deschise
+  To be decided before the first outside contribution lands.
+- Map data: © OpenStreetMap contributors, ODbL.
+- GeoNames data: CC BY 4.0, attributed in the app.
+- Bundled tools:
+  - `exiftool`: Artistic/GPL;
+  - FFmpeg: use an LGPL or GPL build; both are compatible with GPL-3.0.
 
-- [ ] Telefon: iOS, Android sau ambele de la început?
-- [ ] Desktop: doar Windows sau și macOS?
-- [ ] Lightroom **Classic** sau Lightroom (cloud)? Doar Classic are SDK de plugin-uri.
-- [ ] Licența: GPL-3.0 sau MIT/Apache-2.0?
-- [ ] Hartă offline în aplicații: avem nevoie de ea, sau ajung listele și cronologia?
-- [ ] Limba documentației și a codului: română sau engleză?
+## 10. Milestones
+
+1. **M1 — Photos**: phone (GPS + manual places + QR sync + export) → desktop (scan, offsets, grouping, preview, move, GPS to XMP).
+2. **M2 — Video**: video metadata, QR in video, FCP7 XML for Premiere, Resolve script.
+3. **M3 — Logging**: markers, notes, in/out, good/bad → plan → Resolve, Premiere, Lightroom ratings.
+4. **M4 — Teams & comfort**: multi-operator, local Wi-Fi transfer, OCR of the camera screen, offline maps.
+5. **M5 — Full plugins**: Premiere UXP, Lightroom Classic.
+6. **Website**: standalone Framer landing page + web docs.
+
+## 11. Open questions
+
+- [ ] App Store + GPL: CLA or a §7 App Store exception?
+- [ ] Website: where the web docs live. Options:
+  - Framer CMS;
+  - a docs generator (e.g. VitePress / Starlight) built from `docs/` and linked from the Framer page, so the docs stay versioned with the code.
