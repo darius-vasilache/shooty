@@ -119,10 +119,10 @@ shooty/
 
 ## Development
 
-Requires Node.js 22+ and pnpm (`npm install -g pnpm`).
+Requires Node.js 22+ and pnpm (`npm install -g pnpm@10`).
 
 ```bash
-npm install -g pnpm
+npm install -g pnpm@10
 pnpm install
 pnpm desktop                      # run the desktop app
 pnpm demo ~/Desktop/shooty-demo   # generate a demo shoot (needs ImageMagick)

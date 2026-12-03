@@ -6,10 +6,10 @@ Reads your card folders and the `.shooty` reports from the phone, shows where ev
 
 ## Run it
 
-Requirements: [Node.js](https://nodejs.org) 22 or newer, and pnpm (`npm install -g pnpm`).
+Requirements: [Node.js](https://nodejs.org) 22 or newer, and pnpm (`npm install -g pnpm@10`).
 
 ```bash
-npm install -g pnpm
+npm install -g pnpm@10
 pnpm install
 pnpm desktop
 ```
