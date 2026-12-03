@@ -60,8 +60,12 @@ export interface Translator {
   t(key: MessageKey, params?: TranslateParams): string;
 }
 
+/** BCP 47 tags used for number and date formatting. */
+export const INTL_TAG: Record<Locale, string> = { en: "en-GB", ro: "ro-RO" };
+
 export function createTranslator(locale: Locale): Translator {
   const catalog = catalogs[locale];
+  const numbers = new Intl.NumberFormat(INTL_TAG[locale]);
   return {
     locale,
     t(key, params = {}) {
@@ -74,7 +78,11 @@ export function createTranslator(locale: Locale): Translator {
         const category = pluralCategory(locale, count);
         text = (category === "few" ? message.few : undefined) ?? (category === "one" ? message.one : message.other);
       }
-      return text.replace(/\{(\w+)\}/g, (token, name: string) => (name in params ? String(params[name]) : token));
+      return text.replace(/\{(\w+)\}/g, (token, name: string) => {
+        if (!(name in params)) return token;
+        const value = params[name];
+        return typeof value === "number" ? numbers.format(value) : String(value);
+      });
     },
   };
 }

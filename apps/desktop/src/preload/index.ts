@@ -3,6 +3,7 @@ import type { Progress, ShootyApi } from "../shared/types.js";
 
 const api: ShootyApi = {
   platform: process.platform,
+  appInfo: () => ipcRenderer.invoke("app:info"),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   setSettings: (settings) => ipcRenderer.invoke("settings:set", settings),
   systemLanguages: () => ipcRenderer.invoke("system:languages"),
@@ -13,6 +14,7 @@ const api: ShootyApi = {
   apply: (request) => ipcRenderer.invoke("apply", request),
   undo: (journalPath) => ipcRenderer.invoke("undo", journalPath),
   reveal: (path) => ipcRenderer.invoke("reveal", path),
+  openReleases: () => ipcRenderer.invoke("open:releases"),
   thumbnailUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}`,
   onProgress: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, progress: Progress) => listener(progress);

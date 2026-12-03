@@ -1,7 +1,7 @@
 import type { MessageKey } from "@shooty/core";
 import type { Progress } from "../../../shared/types";
 import { useI18n } from "../i18n";
-import { ProgressBar } from "../ui";
+import { ProgressLine, Reveal } from "../ui";
 
 const LABELS: Record<Progress["phase"], MessageKey> = {
   listing: "desktop.scan.listing",
@@ -12,21 +12,18 @@ const LABELS: Record<Progress["phase"], MessageKey> = {
 };
 
 export function Working({ progress, title }: { progress: Progress | null; title: string }) {
-  const { t } = useI18n();
+  const { t, intlLocale } = useI18n();
   const value = progress && progress.total > 0 ? progress.done / progress.total : null;
+  const fmt = new Intl.NumberFormat(intlLocale);
   return (
-    <div className="working">
-      <div className="pulse">
-        <span />
+    <div className="working" aria-live="polite">
+      <Reveal as="h1" className="display" text={title} />
+      <div className="working-count display num" aria-hidden="true">
+        {progress && progress.total > 0 ? fmt.format(progress.done) : "…"}
+        {progress && progress.total > 0 && <span className="of"> / {fmt.format(progress.total)}</span>}
       </div>
-      <h2>{title}</h2>
-      <p className="muted">{progress ? t(LABELS[progress.phase]) : "…"}</p>
-      <ProgressBar value={value} />
-      {progress && progress.total > 0 && (
-        <p className="counter">
-          {progress.done} / {progress.total}
-        </p>
-      )}
+      <ProgressLine value={value} />
+      <p className="label">{progress ? t(LABELS[progress.phase]) : "…"}</p>
     </div>
   );
 }

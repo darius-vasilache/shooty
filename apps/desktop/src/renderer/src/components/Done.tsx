@@ -1,6 +1,6 @@
 import type { ApplyResult, UndoResult } from "../../../shared/types";
 import { useI18n } from "../i18n";
-import { Button, Icon } from "../ui";
+import { Button, Reveal, TextAction, useCountUp } from "../ui";
 
 export function Done({
   result,
@@ -15,54 +15,52 @@ export function Done({
   onUndo(): void;
   onNew(): void;
 }) {
-  const { t } = useI18n();
+  const { t, intlLocale } = useI18n();
+  const fmt = new Intl.NumberFormat(intlLocale);
+  const files = useCountUp(result.moved);
+  const places = useCountUp(groups);
   return (
     <div className="done">
-      <div className={`done-badge ${undo ? "undone" : ""}`}>
-        <Icon name={undo ? "undo" : "check"} size={34} />
-      </div>
-      <h1>{undo ? t("desktop.done.undone") : t("desktop.done.title")}</h1>
+      <Reveal as="h1" className="display" text={undo ? t("desktop.done.undone") : t("desktop.done.title")} />
       {!undo && (
-        <>
-          <p className="lede">
-            {t("desktop.done.summary", {
-              files: t("count.files", { count: result.moved }),
-              places: t("count.places", { count: groups }),
-            })}
-          </p>
-          {result.gpsWritten > 0 && (
-            <p className="muted">
-              <Icon name="pin" size={13} /> {t("desktop.done.gps", { count: result.gpsWritten })}
-            </p>
-          )}
-        </>
+        <dl className="stats rise" style={{ ["--d" as string]: "240ms" }}>
+          <div>
+            <dt className="label">{t("desktop.done.files")}</dt>
+            <dd className="display num">{fmt.format(files)}</dd>
+          </div>
+          <div>
+            <dt className="label">{t("desktop.done.places")}</dt>
+            <dd className="display num">{fmt.format(places)}</dd>
+          </div>
+        </dl>
       )}
+      {!undo && result.gpsWritten > 0 && <p className="label rise">{t("desktop.done.gps", { count: result.gpsWritten })}</p>}
       {result.failed.length > 0 && !undo && (
         <details className="failures">
-          <summary>{t("desktop.done.failed", { count: result.failed.length })}</summary>
+          <summary>
+            <span className="rec" aria-hidden="true" />
+            {t("desktop.done.failed", { count: result.failed.length })}
+          </summary>
           <ul>
             {result.failed.map((f) => (
               <li key={f.fileName}>
-                <strong>{f.fileName}</strong> — {f.message}
+                <strong>{f.fileName}</strong> {f.message}
               </li>
             ))}
           </ul>
         </details>
       )}
-      <div className="done-actions">
+      <div className="done-actions rise" style={{ ["--d" as string]: "360ms" }}>
         {!undo && (
-          <>
-            <Button variant="primary" icon="folder" onClick={() => void window.shooty.reveal(result.destination)}>
-              {t("desktop.done.reveal")}
-            </Button>
-            <Button icon="undo" onClick={onUndo}>
-              {t("desktop.done.undo")}
-            </Button>
-          </>
+          <Button variant="primary" onClick={() => void window.shooty.reveal(result.destination)}>
+            {t("desktop.done.reveal")}
+            <span className="arrow" aria-hidden="true">
+              →
+            </span>
+          </Button>
         )}
-        <Button variant="ghost" onClick={onNew}>
-          {t("desktop.done.new")}
-        </Button>
+        {!undo && <TextAction onClick={onUndo}>{t("desktop.done.undo")} ›</TextAction>}
+        <TextAction onClick={onNew}>{t("desktop.done.new")} ›</TextAction>
       </div>
     </div>
   );

@@ -17,3 +17,9 @@ export function formatTimeRange(from: number, to: number, locale: string, utcOff
   const b = fmt.format(shift(to));
   return a === b ? a : `${a} – ${b}`;
 }
+
+/** The end of a long path, which is the part people recognise: "…/Desktop/Shoot/Ana". */
+export function shortPath(path: string, keep = 3): string {
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts.length > keep ? `…/${parts.slice(-keep).join("/")}` : path;
+}

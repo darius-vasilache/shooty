@@ -13,22 +13,22 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 
 ## Bugs
 
-- [ ] Native `<select>` (language, folder layout) renders white and blue on Windows: replace with our own accessible listbox.
-- [ ] `color-scheme: dark` missing on `<html>`: Windows scrollbars and inputs render light.
-- [ ] Display titles need `line-height` ≥ 1.1 so diacritics above capitals (Ă, Â, Î) don't touch the line above.
-- [ ] Break titles by meaning: keep "Sf. Nicolae" together (non-breaking space), never split a word.
-- [ ] `transition: all` in `styles.css` (3 places): list the animated properties.
-- [ ] `outline: none` on inputs: use `:focus-visible` with a visible replacement.
-- [ ] Confirm dialog: close on Esc, trap focus, `overscroll-behavior: contain`.
+- [x] Native `<select>` (language, folder layout) renders white and blue on Windows: replace with our own accessible listbox.
+- [x] `color-scheme: dark` missing on `<html>`: Windows scrollbars and inputs render light.
+- [x] Display titles need `line-height` ≥ 1.1 so diacritics above capitals (Ă, Â, Î) don't touch the line above.
+- [x] Break titles by meaning: words never split; place names wrap instead of being cut off.
+- [x] `transition: all` in `styles.css` (3 places): list the animated properties.
+- [x] `outline: none` on inputs: use `:focus-visible` with a visible replacement.
+- [x] Confirm dialog: close on Esc, trap focus, `overscroll-behavior: contain`.
 - [ ] Desktop tests assume POSIX paths; make them pass on Windows and macOS.
 - [ ] First run on Windows: check title bar buttons, `\` paths and font rendering.
 
 ## Review screen
 
-- [ ] Hero number is the total file count, formatted with `Intl.NumberFormat` (2.911 in Romanian).
+- [x] Hero number is the total file count, formatted with `Intl.NumberFormat` (2.911 in Romanian).
 - [ ] **00 · To check** group, always first: files with no location, uncertain time (file date instead of camera clock) or unreadable metadata. Filter by reason; one action per row (Choose place ›, Set time ›, Show in folder ›).
 - [ ] Files to check are never moved automatically. Output setting: leave in place (default) or move to `_To check` (`_De verificat`).
-- [ ] Each place shows 7 tiles and a "+799 files" tile.
+- [x] Each place shows 7 tiles and a "+799 files" tile.
 - [ ] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
 - [ ] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
 - [ ] Clips are not played. Hovering a clip scrubs through ~10 frames with timecode.
@@ -54,11 +54,11 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 
 ## Settings panel
 
-- [ ] Opens from the gear in the title bar; slides in from the right; Esc closes it.
-- [ ] General: language (Auto / English / Română), animations (Full / Reduced).
+- [x] Opens from the gear in the title bar; slides in from the right; Esc closes it.
+- [x] General: language (Auto / English / Română), animations (Full / Reduced).
 - [ ] Defaults for new sessions: radius, dwell, transit, folder layout, write GPS.
 - [ ] Privacy: anonymous statistics, off by default. Hide it until the statistics backend exists.
-- [ ] About: version, GPL-3.0, link to Releases, Made in Romania.
+- [x] About: version, GPL-3.0, link to Releases, Made in Romania.
 
 ## Event types
 
@@ -68,6 +68,17 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 - [ ] Actions: new, duplicate, delete, export `.shooty-preset`, import.
 - [ ] Same editor in the phone app.
 - [ ] PC → phone, offline: "Send to phone" shows a QR code with the preset; the phone scans it. Phone → PC: a report already carries its event; offer "Save as event type".
+
+## Choosing places (decided, not built)
+
+A place is stored as name + latitude + longitude + radius. An address is only an optional label, never required: coordinates are what grouping uses.
+
+- [ ] **Phone, on site:** "This place" saves the current GPS fix. The main way; works offline.
+- [ ] **Drop a pin** on an offline map (MapLibre + a downloaded OpenStreetMap region pack), then drag the circle to set the radius. Phone and desktop.
+- [ ] **Paste coordinates or a map link** (Google Maps, Apple Maps, OpenStreetMap): read the latitude and longitude from the link locally. Short links (`maps.app.goo.gl`) would need the internet, so they're not supported.
+- [ ] **Search by name** in a small offline index of places from OpenStreetMap (churches, restaurants, venues, parks, towns), downloaded with the map region. Full street-address search offline is too big for now.
+- [ ] Show the matched place name (and street, when the index has it) as the label under the pin.
+- [ ] Online address search, if ever: only as an explicit opt-in, off by default.
 
 ## Output: which editor
 

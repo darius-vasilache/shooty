@@ -107,3 +107,11 @@ describe("organize in Romanian", () => {
     expect(plan.groups.map((g) => g.name)).toEqual(["Locul 1", "Locație necunoscută"]);
   });
 });
+
+describe("number formatting", () => {
+  it("groups thousands the way each language writes them", () => {
+    expect(createTranslator("en").t("count.files", { count: 12_345 })).toBe("12,345 files");
+    expect(createTranslator("ro").t("count.files", { count: 12_345 })).toBe("12.345 de fișiere");
+    expect(createTranslator("ro").t("count.files", { count: 12 })).toBe("12 fișiere");
+  });
+});

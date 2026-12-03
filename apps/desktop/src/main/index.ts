@@ -42,6 +42,7 @@ let records = new Map<string, MediaRecord>();
 let thumbCache = "";
 let thumbnailer: ReturnType<typeof createThumbnailer> | undefined;
 let settingsPath = "";
+const RELEASES_URL = "https://github.com/darius-vasilache/shooty/releases";
 let window: BrowserWindow | undefined;
 
 const sendProgress = (progress: Progress) => window?.webContents.send("progress", progress);
@@ -56,10 +57,10 @@ function createWindow(): void {
     minWidth: 1080,
     minHeight: 680,
     show: false,
-    backgroundColor: "#0A0A0C",
+    backgroundColor: "#000000",
     title: "Shooty",
     titleBarStyle: isMac ? "hiddenInset" : "hidden",
-    ...(isMac ? { trafficLightPosition: { x: 18, y: 18 } } : { titleBarOverlay: { color: "#0A0A0C", symbolColor: "#A0A0AB", height: 52 } }),
+    ...(isMac ? { trafficLightPosition: { x: 18, y: 15 } } : { titleBarOverlay: { color: "#000000", symbolColor: "#B3B3B3", height: 44 } }),
     webPreferences: {
       preload: join(here, "../preload/index.cjs"),
       contextIsolation: true,
@@ -112,6 +113,9 @@ const reportError = (error: unknown): string =>
       : String(error);
 
 function registerIpc(): void {
+  ipcMain.handle("app:info", () => ({ version: app.getVersion() }));
+  // The only link the app opens: a fixed address, in the user's browser, on their click.
+  ipcMain.handle("open:releases", () => shell.openExternal(RELEASES_URL));
   ipcMain.handle("settings:get", () => loadSettings(settingsPath));
   ipcMain.handle("settings:set", async (_e, patch: Partial<AppSettings>) => {
     const next = sanitize({ ...(await loadSettings(settingsPath)), ...patch });

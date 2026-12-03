@@ -82,13 +82,22 @@ export interface UndoResult {
   failed: Array<{ fileName: string; message: string }>;
 }
 
+export type MotionPreference = "full" | "reduced";
+
 export interface AppSettings {
   locale: LocalePreference;
+  /** "reduced" turns animations off even when the system allows them. */
+  motion: MotionPreference;
+}
+
+export interface AppInfo {
+  version: string;
 }
 
 /** The API the preload script exposes on `window.shooty`. */
 export interface ShootyApi {
   platform: NodeJS.Platform;
+  appInfo(): Promise<AppInfo>;
   getSettings(): Promise<AppSettings>;
   setSettings(settings: Partial<AppSettings>): Promise<AppSettings>;
   systemLanguages(): Promise<string[]>;
@@ -99,6 +108,8 @@ export interface ShootyApi {
   apply(request: ApplyRequest): Promise<ApplyResult>;
   undo(journalPath: string): Promise<UndoResult>;
   reveal(path: string): Promise<void>;
+  /** Opens the project's Releases page in the default browser. */
+  openReleases(): Promise<void>;
   thumbnailUrl(mediaId: string): string;
   onProgress(listener: (progress: Progress) => void): () => void;
 }

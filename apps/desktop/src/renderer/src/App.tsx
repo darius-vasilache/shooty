@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import type { ApplyRequest, ApplyResult, Progress, ScanResult, UndoResult } from "../../shared/types";
 import { Done } from "./components/Done";
 import { Review } from "./components/Review";
+import { Settings } from "./components/Settings";
 import { operatorLabel, Setup, type OperatorDraft } from "./components/Setup";
 import { TitleBar } from "./components/TitleBar";
 import { Working } from "./components/Working";
 import { useI18n } from "./i18n";
-import { Icon } from "./ui";
+import { IconButton } from "./ui";
 
 type Screen = "setup" | "scanning" | "review" | "applying" | "done";
 
@@ -22,6 +23,7 @@ export function App() {
   const [result, setResult] = useState<{ apply: ApplyResult; groups: number } | null>(null);
   const [undo, setUndo] = useState<UndoResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => window.shooty.onProgress(setProgress), []);
   useEffect(() => {
@@ -91,16 +93,16 @@ export function App() {
 
   return (
     <div className="app">
-      <TitleBar step={step} />
-      {error && (
-        <div className="toast" role="alert">
-          <Icon name="alert" size={15} />
-          {t("desktop.error", { message: error })}
-          <button onClick={() => setError(null)} aria-label="×">
-            <Icon name="x" size={13} />
-          </button>
-        </div>
-      )}
+      <TitleBar step={step} onSettings={() => setSettingsOpen(true)} />
+      <div className="toast-region" aria-live="polite">
+        {error && (
+          <div className="toast" role="alert">
+            <span className="rec" aria-hidden="true" />
+            <span>{t("desktop.error", { message: error })}</span>
+            <IconButton icon="x" size={13} label={t("desktop.error.dismiss")} onClick={() => setError(null)} />
+          </div>
+        )}
+      </div>
       <div className="screen" key={screen}>
         {screen === "setup" && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} />}
         {screen === "scanning" && <Working progress={progress} title={t("desktop.scan.title")} />}
@@ -112,6 +114,7 @@ export function App() {
           <Done result={result.apply} groups={result.groups} undo={undo} onUndo={() => void undoAll()} onNew={reset} />
         )}
       </div>
+      <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

@@ -14,9 +14,9 @@ import {
 } from "@shooty/core";
 import { useMemo, useRef, useState } from "react";
 import type { ApplyRequest, ScanResult, ScannedMedia } from "../../../shared/types";
-import { formatOffset, formatTimeRange } from "../format";
+import { formatOffset, formatTimeRange, shortPath } from "../format";
 import { useI18n } from "../i18n";
-import { Button, Icon, Segmented, Toggle } from "../ui";
+import { Button, Icon, Modal, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp } from "../ui";
 import { operatorLabel, type OperatorDraft } from "./Setup";
 
 const KIND_LABEL: Record<GroupKind, MessageKey> = {
@@ -26,7 +26,8 @@ const KIND_LABEL: Record<GroupKind, MessageKey> = {
   unknown: "desktop.kind.unknown",
 };
 
-const PAGE = 48;
+/** Tiles shown per place before "+N files". */
+const PREVIEW = 7;
 
 interface Props {
   operators: OperatorDraft[];
@@ -63,6 +64,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [confirming, setConfirming] = useState(false);
   const [active, setActive] = useState<string | null>(null);
+  const stageRef = useRef<HTMLElement>(null);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
 
   const media = useMemo(() => new Map(scan.media.map((m) => [m.id, m])), [scan.media]);
@@ -117,10 +119,14 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   }, [moves]);
 
   const cameras = useMemo(() => {
-    const byClock = new Map<string, { label: string; kind: ScannedMedia["kind"]; count: number; basis: ScannedMedia["timeBasis"] }>();
+    const byClock = new Map<
+      string,
+      { label: string; kind: ScannedMedia["kind"]; count: number; basis: ScannedMedia["timeBasis"]; operators: Set<string> }
+    >();
     for (const m of scan.media) {
-      const entry = byClock.get(m.clock) ?? { label: m.cameraLabel, kind: m.kind, count: 0, basis: m.timeBasis };
+      const entry = byClock.get(m.clock) ?? { label: m.cameraLabel, kind: m.kind, count: 0, basis: m.timeBasis, operators: new Set<string>() };
       entry.count++;
+      entry.operators.add(operatorName.get(m.operatorId) ?? "");
       byClock.set(m.clock, entry);
     }
     return [...byClock.entries()].map(([clock, c]) => {
@@ -128,7 +134,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       const drift = sync ? (c.basis === "utc" ? sync.cameraTime : sync.cameraTime - utcOffset * 60_000) - sync.phoneTime : null;
       return { clock, ...c, drift };
     });
-  }, [scan, utcOffset]);
+  }, [scan, utcOffset, operatorName]);
 
   const warnings = [
     ...plan.warnings.map((w) =>
@@ -162,88 +168,119 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     onApply({ destination, writeGps, moves }, plan.groups.length);
   };
 
+  const fmt = new Intl.NumberFormat(intlLocale);
+  const total = useCountUp(scan.media.length);
+  const shooters = operators.filter((o) => o.folders.length).length;
+  const span = plan.groups.length
+    ? formatTimeRange(Math.min(...plan.groups.map((g) => g.firstTime)), Math.max(...plan.groups.map((g) => g.lastTime)), intlLocale, utcOffset)
+    : "";
+
   if (scan.media.length === 0) {
     return (
       <div className="empty">
-        <Icon name="camera" size={28} />
-        <p>{t("desktop.review.empty")}</p>
-        <Button icon="back" onClick={onBack}>
-          {t("desktop.back")}
-        </Button>
+        <Reveal as="h1" className="display" text={t("desktop.review.empty")} />
+        <TextAction onClick={onBack}>‹ {t("desktop.back")}</TextAction>
       </div>
     );
   }
 
+  const jumpTo = (id: string) => {
+    setActive(id);
+    sectionRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <div className="review">
-      <aside className="sidebar">
-        <div className="sidebar-head">
-          <Button variant="ghost" icon="back" onClick={onBack}>
-            {t("desktop.back")}
-          </Button>
-        </div>
+      <aside className="rail" aria-label={t("desktop.review.places")}>
+        <TextAction className="back" onClick={onBack}>
+          ‹ {t("desktop.back")}
+        </TextAction>
         {event && (
-          <div className="event-badge" style={{ ["--event" as string]: event.color ?? "var(--color-accent)" }}>
-            <span className="event-dot" />
-            {event.name}
+          <div className="event">
+            <span className="label">{t("desktop.event")}</span>
+            <Reveal as="h2" className="display" text={event.name} delay={60} />
           </div>
         )}
-        <div className="section-label">{t("desktop.review.places")}</div>
-        <ul className="place-list">
-          {plan.groups.map((g) => (
-            <li key={g.id}>
-              <button
-                className={`place-item ${active === g.id ? "active" : ""}`}
-                onClick={() => {
-                  setActive(g.id);
-                  sectionRefs.current.get(g.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-              >
-                <span className={`kind-dot kind-${g.kind}`} />
-                <span className="place-seq">{String(g.seq).padStart(2, "0")}</span>
-                <span className="place-name">{groupName(g)}</span>
-                <span className="place-count">{g.mediaIds.length}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
 
-        <div className="section-label">{t("desktop.cameras")}</div>
-        <ul className="camera-list">
-          {cameras.map((c) => (
-            <li key={c.clock} className="camera">
-              <Icon name={c.kind === "video" ? "film" : "camera"} size={14} />
-              <div>
-                <div className="camera-name">{cameraName(c.label)}</div>
-                <div className={`camera-sync ${c.drift === null ? "missing" : "ok"}`}>
-                  {c.drift === null
-                    ? t("desktop.sync.missing")
-                    : Math.abs(c.drift) < 1500
-                      ? t("desktop.sync.exact")
-                      : t("desktop.sync.ok", { offset: formatOffset(c.drift) })}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <section className="block rise" style={{ ["--d" as string]: "200ms" }}>
+          <h3 className="label">{t("desktop.review.places")}</h3>
+          <ol className="rows">
+            {plan.groups.map((g) => (
+              <li key={g.id}>
+                <button className={active === g.id ? "current" : ""} onClick={() => jumpTo(g.id)}>
+                  <span className="label num idx">{String(g.seq).padStart(2, "0")}</span>
+                  <span className="name">{groupName(g)}</span>
+                  <span className="label num">{fmt.format(g.mediaIds.length)}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="block rise" style={{ ["--d" as string]: "300ms" }}>
+          <h3 className="label">{t("desktop.clocks")}</h3>
+          <ul className="clocks">
+            {cameras.map((c) => {
+              const who = [...c.operators].filter(Boolean).join(", ");
+              return (
+                <li key={c.clock} className={c.drift === null ? "warn" : ""}>
+                  <div className="model">
+                    <span className="model-name">{cameraName(c.label)}</span>
+                    {c.kind === "video" && <Icon name="film" size={12} />}
+                    <span className="label num count">{fmt.format(c.count)}</span>
+                  </div>
+                  <div className="status" title={c.drift === null ? t("desktop.sync.missing") : undefined}>
+                    <span className="tick" aria-hidden="true" />
+                    <span className="label num">
+                      {c.drift === null
+                        ? t("desktop.sync.short.missing")
+                        : Math.abs(c.drift) < 1500
+                          ? t("desktop.sync.short.exact")
+                          : t("desktop.sync.short.ok", { offset: formatOffset(c.drift) })}
+                      {shooters > 1 && who ? ` · ${who}` : ""}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </aside>
 
-      <main className="grid-pane">
-        {warnings.length > 0 && (
-          <div className="banner">
-            <Icon name="alert" size={15} />
-            <ul>
-              {warnings.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </ul>
+      <main className="stage" ref={stageRef}>
+        <div className="hero">
+          <div className="display big num" aria-label={t("count.files", { count: scan.media.length })}>
+            {fmt.format(total)}
           </div>
+          <div className="side rise" style={{ ["--d" as string]: "200ms" }}>
+            <span className="label unit">{t("desktop.review.unit", { count: scan.media.length })}</span>
+            <span className="label">
+              {t("desktop.review.inPlaces", { places: t("count.places", { count: plan.groups.length }) })}
+              {shooters > 1 ? ` · ${t("desktop.shooters", { count: shooters })}` : ""}
+            </span>
+            {span && <span className="label num">{span}</span>}
+          </div>
+        </div>
+
+        {warnings.length > 0 && (
+          <ul className="notices rise" style={{ ["--d" as string]: "320ms" }} role="status">
+            {warnings.map((w) => (
+              <li key={w}>
+                <span className="rec" aria-hidden="true" />
+                {w}
+              </li>
+            ))}
+          </ul>
         )}
-        {plan.groups.map((g) => {
+
+        {plan.groups.map((g, gi) => {
           const items = g.mediaIds.map((id) => media.get(id)!);
           const photos = items.filter((m) => m.kind === "photo").length;
           const videos = items.length - photos;
-          const shown = expanded[g.id] ? items : items.slice(0, PAGE);
+          const open = Boolean(expanded[g.id]);
+          const shown = open ? items : items.slice(0, items.length > PREVIEW + 1 ? PREVIEW : PREVIEW + 1);
+          const hidden = items.length - shown.length;
+          const base = 360 + gi * 140;
           return (
             <section
               key={g.id}
@@ -252,168 +289,225 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                 if (el) sectionRefs.current.set(g.id, el);
               }}
             >
-              <header className="group-head">
-                <span className="group-seq">{String(g.seq).padStart(2, "0")}</span>
-                <input
-                  className="group-name"
-                  value={names[g.id] ?? g.name}
-                  title={t("desktop.review.rename")}
-                  onChange={(e) => setNames({ ...names, [g.id]: e.target.value })}
-                />
-                <span className={`kind-chip kind-${g.kind}`}>{t(KIND_LABEL[g.kind])}</span>
-                <span className="group-meta">
-                  {[photos ? t("count.photos", { count: photos }) : "", videos ? t("count.videos", { count: videos }) : ""]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  <span className="dot-sep">·</span>
-                  {formatTimeRange(g.firstTime, g.lastTime, intlLocale, utcOffset)}
-                </span>
+              <header className="ghead">
+                <div className="gtitle">
+                  <span className="label idx num rise" style={{ ["--d" as string]: `${base}ms` }}>
+                    {String(g.seq).padStart(2, "0")}
+                  </span>
+                  <textarea
+                    className="gname display rise"
+                    style={{ ["--d" as string]: `${base}ms` }}
+                    rows={1}
+                    value={names[g.id] ?? g.name}
+                    title={t("desktop.review.rename")}
+                    aria-label={t("desktop.review.rename")}
+                    name={`place-${g.seq}`}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    onChange={(e) => setNames({ ...names, [g.id]: e.target.value.replace(/\s*\n\s*/g, " ") })}
+                  />
+                </div>
+                <div className="gmeta rise" style={{ ["--d" as string]: `${base + 80}ms` }}>
+                  <span className={`label kind kind-${g.kind}`}>{t(KIND_LABEL[g.kind])}</span>
+                  <span className="label num">
+                    {[photos ? t("count.photos", { count: photos }) : "", videos ? t("count.videos", { count: videos }) : ""].filter(Boolean).join(" · ")}
+                    {" · "}
+                    {formatTimeRange(g.firstTime, g.lastTime, intlLocale, utcOffset)}
+                  </span>
+                </div>
               </header>
               <div className="tiles">
-                {shown.map((m) => {
+                {shown.map((m, i) => {
                   const a = assignments.get(m.id)!;
                   const tip = [m.fileName, cameraName(m.cameraLabel), describeReason(a.reason, { t, locale }), m.timeSource === "file" ? t("desktop.fileTime") : ""]
                     .filter(Boolean)
                     .join("\n");
                   return (
-                    <figure key={m.id} className={`tile ${m.kind}`} title={tip}>
+                    <figure
+                      key={m.id}
+                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""}`}
+                      style={i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
+                      title={tip}
+                    >
                       {m.kind === "photo" ? (
                         <img
                           src={window.shooty.thumbnailUrl(m.id)}
                           loading="lazy"
                           decoding="async"
                           alt=""
+                          width={320}
+                          height={213}
                           onError={(e) => e.currentTarget.classList.add("broken")}
                         />
                       ) : (
-                        <Icon name="film" size={22} />
+                        <span className="clip">
+                          <Icon name="film" size={20} />
+                        </span>
                       )}
-                      {a.reason === "transit" && <span className="tile-badge">↝</span>}
-                      <figcaption>{m.fileName}</figcaption>
+                      <figcaption className="label">{m.fileName}</figcaption>
                     </figure>
                   );
                 })}
+                {hidden > 0 && (
+                  <button
+                    className="tile more in"
+                    style={{ ["--d" as string]: `${base + 120 + PREVIEW * 35}ms` }}
+                    onClick={() => setExpanded({ ...expanded, [g.id]: true })}
+                  >
+                    <span className="label num">{t("desktop.review.moreTile", { count: hidden })}</span>
+                  </button>
+                )}
               </div>
-              {items.length > shown.length && (
-                <button className="more" onClick={() => setExpanded({ ...expanded, [g.id]: true })}>
-                  {t("desktop.review.more", { count: items.length - shown.length })}
-                </button>
+              {open && items.length > PREVIEW + 1 && (
+                <TextAction className="less" onClick={() => setExpanded({ ...expanded, [g.id]: false })}>
+                  {t("desktop.review.showLess")} ›
+                </TextAction>
               )}
             </section>
           );
         })}
       </main>
 
-      <aside className="panel">
-        <div className="panel-section">
-          <div className="section-label">{t("desktop.options")}</div>
-          <label className="field">
-            <span className="field-row">
-              {t("desktop.options.radius")}
-              <strong>{options.radiusMeters} m</strong>
-            </span>
-            <input
-              type="range"
-              min={50}
-              max={1000}
-              step={25}
-              value={options.radiusMeters}
-              onChange={(e) => setOptions({ ...options, radiusMeters: Number(e.target.value) })}
-            />
-          </label>
-          <label className="field">
-            <span className="field-row">
-              {t("desktop.options.dwell")}
-              <strong>{Math.round(options.minDwellMs / 60_000)} min</strong>
-            </span>
-            <input
-              type="range"
-              min={1}
-              max={30}
-              step={1}
-              value={Math.round(options.minDwellMs / 60_000)}
-              onChange={(e) => setOptions({ ...options, minDwellMs: Number(e.target.value) * 60_000 })}
-            />
-          </label>
-          <div className="field">
-            <span className="field-row">{t("desktop.options.transit")}</span>
-            <Segmented
-              value={options.transit}
-              onChange={(transit) => setOptions({ ...options, transit })}
-              options={[
-                { value: "nearest-in-time", label: t("desktop.options.transit.nearest") },
-                { value: "unknown", label: t("desktop.options.transit.unknown") },
-              ]}
-            />
-          </div>
-        </div>
-
-        <div className="panel-section">
-          <div className="section-label">{t("desktop.output")}</div>
-          <div className="field">
-            <span className="field-row">{t("desktop.output.destination")}</span>
-            <div className="destination">
-              <Icon name="folder" size={14} />
-              <span title={destination}>{destination}</span>
-              <button onClick={() => void changeDestination()}>{t("desktop.output.change")}</button>
+      <aside className="panel" aria-label={t("desktop.output")}>
+        <div className="panel-scroll">
+          <section className="rise" style={{ ["--d" as string]: "160ms" }}>
+            <h3 className="label">{t("desktop.options")}</h3>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.options.radius")}</span>
+                <span className="value num">{fmt.format(options.radiusMeters)} m</span>
+              </div>
+              <Slider
+                label={t("desktop.options.radius")}
+                min={50}
+                max={1000}
+                step={25}
+                value={options.radiusMeters}
+                minLabel="50 m"
+                maxLabel="1 km"
+                onChange={(radiusMeters) => setOptions({ ...options, radiusMeters })}
+              />
             </div>
-          </div>
-          <label className="field">
-            <span className="field-row">{t("desktop.output.layout")}</span>
-            <select className="select" value={template} onChange={(e) => setTemplate(e.target.value)}>
-              {templates.map((tpl) => (
-                <option key={tpl} value={tpl}>
-                  {sampleLabel(tpl)}
-                </option>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.options.dwell")}</span>
+                <span className="value num">{Math.round(options.minDwellMs / 60_000)} min</span>
+              </div>
+              <Slider
+                label={t("desktop.options.dwell")}
+                min={1}
+                max={30}
+                step={1}
+                value={Math.round(options.minDwellMs / 60_000)}
+                minLabel="1 min"
+                maxLabel="30 min"
+                onChange={(minutes) => setOptions({ ...options, minDwellMs: minutes * 60_000 })}
+              />
+            </div>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.options.transit")}</span>
+              </div>
+              <Segmented
+                label={t("desktop.options.transit")}
+                value={options.transit}
+                onChange={(transit) => setOptions({ ...options, transit })}
+                options={[
+                  { value: "nearest-in-time", label: t("desktop.options.transit.nearest") },
+                  { value: "unknown", label: t("desktop.options.transit.unknown") },
+                ]}
+              />
+            </div>
+          </section>
+
+          <section className="rise" style={{ ["--d" as string]: "240ms" }}>
+            <h3 className="label">{t("desktop.output")}</h3>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.output.destination")}</span>
+              </div>
+              <div className="path-row">
+                <span className="path-text" title={destination}>
+                  {shortPath(destination)}
+                </span>
+                <TextAction onClick={() => void changeDestination()}>{t("desktop.output.change")} ›</TextAction>
+              </div>
+            </div>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.output.layout")}</span>
+              </div>
+              <Select
+                label={t("desktop.output.layout")}
+                value={template}
+                onChange={setTemplate}
+                options={templates.map((tpl) => ({ value: tpl, label: tpl.replace(/\{(\w+)(?::\d+)?\}/g, (_, k: string) => TOKEN_LABEL[k]?.(t) ?? k).replace(/\//g, " / "), hint: sampleLabel(tpl) }))}
+              />
+            </div>
+            <div className="switch-row">
+              <div>
+                {t("desktop.output.gps")}
+                <small>{t("desktop.output.gpsHint")}</small>
+              </div>
+              <Toggle checked={writeGps} onChange={setWriteGps} label={t("desktop.output.gps")} />
+            </div>
+          </section>
+
+          <section className="rise" style={{ ["--d" as string]: "320ms" }}>
+            <h3 className="label">{t("desktop.output.preview")}</h3>
+            <ul className="tree">
+              {folderPreview.slice(0, 14).map(([path, count]) => (
+                <li key={path}>
+                  <span className="path-text">{path}</span>
+                  <span className="label num">{fmt.format(count)}</span>
+                </li>
               ))}
-            </select>
-          </label>
-          <div className="field toggle-field">
-            <div>
-              <div>{t("desktop.output.gps")}</div>
-              <div className="hint">{t("desktop.output.gpsHint")}</div>
-            </div>
-            <Toggle checked={writeGps} onChange={setWriteGps} label={t("desktop.output.gps")} />
-          </div>
+              {folderPreview.length > 14 && <li className="label">…</li>}
+            </ul>
+          </section>
         </div>
 
-        <div className="panel-section grow">
-          <div className="section-label">{t("desktop.output.preview")}</div>
-          <ul className="tree">
-            {folderPreview.slice(0, 12).map(([path, count]) => (
-              <li key={path}>
-                <Icon name="folder" size={13} />
-                <span>{path}</span>
-                <em>{count}</em>
-              </li>
-            ))}
-            {folderPreview.length > 12 && <li className="muted">…</li>}
-          </ul>
-        </div>
-
-        <div className="panel-foot">
-          <Button variant="primary" className="wide" disabled={!destination} onClick={() => setConfirming(true)}>
+        <div className="cta-wrap rise" style={{ ["--d" as string]: "400ms" }}>
+          <Button variant="primary" className="wide" disabled={!destination || moves.length === 0} onClick={() => setConfirming(true)}>
             {t("desktop.apply", { count: moves.length })}
+            <span className="arrow" aria-hidden="true">
+              →
+            </span>
           </Button>
+          <span className="label note">{t("desktop.apply.note")}</span>
         </div>
       </aside>
 
-      {confirming && (
-        <div className="modal-backdrop" onClick={() => setConfirming(false)}>
-          <div className="modal" role="dialog" aria-modal onClick={(e) => e.stopPropagation()}>
-            <h2>{t("desktop.confirm.title")}</h2>
-            <p>{t("desktop.confirm.body", { destination })}</p>
-            <div className="modal-actions">
-              <Button variant="ghost" onClick={() => setConfirming(false)}>
-                {t("desktop.cancel")}
-              </Button>
-              <Button variant="primary" autoFocus onClick={apply}>
-                {t("desktop.confirm.go")}
-              </Button>
-            </div>
-          </div>
+      <Modal open={confirming} onClose={() => setConfirming(false)} labelledBy="confirm-title">
+        <h2 id="confirm-title" className="display">
+          {t("desktop.confirm.title")}
+        </h2>
+        <p>{t("desktop.confirm.body", { destination })}</p>
+        <div className="modal-actions">
+          <TextAction onClick={() => setConfirming(false)}>{t("desktop.cancel")}</TextAction>
+          <Button variant="primary" data-autofocus onClick={apply}>
+            {t("desktop.confirm.go")}
+            <span className="arrow" aria-hidden="true">
+              →
+            </span>
+          </Button>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }
+
+/** Words shown for template tokens in the folder layout menu. */
+const TOKEN_LABEL: Record<string, (t: (key: MessageKey) => string) => string> = {
+  seq: () => "01",
+  place: (t) => t("desktop.token.place"),
+  operator: (t) => t("desktop.token.operator"),
+  date: (t) => t("desktop.token.date"),
+  camera: (t) => t("desktop.token.camera"),
+};

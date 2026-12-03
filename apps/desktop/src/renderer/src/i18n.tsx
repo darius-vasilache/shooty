@@ -1,8 +1,8 @@
 import {
   createTranslator,
   DEFAULT_LOCALE,
+  INTL_TAG,
   resolveLocale,
-  type Locale,
   type LocalePreference,
   type Translator,
 } from "@shooty/core";
@@ -16,8 +16,6 @@ interface I18n extends Translator {
 }
 
 const I18nContext = createContext<I18n | null>(null);
-
-const INTL: Record<Locale, string> = { en: "en-GB", ro: "ro-RO" };
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [preference, setPref] = useState<LocalePreference>("system");
@@ -36,7 +34,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const value = useMemo<I18n>(() => {
     const locale = system.length || preference !== "system" ? resolveLocale(preference, system) : DEFAULT_LOCALE;
     document.documentElement.lang = locale;
-    return { ...createTranslator(locale), preference, setPreference, intlLocale: INTL[locale] };
+    return { ...createTranslator(locale), preference, setPreference, intlLocale: INTL_TAG[locale] };
   }, [preference, system, setPreference]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
