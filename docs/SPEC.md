@@ -1,4 +1,4 @@
-# Shooty — Product & Technical Spec (draft v0.2)
+# Shooty — Product & Technical Spec (draft v0.3)
 
 > Living document. Open questions are listed at the end.
 
@@ -11,8 +11,8 @@ Shooty is a two-part tool for photographers and videographers (weddings, events,
 
 ### Principles (non-negotiable)
 
-- **Offline.** No feature requires the internet. No accounts, no cloud, no server.
-- **Privacy first.** Location data never leaves the user's devices unless the user moves it. No telemetry. No third-party map/geocoding requests by default.
+- **Offline.** No feature requires the internet. No accounts, no cloud, no server. (The only optional exception is anonymous statistics, see §10.)
+- **Privacy first.** Location data never leaves the user's devices unless the user moves it. Statistics are opt-in, anonymous and auditable (§10). No third-party map/geocoding requests by default.
 - **Open source.** GPL-3.0.
 - **Flexible.** Every shoot is different, so grouping rules are configured before the shoot and editable afterwards.
 - **Safe with files.** Files are moved, so there is always a preview, never an overwrite, and always an undo journal.
@@ -59,6 +59,8 @@ Configure session      →  Start GPS tracking          →   Import cards into 
 ### 3.2 During the shoot
 
 - **Background GPS** at low frequency (e.g. every 30 s or 50 m). Indoor precision doesn't matter; we care about significant moves (home → venue → forest, stage A → stage B).
+- **Heartbeat fix** every ~2 min even when stationary, so long stays have evidence. (`core` also treats two fixes at the same spot as "didn't move" across any gap, but a heartbeat makes this robust.)
+- **Stop** always ends an active manual location, so an override never leaks into the next session.
 - **Set current location**: manual override that wins over GPS until the next manual change or "back to automatic".
 - **Camera sync** (see §5):
   - **QR**: the phone shows a constantly changing QR code; photograph it or film it for 2–3 s with each camera;
@@ -67,7 +69,7 @@ Configure session      →  Start GPS tracking          →   Import cards into 
 
 ### 3.3 Report export (offline)
 
-- A `.shooty` file (versioned JSON schema) sent through the share sheet: AirDrop, Quick Share, USB, SD card, anything.
+- A `.shooty` file (versioned JSON schema, defined in `packages/core/src/report.ts`) sent through the share sheet: AirDrop, Quick Share, USB, SD card, anything.
 - Later: **local Wi-Fi transfer**. The desktop app shows a QR code with its LAN address and a one-time token; the phone scans it and sends the report directly. No internet involved.
 
 ## 4. Desktop app
@@ -89,11 +91,15 @@ Configure session      →  Start GPS tracking          →   Import cards into 
    - or use OCR readings stored in the report;
    - no sync at all: assume zero offset and show a warning.
    - Record-run video: wall-clock time = `creation_time`; timecode is used only for positions within the clip.
-3. **Location assignment** per file, in priority order:
+3. **Location assignment** per file, in priority order (implemented in `packages/core/src/organize.ts`):
    1. the active manual location at that moment;
-   2. a predefined place, if the interpolated GPS point falls inside its radius;
-   3. an automatic cluster (DBSCAN on GPS points with the configured radius, plus time continuity);
-   4. "Unknown" if there's no GPS fix close enough in time.
+   2. a predefined or manual place, if the interpolated GPS point falls inside its radius;
+   3. an automatic place: somewhere any operator's phone **stayed** for at least the minimum dwell time (stay-point detection, merged across operators so revisits and teammates share a group);
+   4. an automatic place from a **burst of shots** close together, even if the stop was short (DBSCAN on the remaining shots);
+   5. shots taken **between places**: attached to the nearest shot in time (default) or left in "Unknown";
+   6. "Unknown" if there's no GPS fix close enough in time.
+
+   Every assignment records its reason, so the preview can explain *why* a file landed where it did.
 4. **Naming**: predefined/manual names first; otherwise **offline** reverse geocoding (bundled GeoNames data, nearest town or locality), plus a sequence number: `01 - Bride's home`, `02 - Church`, `03 - Forest`.
 
 ### 4.3 Preview (mandatory)
@@ -175,7 +181,27 @@ Camera clocks can drift a few seconds per day. That's negligible for a single sh
   - `exiftool`: Artistic/GPL;
   - FFmpeg: use an LGPL or GPL build; both are compatible with GPL-3.0.
 
-## 10. Milestones
+## 10. Anonymous statistics (optional)
+
+- **Opt-in, off by default.** Asked once, in plain language, with a "see exactly what is sent" link. Can be turned off at any time.
+- **Auditable.** The complete list of events lives in one file, `packages/core/src/telemetry.ts`. Every event is a strict schema: anything not on the list is dropped before it is queued. There's a local log of what was sent.
+- **Never sent:**
+  - locations, place names, file names or paths;
+  - camera serial numbers, notes;
+  - exact counts or times;
+  - IP-derived location;
+  - any persistent identifier, whether a device ID or an install ID.
+- **Bucketed.** Counts and durations are sent as ranges ("100-499 files", "3-6h").
+- **Offline-friendly.** Events are queued locally and sent only when online. Nothing waits on the network.
+- **Backend.** An open-source, self-hosted collector (candidate: Aptabase self-hosted, or a minimal endpoint that validates with the same schema). No third-party analytics SDKs.
+- **Builds without telemetry.** The code can be compiled out entirely (e.g. for F-Droid).
+- **Events (v1):**
+  - `app_opened`;
+  - `session_finished`: duration, places, cameras, sync methods, manual location / logging used;
+  - `organize_applied`: files, groups, operators, output mode, editors, undone;
+  - `error`: a fixed code.
+
+## 11. Milestones
 
 1. **M1 — Photos**: phone (GPS + manual places + QR sync + export) → desktop (scan, offsets, grouping, preview, move, GPS to XMP).
 2. **M2 — Video**: video metadata, QR in video, FCP7 XML for Premiere, Resolve script.
@@ -184,9 +210,10 @@ Camera clocks can drift a few seconds per day. That's negligible for a single sh
 5. **M5 — Full plugins**: Premiere UXP, Lightroom Classic.
 6. **Website**: standalone Framer landing page + web docs.
 
-## 11. Open questions
+## 12. Open questions
 
 - [ ] App Store + GPL: CLA or a §7 App Store exception?
+- [ ] Statistics backend: self-hosted Aptabase or our own minimal collector? Where it is hosted.
 - [ ] Website: where the web docs live. Options:
   - Framer CMS;
   - a docs generator (e.g. VitePress / Starlight) built from `docs/` and linked from the Framer page, so the docs stay versioned with the code.

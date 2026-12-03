@@ -76,8 +76,11 @@ Wedding_2026-06-14/
 
 Shooty is built so that **your location history never leaves your devices**.
 
-- No accounts, no cloud, no servers, no analytics.
+- No accounts, no cloud, no servers.
 - Everything works in airplane mode.
+- **Optional anonymous statistics, off by default.**
+  - Only bucketed counts ("100-499 files"), never locations, names, files or identifiers.
+  - The full list of what can be sent is [one file you can read](packages/core/src/telemetry.ts).
 - Reports move only the way you choose: AirDrop, USB, SD card, or a direct local-network transfer.
 - Maps and place names come from offline data bundled with the app or downloaded only when you ask.
 
@@ -86,17 +89,28 @@ Shooty is built so that **your location history never leaves your devices**.
 - 📱 **Phone:** iOS and Android
 - 💻 **Desktop:** macOS and Windows
 
-## Project structure (planned)
+## Project structure
 
 ```
 shooty/
-├── packages/core       # shared TypeScript: report format, clock sync, location grouping, exporters
+├── packages/core       # ✅ shared TypeScript: report format, clock sync, location grouping, telemetry schema
 ├── apps/mobile         # React Native + Expo (iOS & Android)
 ├── apps/desktop        # Electron (macOS & Windows)
 ├── plugins/resolve     # DaVinci Resolve (Lua)
 ├── plugins/premiere    # Premiere Pro (UXP)
 ├── plugins/lightroom   # Lightroom Classic (Lua)
 └── docs/               # spec and documentation
+```
+
+Only `packages/core` exists so far; the rest is planned.
+
+## Development
+
+Requires Node.js 20+ and [pnpm](https://pnpm.io).
+
+```bash
+pnpm install
+pnpm test
 ```
 
 ## Roadmap
