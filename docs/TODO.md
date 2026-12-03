@@ -1,0 +1,82 @@
+# To do
+
+Ideas and decisions from design reviews, so nothing gets lost. Not scheduled yet: pick from here when planning the next milestone. Tick items off as they ship.
+
+Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD) (private to the owner).
+
+## Decided
+
+- **Look:** variant A. Black ground, no cards, no decorative gradients. Michroma for display lines, Tiny5 for labels and numbers, Inter for reading text. All three are OFL, bundled offline, and cover Romanian (ă â î ș ț).
+- **Accent:** "Rec" red `#FF453A` for the single main action and for warnings. Nothing else is coloured.
+- **Motion:** titles reveal letter by letter, counters count up, tiles fade in one after another. All of it switches off with "reduce motion" and with Settings › Animations › Reduced.
+- **No LUT support.** Log footage gets a built-in Rec.709 preview from the published transfer curves; users don't load `.cube` files.
+
+## Bugs
+
+- [ ] Native `<select>` (language, folder layout) renders white and blue on Windows: replace with our own accessible listbox.
+- [ ] `color-scheme: dark` missing on `<html>`: Windows scrollbars and inputs render light.
+- [ ] Display titles need `line-height` ≥ 1.1 so diacritics above capitals (Ă, Â, Î) don't touch the line above.
+- [ ] Break titles by meaning: keep "Sf. Nicolae" together (non-breaking space), never split a word.
+- [ ] `transition: all` in `styles.css` (3 places): list the animated properties.
+- [ ] `outline: none` on inputs: use `:focus-visible` with a visible replacement.
+- [ ] Confirm dialog: close on Esc, trap focus, `overscroll-behavior: contain`.
+- [ ] Desktop tests assume POSIX paths; make them pass on Windows and macOS.
+- [ ] First run on Windows: check title bar buttons, `\` paths and font rendering.
+
+## Review screen
+
+- [ ] Hero number is the total file count, formatted with `Intl.NumberFormat` (2.911 in Romanian).
+- [ ] **00 · To check** group, always first: files with no location, uncertain time (file date instead of camera clock) or unreadable metadata. Filter by reason; one action per row (Choose place ›, Set time ›, Show in folder ›).
+- [ ] Files to check are never moved automatically. Output setting: leave in place (default) or move to `_To check` (`_De verificat`).
+- [ ] Each place shows 7 tiles and a "+799 files" tile.
+- [ ] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
+- [ ] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
+- [ ] Clips are not played. Hovering a clip scrubs through ~10 frames with timecode.
+- [ ] **Clocks** section replaces "Cameras":
+  - filled from metadata (model, serial, shooter, file count);
+  - friendly model names (ILCE-7M4 → α7 IV, Canon codes, Nikon codes);
+  - "Fix time ›" on unsynced cameras: type an offset, or pick a photo whose real time you know;
+  - collapses to one line when every camera is synced.
+
+## Previews and cache
+
+- [ ] Photos: use the JPEG preview embedded in RAW files, never decode RAW.
+- [ ] Videos: bundle ffmpeg (offline). One cover frame plus a filmstrip of ~10 frames in a single sprite image.
+- [ ] Log footage: detect Canon Log 3 and Apple Log from metadata and show a Rec.709 preview inside Shooty only; files are never changed. Hover shows a log / 709 split. Test with the owner's Canon Log 3 and Apple Log clips.
+- [ ] Generate previews in the background, visible tiles first, with progress ("Previews 1.252 / 2.911").
+- [ ] Keep the cache small: ~320 px WebP thumbnails (~15 KB each), one sprite per clip.
+- [ ] **Settings › Previews:**
+  - cache location (default: app data folder; can move to another drive);
+  - current size and file count;
+  - size limit (e.g. 1 GB / 5 GB / no limit), least recently used removed first;
+  - "Delete a shoot's previews after its files are moved" switch;
+  - **Clear cache** button.
+
+## Settings panel
+
+- [ ] Opens from the gear in the title bar; slides in from the right; Esc closes it.
+- [ ] General: language (Auto / English / Română), animations (Full / Reduced).
+- [ ] Defaults for new sessions: radius, dwell, transit, folder layout, write GPS.
+- [ ] Privacy: anonymous statistics, off by default. Hide it until the statistics backend exists.
+- [ ] About: version, GPL-3.0, link to Releases, Made in Romania.
+
+## Event types
+
+- [ ] Full manager, not just "Import": list of types on the left, editor on the right.
+- [ ] Editor fields: name, description, icon, places (with or without coordinates and radius), grouping defaults, output defaults (folder layout, folders / bins / both, write GPS).
+- [ ] Actions: new, duplicate, delete, export `.shooty-preset`, import.
+- [ ] Same editor in the phone app.
+- [ ] PC → phone, offline: "Send to phone" shows a QR code with the preset; the phone scans it. Phone → PC: a report already carries its event; offer "Save as event type".
+
+## Cameras and sources
+
+- [ ] The owner shoots Canon, not Sony: get real Canon Log 3 clips and CR3 files to test with.
+- [ ] iPhone footage (Apple Log): iPhone files already have GPS and an accurate clock. Use them directly, and as a sync reference for the other cameras.
+
+## Later
+
+- [ ] Mobile app (React Native + Expo + Reanimated + Skia), same design language.
+- [ ] Framer landing page and web docs.
+- [ ] Editor plugins: DaVinci Resolve, Premiere Pro, Lightroom Classic.
+- [ ] Offline place names (bundled geocoder) so places aren't "Place 1".
+- [ ] Code signing: Apple Developer ID; SignPath (free for open source) on Windows.
