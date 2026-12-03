@@ -1,4 +1,4 @@
-# Shooty — Product & Technical Spec (draft v0.3)
+# Shooty — Product & Technical Spec (draft v0.4)
 
 > Living document. Open questions are listed at the end.
 
@@ -16,6 +16,8 @@ Shooty is a two-part tool for photographers and videographers (weddings, events,
 - **Open source.** GPL-3.0.
 - **Flexible.** Every shoot is different, so grouping rules are configured before the shoot and editable afterwards.
 - **Safe with files.** Files are moved, so there is always a preview, never an overwrite, and always an undo journal.
+- **Bilingual from day one.** English and Romanian, selectable in settings or following the device.
+- **Made in Romania 🇷🇴.** Said quietly but proudly: in the README, the About screens and the website footer.
 
 ### Audience
 
@@ -166,6 +168,36 @@ Camera clocks can drift a few seconds per day. That's negligible for a single sh
 | `plugins/lightroom` | Lua (Lightroom Classic SDK) | the only plugin SDK available |
 
 **OCR and open source**: Apple Vision (iOS) and ML Kit (Android) both run offline, but ML Kit is not open source. For an F-Droid build we use an open-source OCR engine on Android (Tesseract or PaddleOCR-lite). QR decoding uses ZXing (open source).
+
+## 8.1 Design & UI
+
+The apps should feel premium, not like a utility.
+
+- **Mobile.** React Native renders real native views, and it is written in TypeScript, so the shared core stays one codebase. Polish comes from:
+  - `react-native-reanimated` + `react-native-gesture-handler`: 60/120 fps animations and gestures on the UI thread;
+  - `@shopify/react-native-skia`: custom drawing (the live sync QR, the map/timeline visuals);
+  - Expo native modules for platform feel: haptics, blur, SF Symbols on iOS;
+  - Expo UI for real SwiftUI / Jetpack Compose controls where native look matters.
+- **Desktop.** Electron renders with web tech, so there is full CSS freedom (think Linear or Raycast-level polish).
+- **One design system.** Shared design tokens (`packages/design-tokens`: colors, type scale, spacing, radii, motion) are consumed by both apps and the website, so everything looks like one product.
+- **Dark-first.** Shooters work in dark venues and late at night. Dark theme is the default, with light available. Large touch targets and one-handed use while holding a camera.
+- **Accessibility.** Dynamic type and screen-reader labels, in both languages.
+
+## 8.2 Languages (i18n)
+
+- **Locales:** English (`en`, source) and Romanian (`ro`).
+  - The user picks *English*, *Română* or *System default* in settings.
+  - *System default* follows the device's language list and falls back to English.
+- **One shared catalog.** Messages live in `packages/core/src/i18n/`, shared by phone, desktop and plugins.
+  - Types make a missing translation a compile error.
+  - Tests check that placeholders match across languages.
+- **Correct Romanian:**
+  - comma-below ș/ț, never cedilla ş/ţ (enforced by a test);
+  - quotes „…”;
+  - three plural forms: `1 fișier`, `3 fișiere`, `20 de fișiere`. These are implemented in code rather than with `Intl.PluralRules`, so they work on every JS engine.
+- **Localized output.** Generated names follow the chosen language, e.g. `Locație necunoscută`, `Locul 3`. Folder names are normalized to Unicode NFC, so diacritics survive macOS ↔ Windows.
+- **Not translated:** `.shooty` files, plans and code identifiers stay language-neutral.
+- **Future languages:** another language is one more catalog file.
 
 ## 9. Licensing
 

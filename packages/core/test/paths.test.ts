@@ -32,6 +32,7 @@ describe("sanitizeSegment", () => {
     ["trailing dots...", "trailing dots"],
     ["CON", "CON_"],
     ["  spaced   out  ", "spaced out"],
+    ["Loca\u0074\u0326ie", "Locație"],
   ])("%j → %j", (input, expected) => expect(sanitizeSegment(input)).toBe(expected));
 });
 

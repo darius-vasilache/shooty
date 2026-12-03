@@ -1,6 +1,7 @@
 import { buildClockModel, unsyncedToPhoneTime, type ClockModel, type SyncPoint, type TimeBasis } from "./clock.js";
 import { dbscan, NOISE } from "./cluster.js";
 import { centroid, distanceMeters, weightedCentroid, type LatLon } from "./geo.js";
+import { createTranslator, DEFAULT_LOCALE, type Locale } from "./i18n/index.js";
 import type { Place, Report, Settings } from "./report.js";
 import { detectStays, positionAt, type TrackPoint } from "./track.js";
 
@@ -42,6 +43,8 @@ export interface OrganizeInput {
   options?: Partial<OrganizeOptions>;
   /** Offline reverse geocoder used to name automatic places. */
   geocode?: (position: LatLon) => string | undefined;
+  /** Language of generated names ("Unknown location", "Place 3"). Default: English. */
+  locale?: Locale;
 }
 
 export type GroupKind = "manual" | "predefined" | "auto" | "unknown";
@@ -96,7 +99,6 @@ export interface Plan {
 }
 
 export const UNKNOWN_GROUP_ID = "unknown";
-export const UNKNOWN_GROUP_NAME = "Unknown location";
 
 interface PlaceDraft {
   key: string;
@@ -329,6 +331,7 @@ export function organize(input: OrganizeInput): Plan {
     .sort((a, b) => firstTime(byGroup.get(a)!) - firstTime(byGroup.get(b)!));
   if (byGroup.has(UNKNOWN_GROUP_ID)) orderedKeys.push(UNKNOWN_GROUP_ID);
 
+  const { t } = createTranslator(input.locale ?? DEFAULT_LOCALE);
   const usedNames = new Map<string, number>();
   const uniqueName = (name: string): string => {
     const count = (usedNames.get(name.toLowerCase()) ?? 0) + 1;
@@ -342,8 +345,8 @@ export function organize(input: OrganizeInput): Plan {
     const place = registry.places.get(key);
     const baseName =
       key === UNKNOWN_GROUP_ID
-        ? UNKNOWN_GROUP_NAME
-        : (place?.name ?? (place?.center && input.geocode?.(place.center)) ?? `Place ${seq}`);
+        ? t("group.unknown")
+        : (place?.name ?? (place?.center && input.geocode?.(place.center)) ?? t("group.fallback", { seq }));
     return {
       id: key,
       seq,

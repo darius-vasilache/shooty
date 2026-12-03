@@ -12,7 +12,8 @@ const ILLEGAL = /[<>:"/\\|?*\u0000-\u001f]/g;
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
 
 export function sanitizeSegment(segment: string): string {
-  let out = segment.replace(ILLEGAL, "-").replace(/\s+/g, " ").trim();
+  // NFC so "ș" is one character everywhere (macOS can hand back decomposed names).
+  let out = segment.normalize("NFC").replace(ILLEGAL, "-").replace(/\s+/g, " ").trim();
   out = out.replace(/[. ]+$/, "");
   if (WINDOWS_RESERVED.test(out)) out = `${out}_`;
   return out.slice(0, 120);

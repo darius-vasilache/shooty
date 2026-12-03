@@ -11,6 +11,8 @@ Your phone remembers *where* you were. Your computer sorts *what* you shot.
 ![Status: early design](https://img.shields.io/badge/status-early%20design-orange)
 ![Offline](https://img.shields.io/badge/works-100%25%20offline-success)
 
+**English** · [Română](README.ro.md)
+
 </div>
 
 ---
@@ -63,6 +65,7 @@ Wedding_2026-06-14/
 | 👥 **Teams** | Combine reports from several shooters, with consistent place names across everyone's files |
 | 🗺️ **Offline maps** | OpenStreetMap region packs, no live tile requests |
 | ↩️ **Safe** | Preview before anything moves, never overwrites, full undo |
+| 🌐 **English & Romanian** | Pick your language in settings, or follow your device |
 
 ## Works with
 
@@ -93,7 +96,7 @@ Shooty is built so that **your location history never leaves your devices**.
 
 ```
 shooty/
-├── packages/core       # ✅ shared TypeScript: report format, clock sync, location grouping, telemetry schema
+├── packages/core       # ✅ shared TypeScript: report format, clock sync, location grouping, i18n, telemetry schema
 ├── apps/mobile         # React Native + Expo (iOS & Android)
 ├── apps/desktop        # Electron (macOS & Windows)
 ├── plugins/resolve     # DaVinci Resolve (Lua)
@@ -130,3 +133,11 @@ Shooty is at the very beginning, so this is the best moment to shape it. Ideas, 
 ## License
 
 [GPL-3.0](LICENSE). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+
+---
+
+<div align="center">
+
+Made in Romania 🇷🇴
+
+</div>
