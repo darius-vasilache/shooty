@@ -23,7 +23,6 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false
   const [where, setWhere] = useState("");
   const [radius, setRadius] = useState(defaultRadius);
   const position = useMemo(() => parseCoordinates(where), [where]);
-  const [showMap, setShowMap] = useState(false);
   const unreadable = where.trim().length > 0 && !position;
   const canAdd = name.trim().length > 0 && !unreadable && (!locating || !!position);
 
@@ -31,7 +30,6 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false
     setName("");
     setWhere("");
     setRadius(defaultRadius);
-    setShowMap(false);
     onClose();
   };
   const add = () => {
@@ -43,7 +41,7 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false
   return (
     <Modal open={open} onClose={close} labelledBy="add-place-title">
       <form
-        className={`add-place ${showMap ? "with-map" : ""}`}
+        className="add-place with-map"
         onSubmit={(e) => {
           e.preventDefault();
           add();
@@ -87,13 +85,7 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false
             <Slider label={t("desktop.options.radius")} min={50} max={1000} step={25} value={radius} minLabel="50 m" maxLabel="1 km" onChange={setRadius} />
           </div>
         )}
-        {showMap ? (
-          <MapPicker position={position} radiusMeters={radius} onPick={(p) => setWhere(`${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`)} />
-        ) : (
-          <TextAction className="map-toggle" onClick={() => setShowMap(true)}>
-            {t("map.pick")} ›
-          </TextAction>
-        )}
+        <MapPicker position={position} radiusMeters={radius} onPick={(p) => setWhere(`${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`)} />
         <div className="modal-actions">
           <TextAction onClick={close}>{t("desktop.cancel")}</TextAction>
           <Button variant="primary" type="submit" disabled={!canAdd}>

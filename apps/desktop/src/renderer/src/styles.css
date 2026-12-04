@@ -1252,11 +1252,51 @@ button:disabled {
   gap: 16px;
 }
 
-/* The map widens the place dialog. */
+/* The map sits to the right of the fields; the dialog widens for it. */
 .modal:has(.add-place.with-map) {
-  width: min(820px, calc(100vw - 64px));
+  width: min(1040px, calc(100vw - 64px));
   max-height: calc(100vh - 64px);
   overflow-y: auto;
+}
+
+.add-place.with-map {
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  column-gap: 28px;
+  align-items: start;
+}
+
+.add-place.with-map > * {
+  grid-column: 1;
+}
+
+.add-place.with-map > h2,
+.add-place.with-map > .modal-actions {
+  grid-column: 1 / -1;
+}
+
+.add-place.with-map > .map-picker {
+  grid-column: 2;
+  grid-row: 2 / span 4;
+}
+
+.add-place.with-map .map-canvas {
+  height: min(420px, calc(100vh - 300px));
+}
+
+/* Narrow windows: the map goes under the fields again. */
+@media (max-width: 900px) {
+  .add-place.with-map {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .add-place.with-map > .map-picker {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .add-place.with-map .map-canvas {
+    height: 300px;
+  }
 }
 
 .map-toggle {
@@ -1291,6 +1331,48 @@ button:disabled {
 
 .map-hint {
   color: var(--fg-3);
+}
+
+.map-hint.bad {
+  color: var(--rec);
+}
+
+.map-frame {
+  position: relative;
+}
+
+/* Recenter and My location, over the map's top left corner. */
+.map-tools {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.map-tool {
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: rgba(0, 0, 0, 0.78);
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+  transition: border-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+.map-tool:hover:not(:disabled) {
+  border-color: var(--fg-2);
+}
+
+.map-tool:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+
+.map-tool:disabled {
+  color: var(--fg-3);
+  cursor: default;
 }
 
 /* The pin: a red drop with a black dot, its tip on the spot. MapLibre positions the outer element. */

@@ -80,7 +80,10 @@
       ],
       "identity": "-",
       "hardenedRuntime": false,
-      "minimumSystemVersion": "12.0"
+      "minimumSystemVersion": "12.0",
+      "extendInfo": {
+        "NSLocationUsageDescription": "Shooty uses your location only when you press “My location” on the map, to put the pin where you are. It stays on this computer."
+      }
     },
     "dmg": {
       "title": "Shooty ${version}",

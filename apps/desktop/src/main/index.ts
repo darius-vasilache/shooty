@@ -102,6 +102,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 //   blocks the network for them.
 // - Hardware acceleration can be turned off in Settings, for drivers that misbehave.
 app.commandLine.appendSwitch("enable-unsafe-swiftshader");
+// "My location" on Windows: ask Windows' own location service (Wi-Fi, GPS), not a web service.
+app.commandLine.appendSwitch("enable-features", "WinrtGeolocationImplementation");
 const startupSettings = loadSettingsSync(join(app.getPath("userData"), "settings.json"));
 if (!startupSettings.hardwareAcceleration) app.disableHardwareAcceleration();
 
@@ -179,7 +181,10 @@ function lockDownNetwork(): void {
       callback({ cancel: !ok });
     },
   );
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  // The only permission: where you are, asked when you press "My location" on the map. It comes
+  // from the computer's own location service (Windows Location, macOS Location Services).
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === "geolocation"));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "geolocation");
 }
 
 function registerMaps(): void {

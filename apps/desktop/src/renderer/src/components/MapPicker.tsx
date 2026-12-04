@@ -110,6 +110,38 @@ export function MapPicker({ position, radiusMeters, onPick }: { position: LatLon
   const [packs, setPacks] = useState<MapPack[] | null>(null);
   // Without WebGL2 (very old graphics drivers) there's no map; coordinates still work.
   const [failed, setFailed] = useState(false);
+  const [locating, setLocating] = useState<"idle" | "busy" | "denied" | "unavailable">("idle");
+
+  /** The default view: the downloaded region (Romania first), or Romania on the world map. */
+  const home = (): [[number, number], [number, number]] => {
+    const p = packs?.find((x) => x.id === "ro") ?? packs?.[0];
+    const b = p?.bbox ?? [20.2, 43.6, 29.8, 48.3];
+    return [
+      [b[0], b[1]],
+      [b[2], b[3]],
+    ];
+  };
+  const recenter = () => {
+    const instance = map.current;
+    if (!instance) return;
+    if (position) instance.flyTo({ center: [position.lon, position.lat], zoom: Math.max(instance.getZoom(), 15), essential: true });
+    else instance.fitBounds(home(), { padding: 24, essential: true });
+  };
+  // Where you are, from the computer's location service; the pin goes there.
+  const locate = () => {
+    if (!navigator.geolocation) return setLocating("unavailable");
+    setLocating("busy");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocating("idle");
+        const at = { lat: p.coords.latitude, lon: p.coords.longitude };
+        pick.current(at);
+        map.current?.flyTo({ center: [at.lon, at.lat], zoom: 15, essential: true });
+      },
+      (error) => setLocating(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable"),
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
+  };
 
   useEffect(() => {
     void window.shooty.mapPacks().then(setPacks);
@@ -172,6 +204,8 @@ export function MapPicker({ position, radiusMeters, onPick }: { position: LatLon
         pick.current({ lat: at.lat, lon: at.lng });
       });
     } else pin.current.setLngLat([position.lon, position.lat]);
+    // Coordinates typed or pasted somewhere off screen: bring them into view.
+    if (!instance.getBounds().contains([position.lon, position.lat])) instance.easeTo({ center: [position.lon, position.lat], zoom: Math.max(instance.getZoom(), 13) });
   }, [position, radiusMeters, packs]);
 
   return (
@@ -179,7 +213,22 @@ export function MapPicker({ position, radiusMeters, onPick }: { position: LatLon
       {failed ? (
         <p className="meta map-hint">{t("map.unavailable")}</p>
       ) : (
-        <div className="map-canvas" ref={box} role="application" aria-label={t("map.label")} />
+        <div className="map-frame">
+          <div className="map-canvas" ref={box} role="application" aria-label={t("map.label")} />
+          <div className="map-tools">
+            <button type="button" className="map-tool" onClick={recenter}>
+              {t("map.recenter")}
+            </button>
+            <button type="button" className="map-tool" onClick={locate} disabled={locating === "busy"}>
+              {locating === "busy" ? t("map.locating") : t("map.myLocation")}
+            </button>
+          </div>
+        </div>
+      )}
+      {(locating === "denied" || locating === "unavailable") && (
+        <p className="meta map-hint bad" role="alert">
+          {t(locating === "denied" ? "map.locationDenied" : "map.locationUnavailable")}
+        </p>
       )}
       {!failed && packs && packs.length === 0 && <p className="meta map-hint">{t("map.noRegions")}</p>}
     </div>
