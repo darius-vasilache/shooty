@@ -11,6 +11,35 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 - **Motion:** titles reveal letter by letter, counters count up, tiles fade in one after another. All of it switches off with "reduce motion" and with Settings › Animations › Reduced.
 - **No LUT support.** Log footage gets a built-in Rec.709 preview from the published transfer curves; users don't load `.cube` files.
 
+## Next: feedback from the second Windows test (2026-12-04)
+
+Planned in four batches, smallest first. Each batch ships on its own and gets its own end-to-end check.
+
+**Batch 1: bugs and wording (small)**
+- [ ] **Black window after adding a place without a position.** An empty place sorts last with its time set to "infinity", and formatting that time throws, which takes the whole review down. Fix the empty place (no time range, "No files yet") and add an error screen, so a render error shows a message and "Back to review" instead of a black window.
+- [ ] **Typing coordinates jumps the cursor to "Name".** The dialog puts focus on its first field each time it re-renders (its close handler is new on every render). Focus only when it opens.
+- [ ] **Shortcuts follow the platform:** Ctrl and Shift on Windows and Linux, ⌘ and ⇧ on macOS. Never show Mac symbols on Windows. Same for the context menu and tooltips.
+- [ ] The selection hint at the bottom is cut off: shorten it and let it wrap or hide on narrow windows.
+- [ ] **Neutral wording in step 1:** no "photographer" / "videographer". Use "Team member" (*Membru echipă*), "Member 1", "Add member"; "You" (*Tu*) when alone stays.
+
+**Batch 2: how selection and marks look**
+- [ ] **Selected files:** keep the faint red background, drop the white outline, and show a checkbox in the top right corner (rows in To check and tiles in places). Unselected files show the empty checkbox on hover, so it's clear they can be picked.
+- [ ] **Pick / reject as flags:** a flag for picked, a struck-through flag for rejected. The empty (outline) flag is always there on hover, and clicking it picks; stars likewise show their empty outline.
+- [ ] **Colour labels as a gradient:** each row (and tile) takes a soft gradient of its label colour coming in from the right edge, instead of a small dot.
+- [ ] **Bigger previews** in To check rows (about 1.5× the current height).
+
+**Batch 3: context menu, regrouped**
+- [ ] **Location ›** Copy location · Set location manually (same dialog as "Add place": coordinates or a map link, later the map) · Paste location.
+- [ ] **Camera ›** Assign to another camera (pick from the session's cameras: for files with no serial, or two bodies mixed up) · New camera… (name it; files get their own clock sync) · Back to the camera from the file. The choice changes which clock the files follow, so the times and places update at once. Ties in with "My cameras" later.
+- [ ] Keep: Move to ›, Stars ›, Pick / Reject, Label ›, Show in folder, Deselect.
+
+**Batch 4: previews made once, kept, managed**
+- [ ] **Never make the same preview twice.** Today previews go to a temporary folder that's deleted at every scan. Keep them in a lasting cache, keyed by file path + size + modified time (+ preview version), so a folder opened again loads its tiles straight away, even from the NAS.
+- [ ] Default location: the app's data folder. **Settings › Previews:** location (move it to another drive; existing previews move with it), current size and count, size limit (least recently used removed first), "Delete previews of files I've moved" switch, **Clear cache**.
+- [ ] Pause / resume generating, with progress (see "Previews and cache" below).
+
+**Still open after these:** choosing a place on the offline map; the place view for big places; the photo viewer.
+
 ## Bugs
 
 - [x] Native `<select>` (language, folder layout) renders white and blue on Windows: replace with our own accessible listbox.
