@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
@@ -255,8 +255,15 @@ function registerIpc(): void {
   });
 
   ipcMain.handle("reveal", async (_e, path: string) => {
-    if (!isAllowed(path)) throw new Error("Path not allowed");
-    await shell.openPath(path);
+    if (isAllowed(path)) {
+      await shell.openPath(path);
+      return;
+    }
+    // A file inside a folder the user picked: open its folder with the file selected.
+    const target = resolve(path);
+    const inside = [...allowedFolders].some((folder) => target.startsWith(folder.endsWith(sep) ? folder : folder + sep));
+    if (!inside) throw new Error("Path not allowed");
+    shell.showItemInFolder(target);
   });
 }
 

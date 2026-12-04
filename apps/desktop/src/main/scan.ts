@@ -3,7 +3,7 @@ import type { ExifTool } from "exiftool-vendored";
 import type { Report } from "@shooty/core";
 import type { FoundSync, OperatorSetup, Progress, ScannedMedia } from "../shared/types.js";
 import { findSidecars, listFolder, mediaKind } from "./media.js";
-import { cameraIdentity, captureTime, hasGps, METADATA_ARGS, videoDuration, videoTransfer, type RawTags } from "./metadata.js";
+import { cameraIdentity, captureTime, filePosition, hasGps, isPhoneMaker, METADATA_ARGS, videoDuration, videoTransfer, type RawTags } from "./metadata.js";
 import { mapLimit } from "./pool.js";
 import { findSyncs, type QrDecoder } from "./sync.js";
 
@@ -84,6 +84,8 @@ export async function scan(
           hasGps: hasGps(tags),
           sizeBytes: typeof tags.FileSize === "number" ? tags.FileSize : 0,
           sidecars: findSidecars(path, names.get(dirname(path))),
+          ...(filePosition(tags) ? { position: filePosition(tags)! } : {}),
+          ...(isPhoneMaker(tags.Make) && time.basis === "utc" && time.source === "metadata" ? { trustedClock: true } : {}),
           ...(kind === "video" && videoDuration(tags) !== undefined ? { durationSec: videoDuration(tags)! } : {}),
           ...(kind === "video" && videoTransfer(tags) ? { transfer: videoTransfer(tags)! } : {}),
         };

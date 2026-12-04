@@ -26,8 +26,8 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 ## Review screen
 
 - [x] Hero number is the total file count, formatted with `Intl.NumberFormat` (2.911 in Romanian).
-- [ ] **00 · To check** group, always first: files with no location, uncertain time (file date instead of camera clock) or unreadable metadata. Filter by reason; one action per row (Choose place ›, Set time ›, Show in folder ›).
-- [ ] Files to check are never moved automatically. Output setting: leave in place (default) or move to `_To check` (`_De verificat`).
+- [x] **00 · To check** group, always first: files with no location (from the phone or the file), uncertain time (file date instead of camera clock), files the user sent there, and files that couldn't be read. Filter by reason; per row "Choose place ›" (closest in time listed first) or "Show in folder ›"; "Choose a place for all N ›" for the filtered set. *Still to do:* "Set time ›" for files with an uncertain time.
+- [x] Files to check are never moved automatically. Output setting: leave in place (default) or move to `_To check` (`_De verificat`).
 - [x] Each place shows 7 tiles and a "+799 files" tile.
 - [ ] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
 - [ ] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
@@ -88,7 +88,7 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 - [x] **Keep proportions on resize:** checked at 1080×680, 1440×900 and 2560×1440. Big screens zoom the whole interface (1.15× from 1800 px up to 2× from 3400 px); each place shows exactly two full rows of tiles at any width.
 - [x] **Say what was shot:** before the scan the wording is neutral ("Analyze files", "Reading your files"); after it, the review names the session "Photo session", "Shoot" or "Session" from what was found.
 - [x] **"Clocks" then camera names is confusing** for tired people. Call the section "Cameras" again and show the clock status under each camera.
-- [ ] **Place menu (⋯)** on every place, in the review list and in the rail: rename, merge with another place, move all to "To check", remove (files go to "To check"), set the real place on a map.
+- [x] **Place menu (⋯)** on every place: rename, merge with another place, move all to "To check". Keyboard: Enter opens, arrows move, Esc closes or goes back. *Still to do:* set the real place on a map (with the map work).
 - [x] **Default destination:** a new folder named after the session (event name or session kind + date, e.g. `Nunta Ioana & Andrei 2026-06-14`), created next to the first card folder; the name is editable, and empty sorts straight into the destination. *Still to do:* a default root folder in Settings.
 - [ ] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
 - [ ] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
@@ -131,10 +131,10 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 ## Cameras and sources
 
 - [x] One phone is one camera: the lens written into the model ("iPhone 15 Pro Max 120mm") is dropped, and the Cameras list shows one row per body (photos and clips together).
-- [ ] iPhone clocks are exact and their files carry GPS: don't show them as "Not synced", and place their files by their own GPS when there's no phone report.
+- [x] Phones (Apple, Google, Samsung…) with a time zone in their files are shown as "Phone clock · exact", never "Not synced"; files with their own GPS are placed by it, and one such shot is enough to make a place (no burst of five needed).
 
 - [ ] The owner shoots Canon, not Sony: get real Canon Log 3 clips and CR3 files to test with.
-- [ ] iPhone footage (Apple Log): iPhone files already have GPS and an accurate clock. Use them directly, and as a sync reference for the other cameras.
+- [x] iPhone footage: GPS and the exact clock are used directly. *Still to do:* use an iPhone in the same session as a sync reference for the other cameras.
 
 ## Later
 

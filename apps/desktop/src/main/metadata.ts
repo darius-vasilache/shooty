@@ -148,3 +148,20 @@ export function videoTransfer(tags: RawTags): string | undefined {
   const codes: Record<number, string> = { 1: "bt709", 16: "smpte2084", 18: "arib-std-b67" };
   return typeof tags.TransferCharacteristics === "number" ? codes[tags.TransferCharacteristics] : undefined;
 }
+
+/** GPS the camera wrote into the file (signed: south and west are negative), if usable. */
+export function filePosition(tags: RawTags): { lat: number; lon: number } | undefined {
+  const lat = tags.GPSLatitude;
+  const lon = tags.GPSLongitude;
+  if (typeof lat !== "number" || typeof lon !== "number") return undefined;
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return undefined;
+  return { lat, lon };
+}
+
+const PHONE_MAKERS = ["apple", "google", "samsung", "xiaomi", "oneplus", "huawei", "oppo", "vivo", "motorola", "nothing", "honor", "realme"];
+
+/** Phones set their clocks from the network and write the time zone: their times are exact. */
+export function isPhoneMaker(make: unknown): boolean {
+  const m = typeof make === "string" ? make.trim().toLowerCase() : "";
+  return m.length > 0 && PHONE_MAKERS.some((p) => m.startsWith(p));
+}

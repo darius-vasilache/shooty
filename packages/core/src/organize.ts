@@ -26,6 +26,10 @@ export interface MediaItem {
   /** Capture (or clip start) time in the camera's clock, epoch ms. */
   captureTime: number;
   timeBasis: TimeBasis;
+  /** GPS written into the file by the camera itself (phones, some cameras). Wins over the phone's track. */
+  position?: LatLon;
+  /** The clock sets itself (a phone's network time with its time zone): no sync needed. */
+  trustedClock?: boolean;
 }
 
 /** One person on the shoot: their phone reports (their media is matched to these). */
@@ -84,6 +88,8 @@ export interface Assignment {
   phoneTime: number;
   reason: AssignmentReason;
   position?: LatLon;
+  /** Where `position` came from: the shooter's phone track, or GPS stored in the file. */
+  positionSource?: "track" | "file";
 }
 
 export type PlanWarning =
@@ -177,6 +183,7 @@ interface Work {
   media: MediaItem;
   phoneTime: number;
   position: LatLon | null;
+  positionSource?: "track" | "file";
   placeKey?: string;
   reason?: AssignmentReason;
 }
@@ -260,20 +267,24 @@ export function organize(input: OrganizeInput): Plan {
     const context = contexts.get(media.operatorId);
     if (!context) unknownOperators.set(media.operatorId, (unknownOperators.get(media.operatorId) ?? 0) + 1);
     const model = models.get(media.clock);
-    if (!model) unsynced.set(media.clock, (unsynced.get(media.clock) ?? 0) + 1);
+    if (!model && !media.trustedClock) unsynced.set(media.clock, (unsynced.get(media.clock) ?? 0) + 1);
     const phoneTime = model
       ? Math.round(model(media.captureTime))
       : unsyncedToPhoneTime(media.captureTime, media.timeBasis, context?.utcOffsetMinutes ?? 0);
-    const position = context ? positionAt(context.track, phoneTime, options.maxGapMs, options.radiusMeters) : null;
+    // The file's own GPS was taken at the moment of the shot; the track is interpolated.
+    const tracked = context ? positionAt(context.track, phoneTime, options.maxGapMs, options.radiusMeters) : null;
+    const position = media.position ?? tracked;
+    const positionSource = media.position ? ("file" as const) : tracked ? ("track" as const) : undefined;
+    const at = { media, phoneTime, position, ...(positionSource ? { positionSource } : {}) };
 
     const manual = context ? activeManualPlace(context.events, phoneTime) : null;
-    if (manual) return { media, phoneTime, position, placeKey: manual, reason: "manual" };
-    if (!position) return { media, phoneTime, position, reason: "no-gps" };
+    if (manual) return { ...at, placeKey: manual, reason: "manual" };
+    if (!position) return { ...at, reason: "no-gps" };
     const declared = registry.findDeclared(position);
-    if (declared) return { media, phoneTime, position, placeKey: declared.key, reason: "place" };
+    if (declared) return { ...at, placeKey: declared.key, reason: "place" };
     const auto = registry.findAuto(position);
-    if (auto) return { media, phoneTime, position, placeKey: auto.key, reason: "stay" };
-    return { media, phoneTime, position };
+    if (auto) return { ...at, placeKey: auto.key, reason: "stay" };
+    return at;
   });
 
   for (const [clock, mediaCount] of unsynced) warnings.push({ code: "clock-not-synced", clock, mediaCount });
@@ -281,20 +292,26 @@ export function organize(input: OrganizeInput): Plan {
     warnings.push({ code: "unknown-operator", operatorId, mediaCount });
   }
 
-  // 5. Bursts of shots at a short stop become places too.
-  const pending = work.filter((w) => !w.reason && w.position);
-  const shotLabels = dbscan(pending, (w) => w.position!, options.radiusMeters, options.minShotsForPlace);
-  const shotKeys = new Map<number, string>();
-  pending.forEach((w, i) => {
-    const label = shotLabels[i]!;
-    if (label === NOISE) return;
-    if (!shotKeys.has(label)) {
-      const members = pending.filter((_, j) => shotLabels[j] === label).map((m) => m.position!);
-      shotKeys.set(label, registry.addAuto(centroid(members)));
-    }
-    w.placeKey = shotKeys.get(label)!;
-    w.reason = "shots";
-  });
+  // 5. Bursts of shots at a short stop become places too. A position from the phone's track is
+  //    interpolated, so it takes several shots together to call a spot a place; GPS written into
+  //    the file is where that very shot was taken, so one is enough.
+  const clusterShots = (pending: Work[], minPoints: number) => {
+    const labels = dbscan(pending, (w) => w.position!, options.radiusMeters, minPoints);
+    const keys = new Map<number, string>();
+    pending.forEach((w, i) => {
+      const label = labels[i]!;
+      if (label === NOISE) return;
+      if (!keys.has(label)) {
+        const members = pending.filter((_, j) => labels[j] === label).map((m) => m.position!);
+        const center = centroid(members);
+        keys.set(label, registry.findAuto(center)?.key ?? registry.addAuto(center));
+      }
+      w.placeKey = keys.get(label)!;
+      w.reason = "shots";
+    });
+  };
+  clusterShots(work.filter((w) => !w.reason && w.position && w.positionSource === "track"), options.minShotsForPlace);
+  clusterShots(work.filter((w) => !w.reason && w.position && w.positionSource === "file"), 1);
 
   // 6. Shots between places.
   const anchored = work.filter((w) => w.placeKey);
@@ -365,6 +382,7 @@ export function organize(input: OrganizeInput): Plan {
     phoneTime: w.phoneTime,
     reason: w.reason!,
     ...(w.position ? { position: w.position } : {}),
+    ...(w.positionSource ? { positionSource: w.positionSource } : {}),
   }));
 
   return { groups, assignments, warnings, options };

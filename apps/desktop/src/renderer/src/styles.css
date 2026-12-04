@@ -1499,6 +1499,101 @@ button:disabled {
   color: var(--fg-2);
 }
 
+/* "To check" */
+.rows .check-row .idx,
+.rows .check-row .label:last-child {
+  color: var(--rec);
+}
+
+.attention .gtitle .idx {
+  color: var(--rec);
+}
+
+.attention .seg {
+  margin: 4px 0 14px;
+}
+
+.issues {
+  list-style: none;
+}
+
+.check-bulk {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 10px;
+}
+
+.issues li {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.issues li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.issues .thumb {
+  width: 60px;
+  height: 40px;
+  object-fit: cover;
+  display: block;
+  background: #0d0d0d;
+}
+
+.issues .thumb.broken {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line-strong);
+  color: var(--fg-3);
+  background: transparent;
+}
+
+.issues img.thumb.broken {
+  visibility: hidden;
+}
+
+.issue-text {
+  min-width: 0;
+}
+
+.issues .file {
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.issues .file .label {
+  color: var(--fg-3);
+  margin-left: 8px;
+}
+
+.issues .why {
+  margin-top: 3px;
+}
+
+/* Place menu (⋯) */
+.gmeta-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.place-menu {
+  width: 32px;
+  height: 28px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.menu .option.danger {
+  color: var(--rec);
+}
+
 .panel {
   border-left: 1px solid var(--line);
   display: grid;

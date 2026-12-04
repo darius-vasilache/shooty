@@ -240,6 +240,63 @@ export interface SelectOption<T extends string> {
 }
 
 /**
+ * Where a popup list goes: below its anchor, or above when there's more room there. Fixed to the
+ * window (so scrolling panels can't clip it) and corrected for page zoom: rects come in screen
+ * pixels, but a fixed box on a zoomed page is zoomed again.
+ */
+function popupBox(anchor: DOMRect, rows: number, minWidth = 0): { placement: "below" | "above"; style: CSSProperties } {
+  const margin = 12;
+  const needed = Math.min(rows * 58 + 14, 360);
+  const spaceBelow = window.innerHeight - anchor.bottom - margin;
+  const spaceAbove = anchor.top - margin - 44;
+  const above = spaceBelow < needed && spaceAbove > spaceBelow;
+  const width = Math.min(Math.max(anchor.width + 24, minWidth), window.innerWidth - 2 * margin);
+  const left = Math.min(Math.max(margin, anchor.left - 12), window.innerWidth - width - margin);
+  const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  const z = (n: number) => n / zoom;
+  return {
+    placement: above ? "above" : "below",
+    style: above
+      ? { left: z(left), width: z(width), bottom: z(window.innerHeight - anchor.top + 6), maxHeight: z(Math.min(360 * zoom, spaceAbove)) }
+      : { left: z(left), width: z(width), top: z(anchor.bottom + 6), maxHeight: z(Math.min(360 * zoom, spaceBelow)) },
+  };
+}
+
+/**
+ * Closes a popup on a click outside it, on resize, and when its anchor moves (the page scrolled
+ * under it). Scroll events alone aren't enough: a trackpad keeps scrolling a moment after a click.
+ */
+function useDismiss(
+  open: boolean,
+  inside: Array<React.RefObject<HTMLElement | null>>,
+  anchor: React.RefObject<HTMLElement | null>,
+  close: () => void,
+) {
+  useEffect(() => {
+    if (!open) return;
+    const within = (target: EventTarget | null) => target instanceof Node && inside.some((r) => r.current?.contains(target));
+    const start = anchor.current?.getBoundingClientRect();
+    const onPointer = (e: PointerEvent) => {
+      if (!within(e.target)) close();
+    };
+    const onScroll = (e: Event) => {
+      if (within(e.target)) return;
+      const now = anchor.current?.getBoundingClientRect();
+      if (!start || !now || Math.abs(now.top - start.top) > 2 || Math.abs(now.left - start.left) > 2) close();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", close);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, close]);
+}
+
+/**
  * Our own dropdown: the native one renders white and blue on Windows.
  * Keyboard: Enter / Space / ↓ open; ↑ ↓ Home End move; Enter picks; Esc and Tab close.
  */
@@ -270,46 +327,14 @@ export function Select<T extends string>({
     if (focus) button.current?.focus();
   }, []);
 
-  // The list is fixed to the window so scrolling panels can't clip it.
   useLayoutEffect(() => {
     if (!open || !button.current) return;
-    const rect = button.current.getBoundingClientRect();
-    const margin = 12;
-    const needed = Math.min(options.length * 58 + 14, 360);
-    const spaceBelow = window.innerHeight - rect.bottom - margin;
-    const spaceAbove = rect.top - margin - 44;
-    const above = spaceBelow < needed && spaceAbove > spaceBelow;
-    const left = Math.max(margin, rect.left - 12);
-    const width = Math.min(rect.width + 24, window.innerWidth - left - margin);
-    setPlacement(above ? "above" : "below");
-    // Rects are in screen pixels, but a fixed box on a zoomed page is zoomed again: undo that.
-    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
-    const z = (n: number) => n / zoom;
-    setBox(
-      above
-        ? { left: z(left), width: z(width), bottom: z(window.innerHeight - rect.top + 6), maxHeight: z(Math.min(360 * zoom, spaceAbove)) }
-        : { left: z(left), width: z(width), top: z(rect.bottom + 6), maxHeight: z(Math.min(360 * zoom, spaceBelow)) },
-    );
+    const { placement: where, style } = popupBox(button.current.getBoundingClientRect(), options.length);
+    setPlacement(where);
+    setBox(style);
   }, [open, options.length]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (!root.current?.contains(target) && !list.current?.contains(target)) close(false);
-    };
-    const onScroll = (e: Event) => {
-      if (!(e.target instanceof Node && list.current?.contains(e.target))) close(false);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", onScroll);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, [open, close]);
+  useDismiss(open, [root, list], button, () => close(false));
 
   const pick = (index: number) => {
     const option = options[index];
@@ -495,5 +520,163 @@ export function Modal({ open, onClose, labelledBy, children }: { open: boolean; 
         {children}
       </div>
     </div>
+  );
+}
+
+/* ----------------------------------------------------------------- menu */
+
+export interface MenuItem {
+  label: string;
+  /** A second, quieter line. */
+  hint?: string;
+  onSelect?: () => void;
+  /** Opens a second list in place of this one ("Merge with…"). */
+  items?: MenuItem[];
+  danger?: boolean;
+}
+
+/**
+ * A button that opens a list of actions. Keyboard: Enter / Space / ↓ open; ↑ ↓ move; Enter picks;
+ * Esc closes (or goes back from a second list).
+ */
+export function Menu({
+  label,
+  trigger,
+  items,
+  className = "",
+  title,
+  backLabel,
+}: {
+  label: string;
+  trigger: ReactNode;
+  items: MenuItem[];
+  className?: string;
+  title?: string;
+  /** The word on the row that leaves a second list ("Back"). */
+  backLabel: string;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [stack, setStack] = useState<MenuItem[][]>([]);
+  const [active, setActive] = useState(0);
+  const [box, setBox] = useState<CSSProperties>({});
+  const [placement, setPlacement] = useState<"below" | "above">("below");
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const current = stack[stack.length - 1] ?? items;
+  const nested = stack.length > 0;
+
+  const close = useCallback((focus = true) => {
+    setOpen(false);
+    setStack([]);
+    if (focus) button.current?.focus();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open || !button.current) return;
+    const { placement: where, style } = popupBox(button.current.getBoundingClientRect(), current.length + (nested ? 1 : 0), 260);
+    setPlacement(where);
+    setBox(style);
+  }, [open, current.length, nested]);
+
+  useEffect(() => {
+    if (open) list.current?.focus();
+  }, [open, stack.length]);
+
+  useDismiss(open, [button, list], button, () => close(false));
+
+  const back: MenuItem = { label: `‹ ${backLabel}` };
+  const rows: MenuItem[] = nested ? [back, ...current] : current;
+
+  const choose = (item: MenuItem | undefined) => {
+    if (!item) return;
+    if (item === back) {
+      setStack((s) => s.slice(0, -1));
+      setActive(0);
+    } else if (item.items) {
+      setStack((s) => [...s, item.items!]);
+      setActive(0);
+    } else {
+      close();
+      item.onSelect?.();
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const last = rows.length - 1;
+    if (e.key === "ArrowDown") setActive((a) => Math.min(last, a + 1));
+    else if (e.key === "ArrowUp") setActive((a) => Math.max(0, a - 1));
+    else if (e.key === "Home") setActive(0);
+    else if (e.key === "End") setActive(last);
+    else if (e.key === "Enter" || e.key === " ") choose(rows[active]);
+    else if (e.key === "Escape") {
+      if (nested) setStack((s) => s.slice(0, -1));
+      else close();
+    } else if (e.key === "Tab") close(false);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={className}
+        aria-label={label}
+        title={title ?? label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={`${id}-menu`}
+        onClick={() => {
+          setActive(0);
+          setStack([]);
+          setOpen(!open);
+        }}
+        onKeyDown={(e) => {
+          if (!open && (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            setActive(0);
+            setOpen(true);
+          }
+        }}
+      >
+        {trigger}
+      </button>
+      {createPortal(
+        <div
+          ref={list}
+          id={`${id}-menu`}
+          role="menu"
+          aria-label={label}
+          tabIndex={-1}
+          className={`listbox menu ${placement}`}
+          style={box}
+          hidden={!open}
+          aria-activedescendant={open ? `${id}-${active}` : undefined}
+          onKeyDown={onKeyDown}
+        >
+          {rows.map((item, i) => (
+            <div
+              key={`${stack.length}-${i}`}
+              id={`${id}-${i}`}
+              role="menuitem"
+              className={`option ${i === active ? "active" : ""} ${item.danger ? "danger" : ""}`}
+              onPointerEnter={() => setActive(i)}
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => choose(item)}
+            >
+              <div className="option-text">
+                <span>{item.label}</span>
+                {item.hint && <span className="meta hint-path">{item.hint}</span>}
+              </div>
+              {item.items && <span aria-hidden="true">›</span>}
+            </div>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }

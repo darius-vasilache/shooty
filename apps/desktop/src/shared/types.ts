@@ -28,6 +28,10 @@ export interface ScannedMedia {
   cameraLabel: string;
   hasGps: boolean;
   sizeBytes: number;
+  /** GPS the camera itself wrote into the file. */
+  position?: LatLon;
+  /** A phone: its clock sets itself, so it needs no sync. */
+  trustedClock?: boolean;
   /** Clips only. */
   durationSec?: number;
   /** Clips shot in a log profile; their previews are shown in Rec.709. */

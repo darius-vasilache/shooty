@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cameraIdentity, captureTime, parseExifDate } from "../src/main/metadata.js";
+import { cameraIdentity, captureTime, filePosition, isPhoneMaker, parseExifDate } from "../src/main/metadata.js";
 import { safeTargetDir, uniquePath } from "../src/main/apply.js";
 import { syncCandidates } from "../src/main/sync.js";
 
@@ -113,5 +113,20 @@ describe("syncCandidates without a report", () => {
       timeBasis: "naive-local" as const,
     }));
     expect(syncCandidates(media, {})).toEqual([]);
+  });
+});
+
+describe("file GPS and phone clocks", () => {
+  it("reads signed coordinates and ignores empty ones", () => {
+    expect(filePosition({ GPSLatitude: -33.8568, GPSLongitude: -70.5 })).toEqual({ lat: -33.8568, lon: -70.5 });
+    expect(filePosition({ GPSLatitude: 0, GPSLongitude: 0 })).toBeUndefined();
+    expect(filePosition({ GPSLatitude: "44.4" })).toBeUndefined();
+  });
+
+  it("knows phones from cameras", () => {
+    expect(isPhoneMaker("Apple")).toBe(true);
+    expect(isPhoneMaker("samsung")).toBe(true);
+    expect(isPhoneMaker("Canon")).toBe(false);
+    expect(isPhoneMaker(undefined)).toBe(false);
   });
 });
