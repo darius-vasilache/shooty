@@ -19,6 +19,7 @@ import { COLOR_LABELS, type ApplyRequest, type Marks, type ScanResult, type Scan
 import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, ContextMenu, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
+import { assignCameras, cameraBody, type SessionCamera } from "../cameras";
 import { AddPlace, type NewPlace } from "./AddPlace";
 import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
 
@@ -40,8 +41,31 @@ interface Props {
   onApply(request: ApplyRequest, groups: number): void;
 }
 
-export function Review({ operators, scan, onBack, onApply }: Props) {
+export function Review({ operators, scan: originalScan, onBack, onApply }: Props) {
   const { t, locale, intlLocale } = useI18n();
+  const [cameraOverrides, setCameraOverrides] = useState(new Map<string, SessionCamera>());
+  const [addedCameras, setAddedCameras] = useState<SessionCamera[]>([]);
+  const [cameraTargets, setCameraTargets] = useState<string[]>([]);
+  const [newCameraName, setNewCameraName] = useState("");
+  const scan = useMemo(() => assignCameras(originalScan, cameraOverrides), [originalScan, cameraOverrides]);
+  const sessionCameras = useMemo(() => {
+    const bodies = new Map<string, SessionCamera>();
+    for (const file of originalScan.media) {
+      const id = cameraBody(file.clock);
+      if (!bodies.has(id) || file.trustedClock) bodies.set(id, { id, label: file.cameraLabel, trusted: !!file.trustedClock });
+    }
+    return [...bodies.values(), ...addedCameras];
+  }, [originalScan, addedCameras]);
+  const assignCamera = (ids: string[], camera?: SessionCamera) => {
+    setCameraOverrides((previous) => {
+      const next = new Map(previous);
+      for (const id of ids) {
+        if (camera) next.set(id, camera);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
   const reports = useMemo(
     () => Object.fromEntries(operators.map((o) => [o.id, o.reports.flatMap((r) => (r.report ? [r.report] : []))])) as Record<string, Report[]>,
     [operators],
@@ -424,6 +448,18 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
             : []),
         ],
       },
+      {
+        label: t("desktop.camera.menu"),
+        items: [
+          ...sessionCameras.map((camera) => ({
+            label: cameraName(camera.label),
+            checked: ids.every((id) => cameraBody(media.get(id)!.clock) === camera.id),
+            onSelect: () => assignCamera(ids, camera),
+          })),
+          { label: t("desktop.camera.new"), onSelect: () => { setNewCameraName(""); setCameraTargets(ids); } },
+          { label: t("desktop.camera.restore"), disabled: !ids.some((id) => cameraOverrides.has(id)), onSelect: () => assignCamera(ids) },
+        ],
+      },
       ...(one ? [{ label: t("desktop.check.reveal"), onSelect: () => void window.shooty.revealMedia(one) }] : []),
       { label: t("desktop.select.clear"), onSelect: () => setSelected(new Set()) },
     ];
@@ -445,7 +481,6 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   // One row per camera body. Its photos and clips can keep separate clocks (and syncs) inside,
   // but people think in cameras, not clocks.
   const cameras = useMemo(() => {
-    const body = (clock: string) => clock.split(":").slice(0, -2).join(":");
     const byBody = new Map<
       string,
       {
@@ -459,7 +494,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       }
     >();
     for (const m of scan.media) {
-      const key = body(m.clock);
+      const key = cameraBody(m.clock);
       const entry = byBody.get(key) ?? { clock: key, label: m.cameraLabel, kinds: new Set(), count: 0, operators: new Set<string>(), clocks: new Map(), untrusted: false };
       entry.count++;
       entry.kinds.add(m.kind);
@@ -983,6 +1018,28 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       </aside>
 
       <AddPlace locating={locationTargets.length > 0} open={adding || locationTargets.length > 0} onClose={() => { setAdding(false); setLocationTargets([]); }} onAdd={addPlace} defaultRadius={options.radiusMeters} />
+
+      <Modal open={cameraTargets.length > 0} onClose={() => setCameraTargets([])} labelledBy="new-camera-title">
+        <form className="add-place" onSubmit={(event) => {
+          event.preventDefault();
+          const label = newCameraName.trim();
+          if (!label) return;
+          const camera = { id: `manual-${crypto.randomUUID()}`, label };
+          setAddedCameras((list) => [...list, camera]);
+          assignCamera(cameraTargets, camera);
+          setCameraTargets([]);
+        }}>
+          <h2 className="display" id="new-camera-title">{t("desktop.camera.new")}</h2>
+          <label className="field">
+            <span className="field-head">{t("desktop.camera.name")}</span>
+            <input className="text-input" data-autofocus value={newCameraName} onChange={(e) => setNewCameraName(e.target.value)} />
+          </label>
+          <div className="modal-actions">
+            <TextAction onClick={() => setCameraTargets([])}>{t("desktop.cancel")}</TextAction>
+            <Button type="submit" variant="primary" disabled={!newCameraName.trim()}>{t("desktop.camera.assign")}</Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal open={confirming} onClose={() => setConfirming(false)} labelledBy="confirm-title">
         <h2 id="confirm-title" className="display">
