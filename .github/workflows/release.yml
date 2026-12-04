@@ -33,12 +33,14 @@ jobs:
           - name: Windows
             os: windows-latest
             target: --win
-            # The installer, plus what the app's updater reads: latest.yml (newest
-            # version and checksum) and the blockmap (to download only what changed).
+            # The installer, plus what the app's updater reads: the channel file
+            # (latest.yml, or alpha.yml / beta.yml for pre-releases: newest version and
+            # checksum) and the blockmap (to download only what changed).
             files: |
               apps/desktop/release/*.exe
               apps/desktop/release/*.exe.blockmap
-              apps/desktop/release/latest.yml
+              apps/desktop/release/*.yml
+              !apps/desktop/release/builder-debug.yml
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

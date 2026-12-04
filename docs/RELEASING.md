@@ -20,7 +20,7 @@ Releases are built by GitHub Actions ([`.github/workflows/release.yml`](../.gith
    | `Shooty-0.2.0-mac-arm64.dmg` | Macs with Apple chips |
    | `Shooty-0.2.0-mac-x64.dmg` | Intel Macs |
    | `Shooty-0.2.0-win-setup.exe` | Windows installer (English / Romanian), x64 and ARM in one |
-   | `Shooty-0.2.0-win-setup.exe.blockmap`, `latest.yml` | read by the app's updater, not by people |
+   | `Shooty-0.2.0-win-setup.exe.blockmap`, `latest.yml` (`alpha.yml` / `beta.yml` for pre-releases) | read by the app's updater, not by people |
    | `SHA256SUMS.txt` | checksums |
 
 4. Open **Releases** on GitHub. You'll find a **draft** with the files attached and download instructions in English and Romanian ([template](../.github/release-notes.md)). Write what changed at the top, then press **Publish release**. Only published releases reach the app's updater: until then, nobody is offered the new version.
