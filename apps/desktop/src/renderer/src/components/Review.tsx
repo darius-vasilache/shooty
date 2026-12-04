@@ -18,7 +18,7 @@ import type { ApplyRequest, ScanResult, ScannedMedia } from "../../../shared/typ
 import { formatOffset, formatTimeRange, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
-import { operatorLabel, type OperatorDraft } from "./Setup";
+import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
 
 const KIND_LABEL: Record<GroupKind, MessageKey> = {
   manual: "desktop.kind.manual",
@@ -118,7 +118,10 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   const groupName = (g: PlanGroup) => names[g.id]?.trim() || g.name;
   const cameraName = (label: string | undefined) => label || t("desktop.camera.unknown");
 
-  const operatorName = useMemo(() => new Map(operators.map((o, i) => [o.id, operatorLabel(o, i, t)])), [operators, t]);
+  const operatorName = useMemo(() => {
+    const solo = activeShooters(operators).length <= 1;
+    return new Map(operators.map((o, i) => [o.id, operatorLabel(o, i, t, solo)]));
+  }, [operators, t]);
   // Where each file ends up. Files with no location or an uncertain time wait in "To check"
   // until the user decides; they are never sorted on a guess.
   const placement = useMemo(() => {
@@ -289,7 +292,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
           seq: sample.seq,
           place: groupName(sample),
           date: formatLocalDate(sample.firstTime, utcOffset),
-          operator: operators[0] ? operatorLabel(operators[0], 0, t) : undefined,
+          operator: operators[0] ? operatorName.get(operators[0].id) : undefined,
           camera: "",
         }).join(" / ")
       : tpl;
@@ -339,8 +342,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
           ‹ {t("desktop.back")}
         </TextAction>
         <div className="event">
-          <span className="label">{event ? `${t("desktop.event")} · ${sessionName}` : sessionName}</span>
-          {event && <Reveal as="h2" className="display" text={event.name} delay={60} />}
+          <span className="label">{event ? t("desktop.event") : t("desktop.session")}</span>
+          <Reveal key={event ? event.name : "session"} as="h2" className="display" text={event?.name ?? (folder.trim() || sessionName)} delay={60} />
         </div>
 
         <section className="block rise" style={{ ["--d" as string]: "200ms" }}>
@@ -536,11 +539,10 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                       style={i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
                       title={tip}
                     >
-                      {m.kind === "video" && (
-                        <span className="clip" aria-hidden="true">
-                          <Icon name="film" size={20} />
-                        </span>
-                      )}
+                      <span className="placeholder" aria-hidden="true">
+                        <Icon name={m.kind === "video" ? "film" : "camera"} size={20} />
+                        <span className="meta">{t("desktop.preview.none")}</span>
+                      </span>
                       <img
                         src={window.shooty.thumbnailUrl(m.id)}
                         loading={i < PREVIEW + 1 ? "eager" : "lazy"}
@@ -861,7 +863,7 @@ function CheckSection({
       <header className="ghead">
         <div className="gtitle">
           <span className="label idx num">00</span>
-          <Reveal as="h3" className="gname display" text={t("desktop.check.title")} delay={300} />
+          <Reveal as="h3" className="gtitle-text display" text={t("desktop.check.title")} delay={300} />
         </div>
         <div className="gmeta">
           <span className="label kind kind-unknown">{output === "folder" ? t("desktop.check.goesToFolder", { folder: folderName }) : t("desktop.check.stays")}</span>
@@ -913,7 +915,19 @@ function CheckSection({
           const reason = why.get(row.id) ?? "location";
           return (
             <li key={row.id}>
-              <img className="thumb" src={window.shooty.thumbnailUrl(m.id)} alt="" width={60} height={40} loading="lazy" onError={(e) => e.currentTarget.classList.add("broken")} />
+              <span className="thumb-box">
+                <Icon name={m.kind === "video" ? "film" : "camera"} size={14} />
+                <img
+                  className="thumb"
+                  src={window.shooty.thumbnailUrl(m.id)}
+                  alt=""
+                  width={60}
+                  height={40}
+                  loading="lazy"
+                  onLoad={(e) => e.currentTarget.classList.add("loaded")}
+                  onError={(e) => e.currentTarget.classList.add("broken")}
+                />
+              </span>
               <div className="issue-text">
                 <div className="file">
                   {m.fileName}

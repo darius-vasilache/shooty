@@ -68,8 +68,13 @@ export async function videoFrame(path: string, atSec: number, width = 360): Prom
       "-hide_banner",
       "-nostdin",
       "-nostats",
+      // Take the keyframe at or before `atSec` instead of decoding up to the exact moment:
+      // less to read over a network share and less to decode for 4K long-GOP footage.
+      "-noaccurate_seek",
       "-ss",
       atSec.toFixed(2),
+      "-threads",
+      "2",
       "-i",
       path,
       "-frames:v",
@@ -82,7 +87,7 @@ export async function videoFrame(path: string, atSec: number, width = 360): Prom
       "png",
       "pipe:1",
     ],
-    20_000,
+    45_000,
   );
   return code === 0 && stdout.length > 0 ? { png: stdout, probe: parseProbe(stderr) } : null;
 }

@@ -1301,6 +1301,18 @@ button:disabled {
   transition: border-color 150ms var(--ease);
 }
 
+.gtitle-text {
+  font-size: 36px;
+}
+
+.name-input[aria-invalid="true"] {
+  border-bottom-color: var(--rec);
+}
+
+.hint.warn {
+  color: var(--rec);
+}
+
 .gname:hover {
   border-bottom-color: var(--fg-3);
   cursor: text;
@@ -1418,13 +1430,25 @@ button:disabled {
   transform: scale(1.04);
 }
 
-.tile .clip {
+/* Shown when a tile has no preview: still loading (the img is transparent), or none could be made. */
+.tile .placeholder {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
   color: var(--fg-3);
   border: 1px solid var(--line);
+}
+
+.tile .placeholder .meta {
+  display: none;
+  color: var(--fg-3);
+}
+
+.tile:has(img.broken) .placeholder .meta {
+  display: block;
 }
 
 .tile img {
@@ -1542,6 +1566,32 @@ button:disabled {
   object-fit: cover;
   display: block;
   background: #0d0d0d;
+}
+
+.thumb-box {
+  position: relative;
+  width: 60px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--fg-3);
+  background: #0d0d0d;
+  overflow: hidden;
+}
+
+.thumb-box img {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
+
+.thumb-box img.loaded {
+  opacity: 1;
+}
+
+.thumb-box:has(img:not(.loaded):not(.broken)) {
+  animation: breathe 1.6s ease-in-out infinite;
 }
 
 .issues .thumb.broken {

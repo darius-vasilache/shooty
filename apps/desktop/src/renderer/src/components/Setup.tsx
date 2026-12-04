@@ -10,9 +10,20 @@ export interface OperatorDraft {
   reports: LoadedReport[];
 }
 
-/** The name to show and use: what the user typed, or "Shooter 2" in the current language. */
-export function operatorLabel(op: OperatorDraft, index: number, t: (key: "desktop.operator.default", params: { n: number }) => string) {
-  return op.name.trim() || t("desktop.operator.default", { n: index + 1 });
+/** People who actually brought files: only they count as shooters. */
+export const activeShooters = (operators: readonly OperatorDraft[]) => operators.filter((o) => o.folders.length > 0);
+
+/**
+ * The name to show and use: what the user typed; "You" when someone shoots alone and didn't
+ * bother with a name; "Shooter 2" otherwise (a team must name everyone before it can continue).
+ */
+export function operatorLabel(
+  op: OperatorDraft,
+  index: number,
+  t: (key: "desktop.operator.default" | "desktop.operator.you", params?: { n: number }) => string,
+  solo: boolean,
+) {
+  return op.name.trim() || (solo ? t("desktop.operator.you") : t("desktop.operator.default", { n: index + 1 }));
 }
 
 
@@ -27,7 +38,11 @@ export function Setup({
 }) {
   const { t } = useI18n();
   const update = (id: string, patch: Partial<OperatorDraft>) => onChange(operators.map((o) => (o.id === id ? { ...o, ...patch } : o)));
-  const canAnalyze = operators.some((o) => o.folders.length > 0);
+  const shooters = activeShooters(operators);
+  const solo = shooters.length <= 1;
+  // One person may stay anonymous ("You"); in a team every shooter needs a name.
+  const unnamed = solo ? [] : shooters.filter((o) => !o.name.trim());
+  const canAnalyze = shooters.length > 0 && unnamed.length === 0;
 
   const addFolders = async (op: OperatorDraft) => {
     const folders = await window.shooty.pickFolders();
@@ -60,7 +75,8 @@ export function Setup({
                   autoComplete="off"
                   spellCheck={false}
                   value={op.name}
-                  placeholder={`${operatorLabel({ ...op, name: "" }, index, t)}…`}
+                  placeholder={solo && operators.length === 1 ? t("desktop.operator.placeholder.solo") : t("desktop.operator.placeholder")}
+                  aria-invalid={unnamed.includes(op)}
                   aria-label={t("desktop.operator.name")}
                   onChange={(e) => update(op.id, { name: e.target.value })}
                 />
@@ -119,7 +135,8 @@ export function Setup({
           <p className="made-in">{t("app.madeIn").replace(/\s*🇷🇴/u, "")}</p>
         </div>
         <div className="foot-action">
-          {!canAnalyze && <span className="hint">{t("desktop.setup.needFolder")}</span>}
+          {shooters.length === 0 && <span className="hint">{t("desktop.setup.needFolder")}</span>}
+          {unnamed.length > 0 && <span className="hint warn">{t("desktop.setup.needNames")}</span>}
           <Button variant="primary" icon={undefined} disabled={!canAnalyze} onClick={onAnalyze}>
             {t("desktop.setup.analyze")}
             <span className="arrow" aria-hidden="true">

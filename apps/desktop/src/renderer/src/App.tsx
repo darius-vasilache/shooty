@@ -4,7 +4,7 @@ import type { ApplyRequest, ApplyResult, Progress, ScanResult, UndoResult } from
 import { Done } from "./components/Done";
 import { Review } from "./components/Review";
 import { Settings } from "./components/Settings";
-import { operatorLabel, Setup, type OperatorDraft } from "./components/Setup";
+import { activeShooters, operatorLabel, Setup, type OperatorDraft } from "./components/Setup";
 import { TitleBar } from "./components/TitleBar";
 import { Working } from "./components/Working";
 import { useI18n } from "./i18n";
@@ -50,7 +50,7 @@ export function App() {
         for (const o of operators) reports[o.id] = o.reports.flatMap((r) => (r.report ? [r.report] : []));
         const out = await window.shooty.scan({
           operators: operators
-            .map((o, i) => ({ id: o.id, name: operatorLabel(o, i, t), folders: o.folders }))
+            .map((o, i) => ({ id: o.id, name: operatorLabel(o, i, t, activeShooters(operators).length <= 1), folders: o.folders }))
             .filter((o) => o.folders.length),
           reports,
         });
