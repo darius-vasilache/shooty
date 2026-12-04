@@ -1,0 +1,156 @@
+import { LOCALE_NAMES, LOCALES, type LocalePreference } from "@shooty/core";
+import { useEffect, useState } from "react";
+import { PREVIEW_LIMITS_GB, type AppSettings, type PreviewStats } from "../../../shared/types";
+import { formatBytes, shortPath } from "../format";
+import { useI18n } from "../i18n";
+import { usePrefs } from "../prefs";
+import { IconButton, Reveal, Segmented, TextAction, Toggle, useDialog } from "../ui";
+
+/** The settings sheet: slides in from the right, Esc or the scrim closes it. */
+export function Settings({ open, onClose }: { open: boolean; onClose(): void }) {
+  const { t, preference, setPreference, intlLocale } = useI18n();
+  const { motion, setMotion } = usePrefs();
+  const ref = useDialog(open, onClose);
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    void window.shooty.appInfo().then((info) => setVersion(info.version));
+  }, []);
+
+  // Previews: how much they take and where, read again each time the sheet opens.
+  const [stats, setStats] = useState<PreviewStats | null>(null);
+  const [stored, setStored] = useState<AppSettings | null>(null);
+  const [busy, setBusy] = useState<"moving" | null>(null);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setNote("");
+    void window.shooty.previewStats().then(setStats);
+    void window.shooty.getSettings().then(setStored);
+  }, [open]);
+  const change = async (patch: Partial<AppSettings>) => {
+    setStored(await window.shooty.setSettings(patch));
+    setStats(await window.shooty.previewStats());
+  };
+  const limit = stored ? (stored.previewLimitGb === null ? "none" : String(stored.previewLimitGb)) : "5";
+
+  return (
+    <div className={`sheet-layer ${open ? "open" : ""}`} aria-hidden={!open} inert={!open}>
+      <div className="scrim" onClick={onClose} />
+      <aside className="sheet" role="dialog" aria-modal="true" aria-label={t("settings.title")} ref={ref}>
+        <div className="sheet-head">
+          {open ? <Reveal as="h2" className="display" text={t("settings.title")} /> : <h2 className="display">{t("settings.title")}</h2>}
+          <IconButton icon="x" label={t("settings.close")} onClick={onClose} data-autofocus />
+        </div>
+
+        <section>
+          <h3 className="label">{t("settings.general")}</h3>
+          <div className="srow">
+            <span>{t("settings.language")}</span>
+            <Segmented<LocalePreference>
+              label={t("settings.language")}
+              value={preference}
+              onChange={setPreference}
+              options={[{ value: "system", label: t("settings.language.auto") }, ...LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))]}
+            />
+          </div>
+          <div className="srow">
+            <span>{t("settings.motion")}</span>
+            <Segmented
+              label={t("settings.motion")}
+              value={motion}
+              onChange={setMotion}
+              options={[
+                { value: "full", label: t("settings.motion.full") },
+                { value: "reduced", label: t("settings.motion.reduced") },
+              ]}
+            />
+          </div>
+        </section>
+
+        <section className="previews">
+          <h3 className="label">{t("settings.previews")}</h3>
+          <div className="srow">
+            <span>{t("settings.previews.used")}</span>
+            <span className="num">
+              {stats ? `${formatBytes(stats.bytes, intlLocale)} · ${t("settings.previews.count", { count: stats.count })}` : "…"}
+            </span>
+          </div>
+          <div className="srow">
+            <span>{t("settings.previews.folder")}</span>
+            <span className="meta path" title={stats?.folder}>
+              {stats ? shortPath(stats.folder) : "…"}
+            </span>
+          </div>
+          <div className="srow">
+            <span>{t("settings.previews.limit")}</span>
+            <Segmented
+              label={t("settings.previews.limit")}
+              value={limit}
+              onChange={(v) => void change({ previewLimitGb: v === "none" ? null : Number(v) })}
+              options={[
+                ...PREVIEW_LIMITS_GB.map((gb) => ({ value: String(gb), label: `${gb} GB` })),
+                { value: "none", label: t("settings.previews.noLimit") },
+              ]}
+            />
+          </div>
+          <div className="srow">
+            <span>{t("settings.previews.cleanAfterMove")}</span>
+            <Toggle
+              label={t("settings.previews.cleanAfterMove")}
+              checked={stored?.previewCleanAfterMove ?? false}
+              onChange={(v) => void change({ previewCleanAfterMove: v })}
+            />
+          </div>
+          <p className="meta previews-hint">{t("settings.previews.hint")}</p>
+          <div className="previews-actions">
+            <TextAction
+              disabled={busy !== null}
+              onClick={async () => {
+                setBusy("moving");
+                try {
+                  const next = await window.shooty.movePreviews();
+                  if (next) setStats(next);
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            >
+              {busy === "moving" ? t("settings.previews.moving") : `${t("settings.previews.move")} ›`}
+            </TextAction>
+            <TextAction
+              disabled={busy !== null || !stats?.count}
+              onClick={async () => {
+                setStats(await window.shooty.clearPreviews());
+                setNote(t("settings.previews.cleared"));
+              }}
+            >
+              {t("settings.previews.clear")} ›
+            </TextAction>
+          </div>
+          <p className="meta" role="status">
+            {note}
+          </p>
+        </section>
+
+        <section className="about">
+          <h3 className="label">{t("settings.about")}</h3>
+          <div className="display about-name" translate="no">
+            Shooty {version}
+          </div>
+          <p>{t("settings.about.line")}</p>
+          <TextAction onClick={() => void window.shooty.openReleases()}>{t("settings.about.releases")} ›</TextAction>
+          <TextAction onClick={() => void window.shooty.openLogs()}>{t("settings.about.logs")} ›</TextAction>
+          <div className="made">
+            <span className="flag" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="label">{t("app.madeIn").replace(/\s*🇷🇴/u, "")}</span>
+          </div>
+        </section>
+      </aside>
+    </div>
+  );
+}

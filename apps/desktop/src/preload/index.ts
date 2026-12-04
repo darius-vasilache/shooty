@@ -1,0 +1,34 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { Progress, ShootyApi } from "../shared/types.js";
+
+const api: ShootyApi = {
+  platform: process.platform,
+  appInfo: () => ipcRenderer.invoke("app:info"),
+  getSettings: () => ipcRenderer.invoke("settings:get"),
+  setSettings: (settings) => ipcRenderer.invoke("settings:set", settings),
+  systemLanguages: () => ipcRenderer.invoke("system:languages"),
+  pickFolders: () => ipcRenderer.invoke("dialog:folders"),
+  pickDestination: () => ipcRenderer.invoke("dialog:destination"),
+  pickReports: () => ipcRenderer.invoke("dialog:reports"),
+  scan: (request) => ipcRenderer.invoke("scan", request),
+  apply: (request) => ipcRenderer.invoke("apply", request),
+  undo: (journalPath) => ipcRenderer.invoke("undo", journalPath),
+  reveal: (path) => ipcRenderer.invoke("reveal", path),
+  openReleases: () => ipcRenderer.invoke("open:releases"),
+  thumbnailUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}`,
+  clipInfo: (mediaId) => ipcRenderer.invoke("media:clip", mediaId),
+  revealMedia: (mediaId) => ipcRenderer.invoke("media:reveal", mediaId),
+  openLogs: () => ipcRenderer.invoke("open:logs"),
+  previewStats: () => ipcRenderer.invoke("previews:stats"),
+  clearPreviews: () => ipcRenderer.invoke("previews:clear"),
+  movePreviews: () => ipcRenderer.invoke("previews:move"),
+  pausePreviews: (paused) => ipcRenderer.invoke("previews:pause", paused),
+  logError: (text) => ipcRenderer.send("log:error", text),
+  onProgress: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, progress: Progress) => listener(progress);
+    ipcRenderer.on("progress", handler);
+    return () => ipcRenderer.removeListener("progress", handler);
+  },
+};
+
+contextBridge.exposeInMainWorld("shooty", api);

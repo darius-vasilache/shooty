@@ -1,0 +1,57 @@
+# Releasing Shooty Desktop
+
+Releases are built by GitHub Actions ([`.github/workflows/release.yml`](../.github/workflows/release.yml)) on real macOS and Windows machines. A tag is all it takes.
+
+## Steps
+
+1. Bump `version` in [`apps/desktop/package.json`](../apps/desktop/package.json) (for example `0.2.0`) and commit.
+2. Tag the commit and push the tag:
+
+   ```bash
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+   A tag with a suffix, like `v0.2.0-beta.1`, becomes a **pre-release**.
+3. Wait about 15 minutes. The workflow builds:
+
+   | File | For |
+   |---|---|
+   | `Shooty-0.2.0-mac-arm64.dmg` | Macs with Apple chips |
+   | `Shooty-0.2.0-mac-x64.dmg` | Intel Macs |
+   | `Shooty-0.2.0-win-x64.exe` | Windows installer (English / Romanian) |
+   | `Shooty-0.2.0-win-arm64.exe` | Windows on ARM |
+   | `SHA256SUMS.txt` | checksums |
+
+4. Open **Releases** on GitHub. You'll find a **draft** with the files attached and download instructions in English and Romanian ([template](../.github/release-notes.md)). Write what changed at the top, then press **Publish release**.
+
+The tag must match the version in `package.json`, otherwise the build stops before doing anything.
+
+## Building locally
+
+```bash
+pnpm --filter @shooty/desktop dist:mac   # on a Mac → apps/desktop/release/*.dmg
+pnpm --filter @shooty/desktop dist:win   # on Windows → apps/desktop/release/*.exe
+```
+
+Each platform builds its own installer: a `.dmg` needs macOS, and the Windows build bundles the Windows version of ExifTool.
+
+## Code signing
+
+Right now:
+
+- **macOS**: ad-hoc signed. On first launch, users click **Open Anyway** in *System Settings → Privacy & Security*.
+- **Windows**: unsigned. SmartScreen shows "Windows protected your PC" → **More info → Run anyway**.
+
+To remove these warnings:
+
+| | What | Cost |
+|---|---|---|
+| macOS | Apple Developer Program: *Developer ID Application* certificate + notarization | $99 / year |
+| Windows | [SignPath Foundation](https://signpath.org) (free for open-source projects), or Azure Trusted Signing | free / about $10 a month |
+
+Once we have certificates, add them as repository secrets and switch `mac.identity` from `"-"` to the Developer ID (and turn on `hardenedRuntime` and notarization) in the `build` section of `apps/desktop/package.json`. electron-builder reads `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` from the environment.
+
+## Icon
+
+The icon source is [`apps/desktop/build/icon.svg`](../apps/desktop/build/icon.svg). `icon.png` (1024 px, used for macOS) and `icon.ico` (Windows, edge-to-edge without the macOS margin) are rendered from it.

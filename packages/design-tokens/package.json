@@ -1,0 +1,23 @@
+{
+  "name": "@shooty/design-tokens",
+  "version": "0.0.0",
+  "description": "Shooty's design system: colors, type, spacing, radii and motion shared by every app",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

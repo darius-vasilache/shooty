@@ -1,0 +1,173 @@
+import type { LatLon, LocalePreference, LogProfile, Report, SyncPoint, TimeBasis } from "@shooty/core";
+
+/** One person on the shoot, as set up on the first screen. */
+export interface OperatorSetup {
+  id: string;
+  name: string;
+  folders: string[];
+}
+
+export interface LoadedReport {
+  path: string;
+  fileName: string;
+  report?: Report;
+  error?: string;
+}
+
+/** A photo or clip found while scanning, as the renderer sees it. */
+export interface ScannedMedia {
+  id: string;
+  operatorId: string;
+  fileName: string;
+  kind: "photo" | "video";
+  clock: string;
+  captureTime: number;
+  timeBasis: TimeBasis;
+  /** Where the capture time came from; `file` means no camera metadata. */
+  timeSource: "metadata" | "file";
+  cameraLabel: string;
+  hasGps: boolean;
+  sizeBytes: number;
+  /** GPS the camera itself wrote into the file. */
+  position?: LatLon;
+  /** A phone: its clock sets itself, so it needs no sync. */
+  trustedClock?: boolean;
+  /** Clips only. */
+  durationSec?: number;
+  /** Clips shot in a log profile; their previews are shown in Rec.709. */
+  log?: LogProfile;
+}
+
+export interface FoundSync extends SyncPoint {
+  mediaId: string;
+  cameraLabel: string;
+}
+
+export interface ScanRequest {
+  operators: OperatorSetup[];
+  /** Reports per operator id, used to find QR syncs near recorded sync moments. */
+  reports: Record<string, Report[]>;
+}
+
+export interface ScanResult {
+  media: ScannedMedia[];
+  syncs: FoundSync[];
+  errors: Array<{ path: string; message: string }>;
+}
+
+export type ScanPhase = "listing" | "metadata" | "sync";
+
+export interface Progress {
+  phase: ScanPhase | "moving" | "undoing";
+  done: number;
+  total: number;
+}
+
+export const COLOR_LABELS = ["Red", "Yellow", "Green", "Blue", "Purple"] as const;
+export type ColorLabel = (typeof COLOR_LABELS)[number];
+
+/**
+ * What the user marked on a file during review, written as XMP when files move:
+ * stars as xmp:Rating (−1 = rejected, as Bridge and Lightroom read it), the colour as
+ * xmp:Label (Lightroom, Bridge), a pick as xmpDM:good (Premiere's good take).
+ */
+export interface Marks {
+  rating?: number;
+  pick?: boolean;
+  reject?: boolean;
+  label?: ColorLabel;
+}
+
+export interface MoveInstruction {
+  mediaId: string;
+  /** Folder path below the destination, already rendered from the template. */
+  segments: string[];
+  /** Position to write if the file has no GPS yet. */
+  gps?: LatLon;
+  marks?: Marks;
+}
+
+export interface ApplyRequest {
+  /** A folder the user picked, or the folder that holds one of their card folders. */
+  destination: string;
+  /** A new folder to create inside `destination` for this session; empty sorts straight into it. */
+  folder?: string;
+  writeGps: boolean;
+  moves: MoveInstruction[];
+}
+
+export interface ApplyResult {
+  journalPath: string;
+  destination: string;
+  moved: number;
+  gpsWritten: number;
+  /** Files that got stars, a flag or a colour label. */
+  marked?: number;
+  failed: Array<{ fileName: string; message: string }>;
+}
+
+export interface UndoResult {
+  restored: number;
+  failed: Array<{ fileName: string; message: string }>;
+}
+
+export type MotionPreference = "full" | "reduced";
+
+export interface AppSettings {
+  locale: LocalePreference;
+  /** "reduced" turns animations off even when the system allows them. */
+  motion: MotionPreference;
+  /** Where previews are kept; empty means the app's data folder. */
+  previewFolder: string;
+  /** Size limit for previews in GB; null = no limit. */
+  previewLimitGb: number | null;
+  /** Remove the previews of files once they've been moved. */
+  previewCleanAfterMove: boolean;
+}
+
+export const PREVIEW_LIMITS_GB = [1, 5, 20] as const;
+
+export interface PreviewStats {
+  folder: string;
+  bytes: number;
+  count: number;
+  /** True while previews are paused. */
+  paused: boolean;
+}
+
+export interface AppInfo {
+  version: string;
+}
+
+/** The API the preload script exposes on `window.shooty`. */
+export interface ShootyApi {
+  platform: NodeJS.Platform;
+  appInfo(): Promise<AppInfo>;
+  getSettings(): Promise<AppSettings>;
+  setSettings(settings: Partial<AppSettings>): Promise<AppSettings>;
+  systemLanguages(): Promise<string[]>;
+  pickFolders(): Promise<string[]>;
+  pickDestination(): Promise<string | null>;
+  pickReports(): Promise<LoadedReport[]>;
+  scan(request: ScanRequest): Promise<ScanResult>;
+  apply(request: ApplyRequest): Promise<ApplyResult>;
+  undo(journalPath: string): Promise<UndoResult>;
+  reveal(path: string): Promise<void>;
+  /** Opens the project's Releases page in the default browser. */
+  openReleases(): Promise<void>;
+  thumbnailUrl(mediaId: string): string;
+  /** Opens the file's folder with the file selected. */
+  revealMedia(mediaId: string): Promise<void>;
+  /** Known once the clip's tile has been drawn. */
+  clipInfo(mediaId: string): Promise<{ log?: LogProfile }>;
+  /** Opens the folder with Shooty's log files, for bug reports. */
+  openLogs(): Promise<void>;
+  previewStats(): Promise<PreviewStats>;
+  clearPreviews(): Promise<PreviewStats>;
+  /** Asks for a folder and moves the previews there; null when the user cancels. */
+  movePreviews(): Promise<PreviewStats | null>;
+  pausePreviews(paused: boolean): Promise<void>;
+  /** Writes a renderer error to main.log. */
+  logError(text: string): void;
+  onProgress(listener: (progress: Progress) => void): () => void;
+}

@@ -1,0 +1,11 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+  - "plugins/*"
+
+# Dependencies allowed to run install scripts. Electron 45+ downloads its
+# binary on first use instead (see "electron:ensure" in apps/desktop).
+onlyBuiltDependencies:
+  - electron
+  - ffmpeg-static
+  - esbuild

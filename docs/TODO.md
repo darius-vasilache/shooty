@@ -1,0 +1,184 @@
+# To do
+
+Ideas and decisions from design reviews, so nothing gets lost. Not scheduled yet: pick from here when planning the next milestone. Tick items off as they ship.
+
+Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD) (private to the owner).
+
+## Decided
+
+- **Look:** variant A. Black ground, no cards, no decorative gradients. Michroma for display lines, Tiny5 for labels and numbers, Inter for reading text. All three are OFL, bundled offline, and cover Romanian (ă â î ș ț).
+- **Accent:** "Rec" red `#FF453A` for the single main action and for warnings. Nothing else is coloured.
+- **Motion:** titles reveal letter by letter, counters count up, tiles fade in one after another. All of it switches off with "reduce motion" and with Settings › Animations › Reduced.
+- **No LUT support.** Log footage gets a built-in Rec.709 preview from the published transfer curves; users don't load `.cube` files.
+
+## Next: feedback from the second Windows test (2026-12-04)
+
+Planned in four batches, smallest first. Each batch ships on its own and gets its own end-to-end check.
+
+**Batch 1: bugs and wording (small)**
+- [x] **Black window after adding a place without a position.** An empty place sorts last with its time set to "infinity", and formatting that time throws, which takes the whole review down. Fix the empty place (no time range, "No files yet") and add an error screen, so a render error shows a message and "Back to review" instead of a black window.
+- [x] **Typing coordinates jumps the cursor to "Name".** The dialog puts focus on its first field each time it re-renders (its close handler is new on every render). Focus only when it opens.
+- [x] **Shortcuts follow the platform:** Ctrl and Shift on Windows and Linux, ⌘ and ⇧ on macOS. Never show Mac symbols on Windows. Same for the context menu and tooltips.
+- [x] The selection hint at the bottom is cut off: shorten it and let it wrap or hide on narrow windows.
+- [x] **Neutral wording in step 1:** no "photographer" / "videographer". Use "Team member" (*Membru echipă*), "Member 1", "Add member"; "You" (*Tu*) when alone stays.
+
+**Batch 2: how selection and marks look**
+- [x] **Selected files:** keep the faint red background, drop the white outline, and show a checkbox in the top right corner (rows in To check and tiles in places). Unselected files show the empty checkbox on hover, so it's clear they can be picked.
+- [x] **Pick / reject as flags:** a flag for picked, a struck-through flag for rejected. The empty (outline) flag is always there on hover, and clicking it picks; stars likewise show their empty outline.
+- [x] **Colour labels as a gradient:** each row (and tile) takes a soft gradient of its label colour coming in from the right edge, instead of a small dot.
+- [x] **Bigger previews** in To check rows (about 1.5× the current height).
+- [x] Keyboard, as in photo editors: 0–5 stars, P pick, X reject, U clear the flag, on the focused file or the whole selection.
+
+**Batch 3: context menu, regrouped**
+- [ ] **Location ›** Copy location · Set location manually (same dialog as "Add place": coordinates or a map link, later the map) · Paste location.
+- [ ] **Camera ›** Assign to another camera (pick from the session's cameras: for files with no serial, or two bodies mixed up) · New camera… (name it; files get their own clock sync) · Back to the camera from the file. The choice changes which clock the files follow, so the times and places update at once. Ties in with "My cameras" later.
+- [ ] Keep: Move to ›, Stars ›, Pick / Reject, Label ›, Show in folder, Deselect.
+
+**Batch 4: previews made once, kept, managed**
+- [x] **Never make the same preview twice.** Previews used to go to a temporary folder deleted at every scan. They now stay in a lasting cache keyed by file name + size + modified time (+ preview version), not the folder, so a folder opened again, or the sorted folder after a move, loads its tiles straight away, even from the NAS. The log profile found while drawing is kept with them.
+- [x] Default location: the app's data folder. **Settings › Previews:** location (move it to another drive; existing previews move with it), current size and count, size limit (least recently used removed first), "Delete previews of files I've moved" switch, **Clear cache**.
+- [x] Pause / resume generating, with progress (see "Previews and cache" below).
+
+**Still open after these:** choosing a place on the offline map; the place view for big places; the photo viewer.
+
+## Bugs
+
+- [x] Native `<select>` (language, folder layout) renders white and blue on Windows: replace with our own accessible listbox.
+- [x] `color-scheme: dark` missing on `<html>`: Windows scrollbars and inputs render light.
+- [x] Display titles need `line-height` ≥ 1.1 so diacritics above capitals (Ă, Â, Î) don't touch the line above.
+- [x] Break titles by meaning: words never split; place names wrap instead of being cut off.
+- [x] `transition: all` in `styles.css` (3 places): list the animated properties.
+- [x] `outline: none` on inputs: use `:focus-visible` with a visible replacement.
+- [x] Confirm dialog: close on Esc, trap focus, `overscroll-behavior: contain`.
+- [x] Desktop tests assume POSIX paths; make them pass on Windows and macOS.
+- [ ] First run on Windows: check title bar buttons, `\` paths and font rendering.
+
+## Review screen
+
+- [x] Hero number is the total file count, formatted with `Intl.NumberFormat` (2.911 in Romanian).
+- [x] **00 · To check** group, always first: files with no location (from the phone or the file), uncertain time (file date instead of camera clock), files the user sent there, and files that couldn't be read. Filter by reason; per row "Choose place ›" (closest in time listed first) or "Show in folder ›"; "Choose a place for all N ›" for the filtered set. *Still to do:* "Set time ›" for files with an uncertain time.
+- [x] Files to check are never moved automatically. Output setting: leave in place (default) or move to `_To check` (`_De verificat`).
+- [x] Each place shows 7 tiles and a "+799 files" tile.
+- [ ] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
+- [ ] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
+- [ ] Clips are not played. Hovering a clip scrubs through ~10 frames with timecode.
+- [ ] **Cameras** section (named "Clocks" for a while; see feedback below):
+  - filled from metadata (model, serial, shooter, file count);
+  - friendly model names (ILCE-7M4 → α7 IV, Canon codes, Nikon codes);
+  - "Fix time ›" on unsynced cameras: type an offset, or pick a photo whose real time you know;
+  - collapses to one line when every camera is synced.
+
+## Selection and marks
+
+- [x] Select files in places and in To check: click, Ctrl/⌘+click to add, Shift+click for a range, Space/Enter from the keyboard, Esc to clear; a bar shows the count and the actions.
+- [x] Right click (or the menu key / Shift+F10): move to a place or To check; stars 0–5; pick / reject; colour label; copy a file's location and paste it on others (they join its place and get its GPS); show in folder.
+- [x] Marks are written as XMP when files move: xmp:Rating (reject = −1), xmp:Label, xmpDM:good (pick). Inside JPEG/HEIF/TIFF/DNG, in a .xmp sidecar for RAW and clips. Undo puts the old values back.
+- [ ] Check how each editor reads them: Lightroom Classic (rating, label), Bridge, Premiere (good), Resolve (via the plugin, later).
+- [ ] Place view with a virtualized grid for big places (thousands of tiles), with the same selection.
+
+## Previews and cache
+
+- [ ] Photos: use the JPEG preview embedded in RAW files, never decode RAW.
+- [x] Videos: ffmpeg bundled (ffmpeg-static, GPL-3 build, unpacked from the asar). One cover frame a tenth into the clip, taken by seeking. *Still to do:* the ~10-frame filmstrip for hover scrubbing.
+- [x] Log footage: Canon Log 3 and Apple Log are recognised (10-bit, not HLG/PQ, from Canon or Apple: those bodies only record 10-bit in log or HDR) and tiles show a Rec.709 preview from the published curves, plus a saturation lift instead of a gamut matrix. Files are never changed. *Still to do:* test with the owner's real Canon Log 3 and Apple Log clips; the log / 709 split on hover.
+- [ ] Generate previews in the background, visible tiles first, with progress ("Previews 1.252 / 2.911").
+- [ ] Keep the cache small: ~320 px WebP thumbnails (~15 KB each), one sprite per clip.
+- [x] **Settings › Previews:**
+  - cache location (default: app data folder; can move to another drive);
+  - current size and file count;
+  - size limit (e.g. 1 GB / 5 GB / no limit), least recently used removed first;
+  - "Delete a shoot's previews after its files are moved" switch;
+  - **Clear cache** button.
+
+## Network shares (NAS, SMB, NFS)
+
+- [x] Scan without per-file disk requests: one directory read per folder (sibling folders in parallel), sidecars looked up in that listing, file size from ExifTool instead of a separate `stat`. 57 files: 497 → 212 file system calls.
+- [x] More ExifTool processes (4–8 instead of a quarter of the cores) and 24 files in flight, so network waits overlap.
+- [x] `-fast`: don't read JPEGs to the end looking for trailers.
+- [x] Grid tiles: the embedded thumbnail for camera JPEGs (no full-file read), the embedded preview for RAW/HEIF, read straight into memory; at most 6 at once, newest request first.
+- [ ] Measure on a real TrueNAS share (Windows, SMB) and see what's still slow: listing, metadata or tiles.
+- [ ] JPEG tiles from the 160 px embedded thumbnail are a bit soft on high-DPI screens: upgrade them in the background once the scan is done.
+- [ ] Optionally copy from a network share to a local folder first ("Import to this computer"), then sort locally.
+
+## Settings panel
+
+- [x] Opens from the gear in the title bar; slides in from the right; Esc closes it.
+- [x] General: language (Auto / English / Română), animations (Full / Reduced).
+- [ ] Defaults for new sessions: radius, dwell, transit, folder layout, write GPS.
+- [ ] Privacy: anonymous statistics, off by default. Hide it until the statistics backend exists.
+- [x] About: version, GPL-3.0, link to Releases, Made in Romania.
+
+## Event types
+
+- [ ] Full manager, not just "Import": list of types on the left, editor on the right.
+- [ ] Editor fields: name, description, how you work (alone / team), icon, places (with or without coordinates and radius), grouping defaults, output defaults (folder layout, folders / bins / both, program, write GPS).
+- [ ] QR panel: square frame, code centred in it.
+- [ ] Actions: new, duplicate, delete, export `.shooty-preset`, import.
+- [ ] Same editor in the phone app.
+- [ ] PC → phone, offline: "Send to phone" shows a QR code with the preset; the phone scans it. Phone → PC: a report already carries its event; offer "Save as event type".
+
+## Feedback from the first real test (Canon EOS R, 132 photos, Windows)
+
+- [x] **Bug:** a warning showed an internal id (`409bb909-5cf0-…`) instead of the shooter's name ("no phone report for …"). Use the shooter's label, and "Shooter 1" when unnamed.
+- [x] **Bug:** the folder layout example lost the last letter's diacritic ("Locație necunoscuta"). The path was right; the label's line height plus `overflow: hidden` cut the breve off Ă. Labels now have room above capitals.
+- [x] **Legibility:** the face choice is right but small Tiny5 labels are hard to read. Make labels bigger (13–14 px), keep Tiny5 for short labels and numbers only, and use Inter for anything longer than two or three words (sync status, warnings, hints).
+- [x] **Setup footer mixes two faces** in one block (Inter sentence + Tiny5 "Made in Romania"). One face per block.
+- [x] **Keep proportions on resize:** checked at 1080×680, 1440×900 and 2560×1440. Big screens zoom the whole interface (1.15× from 1800 px up to 2× from 3400 px); each place shows exactly two full rows of tiles at any width.
+- [x] **Say what was shot:** before the scan the wording is neutral ("Analyze files", "Reading your files"); after it, the review names the session "Photo session", "Shoot" or "Session" from what was found.
+- [x] **"Clocks" then camera names is confusing** for tired people. Call the section "Cameras" again and show the clock status under each camera.
+- [x] **Place menu (⋯)** on every place: rename, merge with another place, move all to "To check". Keyboard: Enter opens, arrows move, Esc closes or goes back. *Still to do:* set the real place on a map (with the map work).
+- [x] **Default destination:** a new folder named after the session (event name or session kind + date, e.g. `Nunta Ioana & Andrei 2026-06-14`), created next to the first card folder; the name is editable, and empty sorts straight into the destination. *Still to do:* a default root folder in Settings.
+- [ ] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
+- [x] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
+- [x] **Pause / resume** preview generation, with progress, so a slow laptop isn't busy while you work.
+- [ ] **My cameras (optional):** a list in Settings of the user's bodies, read from files they've imported (model + serial), each with a nickname and owner ("Canon R6 · Mihai"). It's not needed for grouping (metadata already says which camera), but it:
+  - tells two identical bodies apart even when a file has no serial;
+  - shows friendly names everywhere;
+  - lets the phone app show the right sync tips for that brand (Canon, Sony, Nikon menus differ).
+  Asking "what brand do you shoot?" up front isn't needed; offer it after the first import.
+
+## Choosing places (decided, not built)
+
+A place is stored as name + latitude + longitude + radius. An address is only an optional label, never required: coordinates are what grouping uses.
+
+- [ ] **Phone, on site:** "This place" saves the current GPS fix. The main way; works offline.
+- [x] **Add a place during review:** name, plus coordinates or a pasted Google Maps / Apple Maps / OpenStreetMap link (read offline), radius; or no position at all, to send files to by hand. Remove a place: its files go to To check.
+- [ ] **Drop a pin** on an offline map (MapLibre + a downloaded OpenStreetMap region pack), then drag the circle to set the radius. Phone and desktop.
+- [x] **Paste coordinates or a map link** (Google Maps, Apple Maps, OpenStreetMap): read the latitude and longitude from the link locally. Short links (`maps.app.goo.gl`) would need the internet, so they're not supported.
+- [ ] **Search by name** in a small offline index of places from OpenStreetMap (churches, restaurants, venues, parks, towns), downloaded with the map region. Full street-address search offline is too big for now.
+- [ ] Show the matched place name (and street, when the index has it) as the label under the pin.
+- [ ] Online address search, if ever: only as an explicit opt-in, off by default.
+
+## Output: which editor
+
+- [ ] "Bins" needs a target program. Output setting **Program**: DaVinci Resolve, Premiere Pro, Lightroom Classic (in Lightroom bins become collections). Stored in the event type and in Settings › defaults; shown only when output is "Bins" or "Both".
+- [ ] Generate what that program imports: Resolve script or plan file, Premiere XML, Lightroom collections and XMP.
+
+## Working alone or as a team
+
+- [ ] **How you work: Alone / Team**, per event type, chosen again in step 1 (Session).
+  - Alone: one folder list and one report, no "Shooter" level in the folder layout, no shooter labels in the UI.
+  - Team: one block per shooter (folders + report), "Shooter" level available in the layout, shooter shown on clocks and in the photo viewer.
+- [ ] Two shooters with the **same camera model**: never tell cameras apart by model.
+  1. Body serial number from metadata (already part of the camera key; Canon also writes an internal serial).
+  2. If a file has no serial (some video files): the shooter whose folder it came from.
+  3. "Owner name" / Artist set in the camera menu, if present.
+  4. Still ambiguous (both shooters' cards copied into one folder): ask once, showing the two cameras with sample photos and file number ranges.
+  - Show the shooter next to each camera in Clocks so two "Canon EOS R6" rows read "Canon EOS R6 · Ana" and "Canon EOS R6 · Mihai".
+  - Remind shooters to set "Owner name" in the camera; the phone app can show this tip when a team session starts.
+
+## Cameras and sources
+
+- [x] One phone is one camera: the lens written into the model ("iPhone 15 Pro Max 120mm") is dropped, and the Cameras list shows one row per body (photos and clips together).
+- [x] Phones (Apple, Google, Samsung…) with a time zone in their files are shown as "Phone clock · exact", never "Not synced"; files with their own GPS are placed by it, and one such shot is enough to make a place (no burst of five needed).
+
+- [ ] The owner shoots Canon, not Sony: get real Canon Log 3 clips and CR3 files to test with.
+- [x] iPhone footage: GPS and the exact clock are used directly. *Still to do:* use an iPhone in the same session as a sync reference for the other cameras.
+
+## Later
+
+- [ ] Mobile app (React Native + Expo + Reanimated + Skia), same design language.
+- [ ] Framer landing page and web docs.
+- [ ] Editor plugins: DaVinci Resolve, Premiere Pro, Lightroom Classic.
+- [ ] Offline place names (bundled geocoder) so places aren't "Place 1".
+- [ ] Code signing: Apple Developer ID; SignPath (free for open source) on Windows.

@@ -1,0 +1,112 @@
+name: Release
+
+# Push a tag like v0.1.0 to build the macOS and Windows apps and attach them
+# to a draft GitHub Release. Check the draft, then press "Publish release".
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# Tags with a suffix (v0.2.0-beta.1) become pre-releases.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            target: --mac
+            files: |
+              apps/desktop/release/*.dmg
+          - name: Windows
+            os: windows-latest
+            target: --win
+            files: |
+              apps/desktop/release/*.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Check that the tag matches the app version
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "${tag%%-*}" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match apps/desktop version $version"
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+      # Tests run in CI on every push; here we only make sure it compiles.
+      - run: pnpm typecheck
+
+      - name: Build installers
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          pnpm build
+          extra=""
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            extra="-c.extraMetadata.version=${GITHUB_REF_NAME#v}"
+          fi
+          pnpm exec electron-builder ${{ matrix.target }} --publish never $extra
+        # macOS: ad-hoc signed, Windows: unsigned, until we have certificates.
+        # See docs/RELEASING.md.
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shooty-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Release notes
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sed -e "s/{{VERSION}}/${version}/g" .github/release-notes.md > notes.md
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          prerelease=""
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --draft $prerelease \
+            --title "Shooty ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A2A2E"/>
+      <stop offset="1" stop-color="#0E0E10"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D9D9DE"/>
+    </linearGradient>
+    <radialGradient id="rec" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#FF7A6E"/>
+      <stop offset="1" stop-color="#E5352B"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF453A" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FF453A" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <!-- macOS grid: 824px tile centred in 1024 -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="184.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.08"/>
+  <!-- ground rings: where the pin lands -->
+  <ellipse cx="512" cy="762" rx="190" ry="44" fill="none" stroke="#FF453A" stroke-opacity="0.22" stroke-width="10"/>
+  <ellipse cx="512" cy="762" rx="110" ry="25" fill="none" stroke="#FF453A" stroke-opacity="0.45" stroke-width="10"/>
+  <!-- pin -->
+  <g filter="url(#shadow)">
+    <path d="M512 770 C 470 700 330 560 330 430 A 182 182 0 1 1 694 430 C 694 560 554 700 512 770 Z" fill="url(#pin)"/>
+  </g>
+  <circle cx="512" cy="428" r="150" fill="url(#glow)"/>
+  <circle cx="512" cy="428" r="92" fill="#1C1C1E"/>
+  <circle cx="512" cy="428" r="62" fill="url(#rec)"/>
+</svg>

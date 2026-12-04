@@ -1,0 +1,349 @@
+import { mkdir, readFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
+import { basename, dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
+import { ExifTool } from "exiftool-vendored";
+import { logToDisplayLut, parseReport, parseReportJson, ReportError, sanitizeSegment, type LogProfile, type Report } from "@shooty/core";
+import { COLOR_LABELS, type Marks } from "../shared/types.js";
+import type {
+  ApplyRequest,
+  AppSettings,
+  LoadedReport,
+  Progress,
+  ScanRequest,
+  ScannedMedia,
+} from "../shared/types.js";
+import { applyMoves, undoJournal, type PlannedMove } from "./apply.js";
+import { createQrDecoder } from "./qr.js";
+import { scan, type MediaRecord } from "./scan.js";
+import { loadSettings, sanitize, saveSettings } from "./settings.js";
+import { log, logFolder } from "./log.js";
+import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
+import { createThumbnailer } from "./thumbs.js";
+
+const THUMB_SCHEME = "shooty-thumb";
+const TILE_WIDTH = 480;
+
+/** Shrinks to tile size; never enlarges a small embedded thumbnail (that only makes it blurrier and bigger). */
+function resizeTile(bytes: Uint8Array): Uint8Array | null {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (image.isEmpty()) return null;
+  return (image.getSize().width > TILE_WIDTH ? image.resize({ width: TILE_WIDTH, quality: "good" }) : image).toJPEG(82);
+}
+
+/** Marks come from the renderer: keep only well-formed values. */
+function cleanMarks(marks: Marks | undefined): Marks | undefined {
+  if (!marks) return undefined;
+  const out: Marks = {};
+  if (Number.isInteger(marks.rating) && marks.rating! >= 0 && marks.rating! <= 5) out.rating = marks.rating!;
+  if (marks.pick === true) out.pick = true;
+  if (marks.reject === true) out.reject = true;
+  if (marks.label && (COLOR_LABELS as readonly string[]).includes(marks.label)) out.label = marks.label;
+  return Object.keys(out).length ? out : undefined;
+}
+
+const LUTS = new Map<LogProfile, Uint8Array>();
+
+/** A log frame as a normal-looking picture: transfer curve per channel, then a saturation lift. */
+function logTile(bytes: Uint8Array, profile: LogProfile): Uint8Array | null {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (image.isEmpty()) return null;
+  const small = image.getSize().width > TILE_WIDTH ? image.resize({ width: TILE_WIDTH, quality: "good" }) : image;
+  const { width, height } = small.getSize();
+  const pixels = Buffer.from(small.toBitmap());
+  let lut = LUTS.get(profile);
+  if (!lut) LUTS.set(profile, (lut = logToDisplayLut(profile)));
+  const saturation = 1.35;
+  // toBitmap is BGRA on every platform Electron runs on.
+  for (let i = 0; i < pixels.length; i += 4) {
+    const b = lut[pixels[i]!]!;
+    const g = lut[pixels[i + 1]!]!;
+    const r = lut[pixels[i + 2]!]!;
+    const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    pixels[i] = Math.max(0, Math.min(255, luma + (b - luma) * saturation));
+    pixels[i + 1] = Math.max(0, Math.min(255, luma + (g - luma) * saturation));
+    pixels[i + 2] = Math.max(0, Math.min(255, luma + (r - luma) * saturation));
+  }
+  return nativeImage.createFromBitmap(pixels, { width, height }).toJPEG(82);
+}
+const devServer = process.env.ELECTRON_RENDERER_URL;
+const here = fileURLToPath(new URL(".", import.meta.url));
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+
+if (!app.requestSingleInstanceLock()) app.quit();
+
+// Reading metadata waits on the disk (or the network, for a NAS) far more than on the CPU,
+// so run more ExifTool processes than the library's default of a quarter of the cores.
+process.on("unhandledRejection", (reason) => log("unhandled rejection", reason));
+process.on("uncaughtException", (error) => log("uncaught exception", error));
+
+const exiftool = new ExifTool({ taskTimeoutMillis: 60_000, maxProcs: Math.min(8, Math.max(4, availableParallelism())) });
+const decodeQr = createQrDecoder();
+
+/**
+ * The renderer is never trusted with paths it made up: it can only act on
+ * folders the user picked in a system dialog and files found by the last scan.
+ */
+const allowedFolders = new Set<string>();
+const journals = new Set<string>();
+let records = new Map<string, MediaRecord>();
+let previews: PreviewCache | undefined;
+let previewsPaused = false;
+let thumbnailer: ReturnType<typeof createThumbnailer> | undefined;
+let settingsPath = "";
+const RELEASES_URL = "https://github.com/darius-vasilache/shooty/releases";
+let window: BrowserWindow | undefined;
+
+const sendProgress = (progress: Progress) => window?.webContents.send("progress", progress);
+const allow = (paths: string[]) => paths.forEach((p) => allowedFolders.add(resolve(p)));
+const isAllowed = (path: string) => allowedFolders.has(resolve(path));
+/** A picked folder, or the folder that directly holds one (so a session folder can sit next to the cards). */
+const isAllowedRoot = (path: string) => isAllowed(path) || [...allowedFolders].some((folder) => dirname(folder) === resolve(path));
+
+function createWindow(): void {
+  const isMac = process.platform === "darwin";
+  window = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1080,
+    minHeight: 680,
+    show: false,
+    backgroundColor: "#000000",
+    title: "Shooty",
+    titleBarStyle: isMac ? "hiddenInset" : "hidden",
+    ...(isMac ? { trafficLightPosition: { x: 18, y: 15 } } : { titleBarOverlay: { color: "#000000", symbolColor: "#B3B3B3", height: 44 } }),
+    webPreferences: {
+      preload: join(here, "../preload/index.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+  window.once("ready-to-show", () => window?.show());
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event, url) => {
+    if (!devServer || !url.startsWith(devServer)) event.preventDefault();
+  });
+  if (devServer) void window.loadURL(devServer);
+  else void window.loadFile(join(here, "../renderer/index.html"));
+}
+
+function lockDownNetwork(): void {
+  // Offline by design: the app never talks to the internet. In development the
+  // only allowed origin is the local Vite server.
+  const devOrigin = devServer ? new URL(devServer).origin : undefined;
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] },
+    (details, callback) => {
+      const ok = devOrigin !== undefined && new URL(details.url).origin.replace(/^ws/, "http") === devOrigin;
+      callback({ cancel: !ok });
+    },
+  );
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+}
+
+function registerThumbnails(): void {
+  protocol.handle(THUMB_SCHEME, async (request) => {
+    const id = new URL(request.url).pathname.replace(/^\//, "");
+    const record = records.get(id);
+    if (!record || !thumbnailer) return new Response(null, { status: 404 });
+    // Development only: SHOOTY_DEBUG_SLOW_PREVIEWS=2000 pretends previews come from a slow NAS.
+    const slow = !app.isPackaged ? Number(process.env.SHOOTY_DEBUG_SLOW_PREVIEWS ?? 0) : 0;
+    if (slow > 0) await new Promise((r) => setTimeout(r, slow * (0.5 + Math.random())));
+    const jpeg = await thumbnailer.get(id, record);
+    if (!jpeg) return new Response(null, { status: 404 });
+    return new Response(new Uint8Array(jpeg), {
+      headers: { "content-type": "image/jpeg", "cache-control": "max-age=3600" },
+    });
+  });
+}
+
+const reportError = (error: unknown): string =>
+  error instanceof ReportError
+    ? error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).slice(0, 3).join("; ")
+    : error instanceof Error
+      ? error.message
+      : String(error);
+
+function registerIpc(): void {
+  ipcMain.handle("app:info", () => ({ version: app.getVersion() }));
+  ipcMain.handle("media:clip", (_e, id: string) => {
+    const record = records.get(String(id));
+    return record?.log ? { log: record.log } : {};
+  });
+  ipcMain.handle("open:logs", () => shell.openPath(logFolder()));
+  ipcMain.on("log:error", (_e, text: unknown) => log("renderer error:", String(text).slice(0, 8000)));
+  ipcMain.handle("media:reveal", (_e, id: string) => {
+    const record = records.get(String(id));
+    if (record) shell.showItemInFolder(record.path);
+  });
+  // The only link the app opens: a fixed address, in the user's browser, on their click.
+  ipcMain.handle("open:releases", () => shell.openExternal(RELEASES_URL));
+  ipcMain.handle("settings:get", () => loadSettings(settingsPath));
+  ipcMain.handle("settings:set", async (_e, patch: Partial<AppSettings>) => {
+    const current = await loadSettings(settingsPath);
+    // The preview folder only changes through "Move previews" (a folder the user picked).
+    const next = sanitize({ ...current, ...patch, previewFolder: current.previewFolder });
+    await saveSettings(settingsPath, next);
+    if (next.previewLimitGb !== current.previewLimitGb) await previews?.setLimit(limitBytes(next));
+    return next;
+  });
+
+  const previewStats = () => ({ ...(previews?.stats() ?? { folder: "", bytes: 0, count: 0 }), paused: previewsPaused });
+  ipcMain.handle("previews:stats", previewStats);
+  ipcMain.handle("previews:clear", async () => {
+    await previews?.clear();
+    // Tiles already drawn in this session would otherwise be served from memory, not made again.
+    thumbnailer?.reset();
+    log("previews: cleared");
+    return previewStats();
+  });
+  ipcMain.handle("previews:move", async () => {
+    if (!previews) return null;
+    const result = await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"], defaultPath: previews.folder });
+    const picked = result.filePaths[0];
+    if (result.canceled || !picked) return null;
+    // A folder of its own inside the one picked, so clearing never touches the user's files.
+    const target = basename(picked).toLowerCase() === "shooty previews" ? picked : join(picked, "Shooty previews");
+    await previews.moveTo(resolve(target));
+    await saveSettings(settingsPath, { ...(await loadSettings(settingsPath)), previewFolder: previews.folder });
+    return previewStats();
+  });
+  ipcMain.handle("previews:pause", (_e, paused: boolean) => {
+    previewsPaused = paused === true;
+    thumbnailer?.setPaused(previewsPaused);
+  });
+  ipcMain.handle("system:languages", () => app.getPreferredSystemLanguages());
+
+  ipcMain.handle("dialog:folders", async () => {
+    const result = await dialog.showOpenDialog(window!, { properties: ["openDirectory", "multiSelections"] });
+    allow(result.filePaths);
+    return result.filePaths;
+  });
+  ipcMain.handle("dialog:destination", async () => {
+    const result = await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"] });
+    allow(result.filePaths);
+    return result.filePaths[0] ?? null;
+  });
+  ipcMain.handle("dialog:reports", async (): Promise<LoadedReport[]> => {
+    const result = await dialog.showOpenDialog(window!, {
+      properties: ["openFile", "multiSelections"],
+      filters: [{ name: "Shooty report", extensions: ["shooty", "json"] }],
+    });
+    return Promise.all(
+      result.filePaths.map(async (path) => {
+        try {
+          return { path, fileName: basename(path), report: parseReportJson(await readFile(path, "utf8")) };
+        } catch (error) {
+          return { path, fileName: basename(path), error: reportError(error) };
+        }
+      }),
+    );
+  });
+
+  ipcMain.handle("scan", async (_e, request: ScanRequest) => {
+    for (const operator of request.operators) {
+      for (const folder of operator.folders) if (!isAllowed(folder)) throw new Error(`Folder not allowed: ${folder}`);
+    }
+    // Reports come back from the renderer: validate them again.
+    const reports: Record<string, Report[]> = {};
+    for (const [id, list] of Object.entries(request.reports)) reports[id] = list.map((r) => parseReport(r));
+
+    const started = Date.now();
+    log("scan: start", { folders: request.operators.flatMap((o) => o.folders) });
+    let lastPhase = "";
+    const out = await scan(request.operators, reports, {
+      exiftool,
+      decodeQr,
+      onProgress: (p) => {
+        if (p.phase !== lastPhase) log(`scan: ${p.phase} (${Date.now() - started} ms, ${p.total} to do)`);
+        lastPhase = p.phase;
+        sendProgress(p);
+      },
+    });
+    log(`scan: done in ${Date.now() - started} ms`, { files: out.records.length, syncs: out.syncs.length, errors: out.errors.length });
+    for (const e of out.errors.slice(0, 50)) log("scan: could not read", e);
+    records = new Map(out.records.map((r) => [r.id, r]));
+    thumbnailer?.reset();
+    thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, previews!);
+    thumbnailer.setPaused(previewsPaused);
+    const media: ScannedMedia[] = out.records.map(({ path: _path, sidecars: _sidecars, modified: _modified, ...rest }) => rest);
+    return { media, syncs: out.syncs, errors: out.errors };
+  });
+
+  ipcMain.handle("apply", async (_e, request: ApplyRequest) => {
+    if (!isAllowedRoot(request.destination)) throw new Error("Destination not allowed");
+    const folder = request.folder?.trim() ? sanitizeSegment(request.folder) : "";
+    const destination = folder ? join(resolve(request.destination), folder) : resolve(request.destination);
+    await mkdir(destination, { recursive: true });
+    allow([destination]);
+    const moves: PlannedMove[] = request.moves.map((m) => {
+      const record = records.get(m.mediaId);
+      if (!record) throw new Error(`Unknown media ${m.mediaId}`);
+      const gps =
+        request.writeGps && record.kind === "photo" && !record.hasGps && m.gps && Math.abs(m.gps.lat) <= 90 && Math.abs(m.gps.lon) <= 180
+          ? m.gps
+          : undefined;
+      const marks = cleanMarks(m.marks);
+      return { source: record.path, sidecars: record.sidecars, segments: m.segments, ...(gps ? { gps } : {}), ...(marks ? { marks } : {}) };
+    });
+    const result = await applyMoves(destination, moves, { exiftool, onProgress: sendProgress });
+    journals.add(result.journalPath);
+    if ((await loadSettings(settingsPath)).previewCleanAfterMove && previews) {
+      const moved = request.moves.flatMap((m) => {
+        const record = records.get(m.mediaId);
+        return record && !result.failed.some((f) => f.fileName === record.fileName) ? [previewKey(record)] : [];
+      });
+      await previews.remove(moved);
+      log(`previews: removed ${moved.length} after the move`);
+    }
+    return result;
+  });
+
+  ipcMain.handle("undo", async (_e, journalPath: string) => {
+    if (!journals.has(journalPath)) throw new Error("Unknown journal");
+    return undoJournal(journalPath, { exiftool, onProgress: sendProgress });
+  });
+
+  ipcMain.handle("reveal", async (_e, path: string) => {
+    if (isAllowed(path)) {
+      await shell.openPath(path);
+      return;
+    }
+    // A file inside a folder the user picked: open its folder with the file selected.
+    const target = resolve(path);
+    const inside = [...allowedFolders].some((folder) => target.startsWith(folder.endsWith(sep) ? folder : folder + sep));
+    if (!inside) throw new Error("Path not allowed");
+    shell.showItemInFolder(target);
+  });
+}
+
+const limitBytes = (settings: AppSettings) => (settings.previewLimitGb === null ? null : settings.previewLimitGb * 1024 ** 3);
+
+void app.whenReady().then(async () => {
+  settingsPath = join(app.getPath("userData"), "settings.json");
+  const settings = await loadSettings(settingsPath);
+  previews = await openPreviewCache(settings.previewFolder || join(app.getPath("userData"), "previews"), { limitBytes: limitBytes(settings) });
+  log("previews:", previews.stats());
+  lockDownNetwork();
+  registerThumbnails();
+  registerIpc();
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+app.on("will-quit", () => {
+  void exiftool.end();
+  void previews?.flush();
+});

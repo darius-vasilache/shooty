@@ -1,0 +1,1291 @@
+import {
+  describeReason,
+  describeWarning,
+  formatLocalDate,
+  isValidTemplate,
+  organize,
+  renderPathTemplate,
+  type GroupKind,
+  type LatLon,
+  type MessageKey,
+  type OrganizeOptions,
+  type Plan,
+  type PlanGroup,
+  type Report,
+  UNKNOWN_GROUP_ID,
+} from "@shooty/core";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { COLOR_LABELS, type ApplyRequest, type Marks, type ScanResult, type ScannedMedia } from "../../../shared/types";
+import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
+import { useI18n } from "../i18n";
+import { Button, ContextMenu, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
+import { AddPlace, type NewPlace } from "./AddPlace";
+import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
+
+const KIND_LABEL: Record<GroupKind, MessageKey> = {
+  manual: "desktop.kind.manual",
+  predefined: "desktop.kind.predefined",
+  auto: "desktop.kind.auto",
+  unknown: "desktop.kind.unknown",
+};
+
+/** Smallest tile width and the gap between tiles, as in styles.css. */
+const TILE_MIN = 150;
+const TILE_GAP = 3;
+
+interface Props {
+  operators: OperatorDraft[];
+  scan: ScanResult;
+  onBack(): void;
+  onApply(request: ApplyRequest, groups: number): void;
+}
+
+export function Review({ operators, scan, onBack, onApply }: Props) {
+  const { t, locale, intlLocale } = useI18n();
+  const reports = useMemo(
+    () => Object.fromEntries(operators.map((o) => [o.id, o.reports.flatMap((r) => (r.report ? [r.report] : []))])) as Record<string, Report[]>,
+    [operators],
+  );
+  const firstReport = Object.values(reports).flat()[0];
+  const utcOffset = firstReport?.utcOffsetMinutes ?? -new Date().getTimezoneOffset();
+
+  const [options, setOptions] = useState<Pick<OrganizeOptions, "radiusMeters" | "minDwellMs" | "transit">>({
+    radiusMeters: firstReport?.settings.radiusMeters ?? 200,
+    minDwellMs: firstReport?.settings.minDwellMs ?? 5 * 60_000,
+    transit: firstReport?.settings.transit ?? "nearest-in-time",
+  });
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [destination, setDestination] = useState(() => parentFolder(operators.find((o) => o.folders.length)?.folders[0] ?? ""));
+  const multi = operators.filter((o) => o.folders.length).length > 1;
+  const event = firstReport?.event;
+  const eventTemplate = event?.output?.template && isValidTemplate(event.output.template) ? event.output.template : undefined;
+  const [template, setTemplate] = useState(
+    eventTemplate && multi && !eventTemplate.includes("{operator}")
+      ? `${eventTemplate}/{operator}`
+      : (eventTemplate ?? (multi ? "{seq} - {place}/{operator}" : "{seq} - {place}")),
+  );
+  const [writeGps, setWriteGps] = useState(event?.output?.writeGps ?? true);
+  const [folder, setFolder] = useState(() => {
+    const first = scan.media.reduce((min, m) => Math.min(min, m.captureTime), Number.POSITIVE_INFINITY);
+    const date = Number.isFinite(first) ? formatLocalDate(first, utcOffset) : "";
+    return [event?.name ?? sessionLabel(scan.media, t), date].filter(Boolean).join(" ");
+  });
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [confirming, setConfirming] = useState(false);
+  // Log profiles are found while a clip's tile is drawn; ask once it has loaded.
+  const [clipLogs, setClipLogs] = useState<Record<string, NonNullable<ScannedMedia["log"]>>>({});
+  // Tiles whose preview has arrived (or failed): the rest show a loading line.
+  const [ready, setReady] = useState<ReadonlySet<string>>(() => new Set());
+  // Pausing previews frees a slow laptop (or a busy NAS) while you work; it carries over to the next scan.
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    void window.shooty.previewStats().then((s) => setPaused(s.paused));
+  }, []);
+  const togglePaused = () => {
+    const next = !paused;
+    setPaused(next);
+    void window.shooty.pausePreviews(next);
+  };
+  const markReady = (id: string) => setReady((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
+  const [active, setActive] = useState<string | null>(null);
+  // The user's own decisions: file → place id, or CHECK. They win over the plan.
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [checkFilter, setCheckFilter] = useState<CheckReason | "all">("all");
+  const [checkShowAll, setCheckShowAll] = useState(false);
+  const [checkOutput, setCheckOutput] = useState<"stay" | "folder">("stay");
+  const nameRefs = useRef(new Map<string, HTMLTextAreaElement>());
+  // Places added during review. With a position they catch files like a phone's place.
+  const [userPlaces, setUserPlaces] = useState<Array<NewPlace & { id: string }>>([]);
+  const [adding, setAdding] = useState(false);
+  // Selection, and what the user marked. Marks are written as XMP when files move.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const anchorId = useRef<string | null>(null);
+  const [marks, setMarks] = useState<Record<string, Marks>>({});
+  const [contextAt, setContextAt] = useState<{ x: number; y: number } | null>(null);
+  // A copied location: the place it belongs to and, if known, the exact position.
+  const [clipboard, setClipboard] = useState<{ groupId: string; position?: LatLon; fileName: string } | null>(null);
+  const [pastedGps, setPastedGps] = useState<Record<string, LatLon>>({});
+  const stageRef = useRef<HTMLElement>(null);
+  // Two full rows of tiles per place, whatever the window width: the last slot is "+N files".
+  const [columns, setColumns] = useState(4);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const measure = () => {
+      const style = getComputedStyle(stage);
+      const width = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setColumns(Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+  const PREVIEW = columns * 2 - 1;
+  const sectionRefs = useRef(new Map<string, HTMLElement>());
+
+  const media = useMemo(() => new Map(scan.media.map((m) => [m.id, m])), [scan.media]);
+
+  const plan: Plan = useMemo(
+    () =>
+      organize({
+        operators: operators.filter((o) => o.folders.length).map((o) => ({ id: o.id, name: o.name, reports: reports[o.id] ?? [] })),
+        media: scan.media,
+        syncPoints: scan.syncs,
+        options,
+        locale,
+        places: userPlaces.flatMap((p) =>
+          p.position ? [{ id: p.id, name: p.name, origin: "manual" as const, lat: p.position.lat, lon: p.position.lon, radiusMeters: p.radiusMeters }] : [],
+        ),
+      }),
+    [operators, reports, scan, options, locale, userPlaces],
+  );
+  // A user place's group: the plan's (it may have merged with a phone's place of the same name), or its own id.
+  const userGroupIds = useMemo(() => new Map(userPlaces.map((p) => [plan.placeIds[p.id] ?? p.id, p])), [userPlaces, plan]);
+  const assignments = useMemo(() => new Map(plan.assignments.map((a) => [a.mediaId, a])), [plan]);
+  const groupName = (g: PlanGroup) => names[g.id]?.trim() || g.name;
+  const cameraName = (label: string | undefined) => label || t("desktop.camera.unknown");
+
+  const operatorName = useMemo(() => {
+    const solo = activeShooters(operators).length <= 1;
+    return new Map(operators.map((o, i) => [o.id, operatorLabel(o, i, t, solo)]));
+  }, [operators, t]);
+  // Where each file ends up. Files with no location or an uncertain time wait in "To check"
+  // until the user decides; they are never sorted on a guess.
+  const placement = useMemo(() => {
+    const where = new Map<string, string>();
+    const why = new Map<string, CheckReason>();
+    for (const a of plan.assignments) {
+      const m = media.get(a.mediaId)!;
+      const own = overrides[a.mediaId];
+      if (own) {
+        where.set(a.mediaId, own);
+        if (own === CHECK) why.set(a.mediaId, "manual");
+      } else if (a.groupId === UNKNOWN_GROUP_ID) {
+        where.set(a.mediaId, CHECK);
+        why.set(a.mediaId, "location");
+      } else if (m.timeSource === "file") {
+        where.set(a.mediaId, CHECK);
+        why.set(a.mediaId, "time");
+      } else where.set(a.mediaId, a.groupId);
+    }
+    return { where, why };
+  }, [plan, media, overrides]);
+
+  // Places with whatever is left in them, numbered again in time order.
+  const places = useMemo(() => {
+    const byId = new Map<string, string[]>();
+    for (const [id, groupId] of placement.where) if (groupId !== CHECK) byId.set(groupId, [...(byId.get(groupId) ?? []), id]);
+    const time = (id: string) => assignments.get(id)!.phoneTime;
+    const withFiles = plan.groups
+      .filter((g) => g.id !== UNKNOWN_GROUP_ID && byId.has(g.id))
+      .map((g) => {
+        const ids = byId.get(g.id)!.sort((a, b) => time(a) - time(b));
+        return { ...g, mediaIds: ids, firstTime: time(ids[0]!), lastTime: time(ids[ids.length - 1]!) };
+      })
+    // Places the user added that the plan doesn't know (no position, or nothing within reach):
+    // with files they sort in by time like any place; empty ones are listed last, ready to receive files.
+    const shown = new Set(withFiles.map((g) => g.id));
+    const empty: PlanGroup[] = [];
+    for (const [id, p] of userGroupIds) {
+      if (shown.has(id)) continue;
+      const ids = (byId.get(id) ?? []).sort((a, b) => time(a) - time(b));
+      if (ids.length) withFiles.push({ id, seq: 0, name: p.name, kind: "manual", firstTime: time(ids[0]!), lastTime: time(ids[ids.length - 1]!), mediaIds: ids });
+      else empty.push({ id, seq: 0, name: p.name, kind: "manual", firstTime: Number.POSITIVE_INFINITY, lastTime: Number.POSITIVE_INFINITY, mediaIds: [] });
+    }
+    withFiles.sort((a, b) => a.firstTime - b.firstTime);
+    return [...withFiles, ...empty].map((g, i) => ({ ...g, seq: i + 1 }));
+  }, [plan, placement, assignments, userGroupIds]);
+
+  const checkIds = useMemo(
+    () => [...placement.where].filter(([, g]) => g === CHECK).map(([id]) => id).sort((a, b) => assignments.get(a)!.phoneTime - assignments.get(b)!.phoneTime),
+    [placement, assignments],
+  );
+  const checkFolder = t("desktop.check.folderName");
+
+  const moves = useMemo(
+    () => [
+      ...places.flatMap((g) =>
+        g.mediaIds.map((id) => {
+          const m = media.get(id)!;
+          const a = assignments.get(id)!;
+          return {
+            mediaId: id,
+            segments: renderPathTemplate(template, {
+              seq: g.seq,
+              place: groupName(g),
+              date: formatLocalDate(a.phoneTime, utcOffset),
+              operator: operatorName.get(m.operatorId),
+              camera: cameraName(m.cameraLabel),
+            }),
+            ...((pastedGps[id] ?? a.position) && m.kind === "photo" ? { gps: pastedGps[id] ?? a.position } : {}),
+            ...(marks[id] && Object.keys(marks[id]!).length ? { marks: marks[id] } : {}),
+          };
+        }),
+      ),
+      ...(checkOutput === "folder"
+        ? checkIds.map((id) => ({ mediaId: id, segments: [checkFolder], ...(marks[id] && Object.keys(marks[id]!).length ? { marks: marks[id] } : {}) }))
+        : []),
+    ],
+    // groupName depends on names
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [places, checkIds, checkOutput, checkFolder, template, names, media, assignments, operatorName, utcOffset, marks, pastedGps],
+  );
+
+  const placeActions = (g: (typeof places)[number]): MenuItem[] => {
+    const others = places.filter((p) => p.id !== g.id);
+    return [
+      {
+        label: t("desktop.place.rename"),
+        onSelect: () => {
+          const field = nameRefs.current.get(g.id);
+          field?.focus();
+          field?.select();
+        },
+      },
+      ...(others.length
+        ? [
+            {
+              label: t("desktop.place.merge"),
+              items: others.map((p) => ({
+                label: `${String(p.seq).padStart(2, "0")} · ${groupName(p)}`,
+                hint: t("count.files", { count: p.mediaIds.length }),
+                onSelect: () => sendTo(g.mediaIds, p.id),
+              })),
+            },
+          ]
+        : []),
+      {
+        label: t("desktop.place.remove"),
+        hint: g.mediaIds.length ? t("desktop.place.removeHint") : undefined,
+        danger: true,
+        onSelect: () => {
+          sendTo(g.mediaIds, CHECK);
+          const mine = userGroupIds.get(g.id);
+          if (mine) setUserPlaces((list) => list.filter((p) => p !== mine));
+        },
+      },
+    ];
+  };
+
+  const addPlace = (place: NewPlace) => setUserPlaces((list) => [...list, { ...place, id: `user-${crypto.randomUUID()}` }]);
+
+  // Files in the order they appear on screen, for Shift ranges.
+  const visualOrder = useMemo(() => [...checkIds, ...places.flatMap((g) => g.mediaIds)], [checkIds, places]);
+
+  /** Click: one file. Ctrl (⌘ on macOS): add or remove. Shift: a range from the last click. */
+  const selectFrom = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string) => {
+    setSelected((prev) => {
+      if (e.shiftKey && anchorId.current) {
+        const a = visualOrder.indexOf(anchorId.current);
+        const b = visualOrder.indexOf(id);
+        if (a >= 0 && b >= 0) return new Set([...(e.metaKey || e.ctrlKey ? prev : []), ...visualOrder.slice(Math.min(a, b), Math.max(a, b) + 1)]);
+      }
+      anchorId.current = id;
+      if (e.metaKey || e.ctrlKey) {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }
+      return prev.size === 1 && prev.has(id) ? new Set() : new Set([id]);
+    });
+  };
+
+  const openContext = (e: { clientX: number; clientY: number; preventDefault(): void }, id: string) => {
+    e.preventDefault();
+    if (!selected.has(id)) {
+      anchorId.current = id;
+      setSelected(new Set([id]));
+    }
+    setContextAt({ x: e.clientX, y: e.clientY });
+  };
+
+  /** Space selects, Enter too; the menu key or Shift+F10 opens the actions. */
+  const tileKeys = (e: React.KeyboardEvent<HTMLElement>, id: string) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      selectFrom({ metaKey: true, ctrlKey: true, shiftKey: e.shiftKey }, id);
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[0-5pPxXuU]$/.test(e.key)) {
+      // The keys photo editors use: 0–5 stars, P pick, X reject, U clear the flag.
+      e.preventDefault();
+      const k = e.key.toLowerCase();
+      markOne(id, (m) =>
+        k === "p" ? { ...m, pick: true, reject: false } : k === "x" ? { ...m, reject: true, pick: false } : k === "u" ? { ...m, pick: false, reject: false } : { ...m, rating: Number(k) },
+      );
+    } else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      const r = e.currentTarget.getBoundingClientRect();
+      openContext({ clientX: r.left + 12, clientY: r.bottom - 8, preventDefault: () => e.preventDefault() }, id);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && selected.size && !contextAt && !document.querySelector(".modal, .sheet-layer.open")) setSelected(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, contextAt]);
+
+  const setMark = (ids: readonly string[], change: (m: Marks) => Marks) =>
+    setMarks((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = change({ ...(prev[id] ?? {}) });
+      return next;
+    });
+  // A mark set on one file from its own controls applies to the whole selection when that file is part of it.
+  const markOne = (id: string, change: (m: Marks) => Marks) => setMark(selected.has(id) ? [...selected] : [id], change);
+  const same = <T,>(ids: readonly string[], read: (m: Marks) => T) => {
+    const values = new Set(ids.map((id) => read(marks[id] ?? {})));
+    return values.size === 1 ? [...values][0] : undefined;
+  };
+
+  const selectionActions = (ids: string[]): MenuItem[] => {
+    if (!ids.length) return [];
+    const one = ids.length === 1 ? ids[0]! : null;
+    const oneFile = one ? media.get(one)! : null;
+    const onePosition = one ? (pastedGps[one] ?? assignments.get(one)?.position) : undefined;
+    const rating = same(ids, (m) => m.rating ?? 0);
+    const flag = same(ids, (m) => (m.pick ? "pick" : m.reject ? "reject" : "none"));
+    const label = same(ids, (m) => m.label ?? "none");
+    return [
+      {
+        label: t("desktop.mark.moveTo"),
+        items: [
+          ...places.map((p) => ({ label: `${String(p.seq).padStart(2, "0")} · ${groupName(p)}`, onSelect: () => sendTo(ids, p.id) })),
+          { label: t("desktop.check.title"), onSelect: () => sendTo(ids, CHECK) },
+        ],
+      },
+      {
+        label: t("desktop.mark.rating"),
+        items: [0, 1, 2, 3, 4, 5].map((n) => ({
+          label: n ? `${"★".repeat(n)}${"☆".repeat(5 - n)}  ${t("desktop.mark.stars", { count: n })}` : t("desktop.mark.noRating"),
+          checked: rating === n,
+          onSelect: () => setMark(ids, (m) => ({ ...m, rating: n, reject: false })),
+        })),
+      },
+      {
+        label: t("desktop.mark.flag"),
+        items: [
+          { label: t("desktop.mark.pick"), checked: flag === "pick", onSelect: () => setMark(ids, (m) => ({ ...m, pick: true, reject: false })) },
+          { label: t("desktop.mark.reject"), checked: flag === "reject", danger: true, onSelect: () => setMark(ids, (m) => ({ ...m, pick: false, reject: true })) },
+          { label: t("desktop.mark.noFlag"), checked: flag === "none", onSelect: () => setMark(ids, (m) => ({ ...m, pick: false, reject: false })) },
+        ],
+      },
+      {
+        label: t("desktop.mark.label"),
+        items: [
+          ...COLOR_LABELS.map((c) => ({ label: t(`desktop.color.${c}`), checked: label === c, onSelect: () => setMark(ids, (m) => ({ ...m, label: c })) })),
+          {
+            label: t("desktop.mark.noLabel"),
+            checked: label === "none",
+            onSelect: () =>
+              setMark(ids, (m) => {
+                const { label: _drop, ...rest } = m;
+                return rest;
+              }),
+          },
+        ],
+      },
+      {
+        label: t("desktop.location.copy"),
+        disabled: !one,
+        ...(one && placement.where.get(one) === CHECK && !onePosition ? { disabled: true, hint: t("desktop.location.none") } : {}),
+        onSelect: () => {
+          if (!one || !oneFile) return;
+          const groupId = placement.where.get(one)!;
+          setClipboard({ groupId, fileName: oneFile.fileName, ...(onePosition ? { position: onePosition } : {}) });
+        },
+      },
+      ...(clipboard
+        ? [
+            {
+              label: t("desktop.location.paste", { count: ids.length }),
+              hint: t("desktop.location.pasteHint", { file: clipboard.fileName }),
+              onSelect: () => {
+                sendTo(ids, clipboard.groupId);
+                if (clipboard.position) setPastedGps((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, clipboard.position!])) }));
+              },
+            },
+          ]
+        : []),
+      ...(one ? [{ label: t("desktop.check.reveal"), onSelect: () => void window.shooty.revealMedia(one) }] : []),
+      { label: t("desktop.select.clear"), onSelect: () => setSelected(new Set()) },
+    ];
+  };
+  const selectedIds = visualOrder.filter((id) => selected.has(id));
+
+  /** Send files somewhere: a place id, or CHECK. */
+  const sendTo = (ids: readonly string[], target: string) => setOverrides((prev) => Object.fromEntries([...Object.entries(prev), ...ids.map((id) => [id, target])]));
+
+  const folderPreview = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of moves) {
+      const key = m.segments.join(" / ");
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts.entries()];
+  }, [moves]);
+
+  // One row per camera body. Its photos and clips can keep separate clocks (and syncs) inside,
+  // but people think in cameras, not clocks.
+  const cameras = useMemo(() => {
+    const body = (clock: string) => clock.split(":").slice(0, -2).join(":");
+    const byBody = new Map<
+      string,
+      {
+        clock: string;
+        label: string;
+        kinds: Set<ScannedMedia["kind"]>;
+        count: number;
+        operators: Set<string>;
+        clocks: Map<string, ScannedMedia["timeBasis"]>;
+        untrusted?: boolean;
+      }
+    >();
+    for (const m of scan.media) {
+      const key = body(m.clock);
+      const entry = byBody.get(key) ?? { clock: key, label: m.cameraLabel, kinds: new Set(), count: 0, operators: new Set<string>(), clocks: new Map(), untrusted: false };
+      entry.count++;
+      entry.kinds.add(m.kind);
+      entry.operators.add(operatorName.get(m.operatorId) ?? "");
+      entry.clocks.set(m.clock, m.timeBasis);
+      if (!m.trustedClock) entry.untrusted = true;
+      byBody.set(key, entry);
+    }
+    return [...byBody.values()].map((c) => {
+      // Synced only when every clock of the body is; the offset shown is the first sync found.
+      let drift: number | null = null;
+      let synced = true;
+      for (const [clock, basis] of c.clocks) {
+        const sync = scan.syncs.find((s) => s.clock === clock);
+        if (!sync) synced = false;
+        else drift ??= (basis === "utc" ? sync.cameraTime : sync.cameraTime - utcOffset * 60_000) - sync.phoneTime;
+      }
+      return { ...c, kind: c.kinds.has("photo") ? ("photo" as const) : ("video" as const), drift: synced ? drift : null, phone: !c.untrusted };
+    });
+  }, [scan, utcOffset, operatorName]);
+
+  const warnings = [
+    ...plan.warnings.map((w) =>
+      describeWarning(
+        w,
+        { t, locale },
+        {
+          operator: (id) => operatorName.get(id) ?? t("desktop.operator.default", { n: 1 }),
+          clock: (key) => cameraName(scan.media.find((m) => m.clock === key)?.cameraLabel),
+        },
+      ),
+    ),
+  ];
+
+  const templates = [
+    ...new Set([template, "{seq} - {place}", "{date}/{seq} - {place}", "{seq} - {place}/{operator}", "{date}/{seq} - {place}/{operator}"]),
+  ];
+  const sample = places[0] ?? plan.groups[0];
+  // An empty place the user just added has no time yet: date the example from the first file instead.
+  const sampleTime = sample && Number.isFinite(sample.firstTime) ? sample.firstTime : (plan.assignments[0]?.phoneTime ?? Date.now());
+  const sampleLabel = (tpl: string) =>
+    sample
+      ? renderPathTemplate(tpl, {
+          seq: sample.seq,
+          place: groupName(sample),
+          date: formatLocalDate(sampleTime, utcOffset),
+          operator: operators[0] ? operatorName.get(operators[0].id) : undefined,
+          camera: "",
+        }).join(" / ")
+      : tpl;
+
+  const changeDestination = async () => {
+    const picked = await window.shooty.pickDestination();
+    if (picked) setDestination(picked);
+  };
+
+  const apply = () => {
+    setConfirming(false);
+    onApply({ destination, folder, writeGps, moves }, places.length);
+  };
+  const finalPath = folder.trim() ? joinPath(destination, folder.trim()) : destination;
+
+  const fmt = new Intl.NumberFormat(intlLocale);
+  const total = useCountUp(scan.media.length);
+  // The tiles each place shows right now, to report how many previews are still on their way.
+  // Only the first two rows of each place: they load right away. Tiles opened with "+N files"
+  // load as they scroll into view, so they'd keep this from ever finishing.
+  const shownIds = places.flatMap((g) => g.mediaIds.slice(0, g.mediaIds.length > PREVIEW + 1 ? PREVIEW : PREVIEW + 1));
+  const shownReady = shownIds.filter((id) => ready.has(id)).length;
+  const sessionName = sessionLabel(scan.media, t);
+  const shooters = operators.filter((o) => o.folders.length).length;
+  const span = plan.groups.length
+    ? formatTimeRange(Math.min(...plan.groups.map((g) => g.firstTime)), Math.max(...plan.groups.map((g) => g.lastTime)), intlLocale, utcOffset)
+    : "";
+
+  if (scan.media.length === 0) {
+    return (
+      <div className="empty">
+        <Reveal as="h1" className="display" text={t("desktop.review.empty")} />
+        <TextAction onClick={onBack}>‹ {t("desktop.back")}</TextAction>
+      </div>
+    );
+  }
+
+  const jumpTo = (id: string) => {
+    setActive(id);
+    sectionRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <div className="review">
+      <aside className="rail" aria-label={t("desktop.review.places")}>
+        <TextAction className="back" onClick={onBack}>
+          ‹ {t("desktop.back")}
+        </TextAction>
+        <div className="event">
+          <span className="label">{event ? t("desktop.event") : t("desktop.session")}</span>
+          <Reveal key={event ? event.name : "session"} as="h2" className="display" text={event?.name ?? (folder.trim() || sessionName)} delay={60} />
+        </div>
+
+        <section className="block rise" style={{ ["--d" as string]: "200ms" }}>
+          <div className="block-head">
+            <h3 className="label">{t("desktop.review.places")}</h3>
+            <TextAction onClick={() => setAdding(true)}>+ {t("desktop.place.add")}</TextAction>
+          </div>
+          <ol className="rows">
+            {(checkIds.length > 0 || scan.errors.length > 0) && (
+              <li>
+                <button className={`check-row ${active === CHECK ? "current" : ""}`} onClick={() => jumpTo(CHECK)}>
+                  <span className="label num idx">00</span>
+                  <span className="name">{t("desktop.check.title")}</span>
+                  <span className="label num">{fmt.format(checkIds.length + scan.errors.length)}</span>
+                </button>
+              </li>
+            )}
+            {places.map((g) => (
+              <li key={g.id}>
+                <button className={active === g.id ? "current" : ""} onClick={() => jumpTo(g.id)}>
+                  <span className="label num idx">{String(g.seq).padStart(2, "0")}</span>
+                  <span className="name">{groupName(g)}</span>
+                  <span className="label num">{fmt.format(g.mediaIds.length)}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="block rise" style={{ ["--d" as string]: "300ms" }}>
+          <h3 className="label">{t("desktop.cameras")}</h3>
+          <ul className="clocks">
+            {cameras.map((c) => {
+              const who = [...c.operators].filter(Boolean).join(", ");
+              return (
+                <li key={c.clock} className={c.drift === null && !c.phone ? "warn" : ""}>
+                  <div className="model">
+                    <span className="model-name">{cameraName(c.label)}</span>
+                    {c.kind === "video" && <Icon name="film" size={12} />}
+                    <span className="label num count">{fmt.format(c.count)}</span>
+                  </div>
+                  <div className="status" title={c.drift === null ? t("desktop.sync.missing") : undefined}>
+                    <span className="tick" aria-hidden="true" />
+                    <span className="meta num">
+                      {c.phone && c.drift === null
+                        ? t("desktop.sync.short.phone")
+                        : c.drift === null
+                        ? t("desktop.sync.short.missing")
+                        : Math.abs(c.drift) < 1500
+                          ? t("desktop.sync.short.exact")
+                          : t("desktop.sync.short.ok", { offset: formatOffset(c.drift) })}
+                      {shooters > 1 && who ? ` · ${who}` : ""}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </aside>
+
+      <main className="stage" ref={stageRef}>
+        <div className="hero">
+          <div className="display big num" aria-label={t("count.files", { count: scan.media.length })}>
+            {fmt.format(total)}
+          </div>
+          <div className="side rise" style={{ ["--d" as string]: "200ms" }}>
+            <span className="label unit">{t("desktop.review.unit", { count: scan.media.length })}</span>
+            <span className="meta">
+              {t("desktop.review.inPlaces", { places: t("count.places", { count: places.filter((p) => p.mediaIds.length).length }) })}
+              {shooters > 1 ? ` · ${t("desktop.shooters", { count: shooters })}` : ""}
+            </span>
+            {span && <span className="label num">{span}</span>}
+            {shownIds.length > 0 && shownReady < shownIds.length && (
+              <div className="previews-progress" role="status" aria-live="polite">
+                <ProgressLine value={shownReady / shownIds.length} />
+                <span className="meta num">
+                  {t(paused ? "desktop.review.paused" : "desktop.review.previews", { done: shownReady, total: shownIds.length })}
+                </span>
+                <TextAction className="pause" aria-pressed={paused} onClick={togglePaused}>
+                  {paused ? t("desktop.review.resume") : t("desktop.review.pause")}
+                </TextAction>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {warnings.length > 0 && (
+          <ul className="notices rise" style={{ ["--d" as string]: "320ms" }} role="status">
+            {warnings.map((w) => (
+              <li key={w}>
+                <span className="rec" aria-hidden="true" />
+                {w}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {(checkIds.length > 0 || scan.errors.length > 0) && (
+          <CheckSection
+            ids={checkIds}
+            errors={scan.errors}
+            why={placement.why}
+            media={media}
+            assignments={assignments}
+            places={places}
+            placeName={groupName}
+            filter={checkFilter}
+            onFilter={setCheckFilter}
+            showAll={checkShowAll}
+            onShowAll={() => setCheckShowAll(true)}
+            output={checkOutput}
+            folderName={checkFolder}
+            utcOffset={utcOffset}
+            onSend={sendTo}
+            selected={selected}
+            marks={marks}
+            onMark={markOne}
+            onSelect={selectFrom}
+            onContext={openContext}
+            onKeys={tileKeys}
+            sectionRef={(el) => {
+              if (el) sectionRefs.current.set(CHECK, el);
+            }}
+          />
+        )}
+
+        {places.map((g, gi) => {
+          const items = g.mediaIds.map((id) => media.get(id)!);
+          const photos = items.filter((m) => m.kind === "photo").length;
+          const videos = items.length - photos;
+          const open = Boolean(expanded[g.id]);
+          const shown = open ? items : items.slice(0, items.length > PREVIEW + 1 ? PREVIEW : PREVIEW + 1);
+          const hidden = items.length - shown.length;
+          const base = 360 + gi * 140;
+          return (
+            <section
+              key={g.id}
+              className="group"
+              ref={(el) => {
+                if (el) sectionRefs.current.set(g.id, el);
+              }}
+            >
+              <header className="ghead">
+                <div className="gtitle">
+                  <span className="label idx num rise" style={{ ["--d" as string]: `${base}ms` }}>
+                    {String(g.seq).padStart(2, "0")}
+                  </span>
+                  <textarea
+                    ref={(el) => {
+                      if (el) nameRefs.current.set(g.id, el);
+                    }}
+                    className="gname display rise"
+                    style={{ ["--d" as string]: `${base}ms` }}
+                    rows={1}
+                    value={names[g.id] ?? g.name}
+                    title={t("desktop.review.rename")}
+                    aria-label={t("desktop.review.rename")}
+                    name={`place-${g.seq}`}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    onChange={(e) => setNames({ ...names, [g.id]: e.target.value.replace(/\s*\n\s*/g, " ") })}
+                  />
+                </div>
+                <div className="gmeta rise" style={{ ["--d" as string]: `${base + 80}ms` }}>
+                  <div className="gmeta-top">
+                    <span className={`label kind kind-${g.kind}`}>{userGroupIds.has(g.id) ? t("desktop.kind.added") : t(KIND_LABEL[g.kind])}</span>
+                    <Menu
+                      className="icon-btn place-menu"
+                      label={`${t("desktop.place.menu")}: ${groupName(g)}`}
+                      backLabel={t("desktop.menu.back")}
+                      trigger={<span aria-hidden="true">⋯</span>}
+                      items={placeActions(g)}
+                    />
+                  </div>
+                  <span className="label num">
+                    {[photos ? t("count.photos", { count: photos }) : "", videos ? t("count.videos", { count: videos }) : ""].filter(Boolean).join(" · ")}
+                    {Number.isFinite(g.firstTime) && ` · ${formatTimeRange(g.firstTime, g.lastTime, intlLocale, utcOffset)}`}
+                  </span>
+                </div>
+              </header>
+              {items.length === 0 && <p className="meta empty-place">{t("desktop.place.empty")}</p>}
+              <div className="tiles">
+                {shown.map((m, i) => {
+                  const a = assignments.get(m.id)!;
+                  const tip = [
+                    m.fileName,
+                    cameraName(m.cameraLabel),
+                    clipLogs[m.id] ? t("desktop.review.logPreview", { profile: LOG_LABEL[clipLogs[m.id]!] }) : "",
+                    describeReason(a.reason, { t, locale }),
+                    a.positionSource === "file" ? t("desktop.review.fileGps") : "",
+                    m.timeSource === "file" ? t("desktop.fileTime") : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n");
+                  return (
+                    <figure
+                      key={m.id}
+                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""} ${ready.has(m.id) ? "" : "loading"} ${selected.has(m.id) ? "sel" : ""} ${labelClass(marks[m.id])}`}
+                      aria-busy={!ready.has(m.id)}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={selected.has(m.id)}
+                      aria-label={m.fileName}
+                      style={i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
+                      title={tip}
+                      onClick={(e) => selectFrom(e, m.id)}
+                      onContextMenu={(e) => openContext(e, m.id)}
+                      onKeyDown={(e) => tileKeys(e, m.id)}
+                    >
+                      <span className="placeholder" aria-hidden="true">
+                        <Icon name={m.kind === "video" ? "film" : "camera"} size={20} />
+                        <span className="meta">{t("desktop.preview.none")}</span>
+                      </span>
+                      <img
+                        src={window.shooty.thumbnailUrl(m.id)}
+                        loading={i < PREVIEW + 1 ? "eager" : "lazy"}
+                        decoding="async"
+                        alt=""
+                        width={320}
+                        height={213}
+                        onError={(e) => {
+                          e.currentTarget.classList.add("broken");
+                          markReady(m.id);
+                        }}
+                        onLoad={() => {
+                          markReady(m.id);
+                          if (m.kind === "video")
+                            void window.shooty.clipInfo(m.id).then(({ log }) => {
+                              if (log) setClipLogs((prev) => ({ ...prev, [m.id]: log }));
+                            });
+                        }}
+                      />
+                      {m.kind === "video" && (m.durationSec !== undefined || clipLogs[m.id]) && (
+                        <span className="label badge num">
+                          {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", clipLogs[m.id] ? LOG_LABEL[clipLogs[m.id]!] : ""].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
+                      <span className="tint" aria-hidden="true" />
+                      <MarkControls marks={marks[m.id]} onChange={(change) => markOne(m.id, change)} />
+                      <span className="box" aria-hidden="true" />
+                      <figcaption className="label">{m.fileName}</figcaption>
+                    </figure>
+                  );
+                })}
+                {hidden > 0 && (
+                  <button
+                    className="tile more in"
+                    style={{ ["--d" as string]: `${base + 120 + PREVIEW * 35}ms` }}
+                    onClick={() => setExpanded({ ...expanded, [g.id]: true })}
+                  >
+                    <span className="label num">{t("desktop.review.moreTile", { count: hidden })}</span>
+                  </button>
+                )}
+              </div>
+              {open && items.length > PREVIEW + 1 && (
+                <TextAction className="less" onClick={() => setExpanded({ ...expanded, [g.id]: false })}>
+                  {t("desktop.review.showLess")} ›
+                </TextAction>
+              )}
+            </section>
+          );
+        })}
+
+        {selectedIds.length > 0 && (
+          <div className="selbar" role="region" aria-label={t("desktop.select.menu")}>
+            <span className="count display num">{t("desktop.select.count", { count: selectedIds.length })}</span>
+            <Menu className="typed" label={t("desktop.select.actions")} backLabel={t("desktop.menu.back")} trigger={<>{t("desktop.select.actions")} ›</>} items={selectionActions(selectedIds)} />
+            <span className="meta selbar-hint">{t("desktop.select.hint", keys)}</span>
+            <TextAction className="clear" onClick={() => setSelected(new Set())}>
+              {t("desktop.select.clear")}
+            </TextAction>
+          </div>
+        )}
+        <ContextMenu at={contextAt} items={selectionActions(selectedIds)} label={t("desktop.select.menu")} backLabel={t("desktop.menu.back")} onClose={() => setContextAt(null)} />
+      </main>
+
+      <aside className="panel" aria-label={t("desktop.output")}>
+        <div className="panel-scroll">
+          <section className="rise" style={{ ["--d" as string]: "160ms" }}>
+            <h3 className="label">{t("desktop.options")}</h3>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.options.radius")}</span>
+                <span className="value num">{fmt.format(options.radiusMeters)} m</span>
+              </div>
+              <Slider
+                label={t("desktop.options.radius")}
+                min={50}
+                max={1000}
+                step={25}
+                value={options.radiusMeters}
+                minLabel="50 m"
+                maxLabel="1 km"
+                onChange={(radiusMeters) => setOptions({ ...options, radiusMeters })}
+              />
+            </div>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.options.dwell")}</span>
+                <span className="value num">{Math.round(options.minDwellMs / 60_000)} min</span>
+              </div>
+              <Slider
+                label={t("desktop.options.dwell")}
+                min={1}
+                max={30}
+                step={1}
+                value={Math.round(options.minDwellMs / 60_000)}
+                minLabel="1 min"
+                maxLabel="30 min"
+                onChange={(minutes) => setOptions({ ...options, minDwellMs: minutes * 60_000 })}
+              />
+            </div>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.options.transit")}</span>
+              </div>
+              <Segmented
+                label={t("desktop.options.transit")}
+                value={options.transit}
+                onChange={(transit) => setOptions({ ...options, transit })}
+                options={[
+                  { value: "nearest-in-time", label: t("desktop.options.transit.nearest") },
+                  { value: "unknown", label: t("desktop.options.transit.unknown") },
+                ]}
+              />
+            </div>
+          </section>
+
+          <section className="rise" style={{ ["--d" as string]: "240ms" }}>
+            <h3 className="label">{t("desktop.output")}</h3>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.output.destination")}</span>
+              </div>
+              <div className="path-row">
+                <span className="path-text" title={destination}>
+                  {shortPath(destination)}
+                </span>
+                <TextAction onClick={() => void changeDestination()}>{t("desktop.output.change")} ›</TextAction>
+              </div>
+            </div>
+            <div className="field">
+              <label className="field-head" htmlFor="session-folder">
+                <span>{t("desktop.output.folder")}</span>
+              </label>
+              <input
+                id="session-folder"
+                className="text-input"
+                name="session-folder"
+                autoComplete="off"
+                spellCheck={false}
+                value={folder}
+                onChange={(e) => setFolder(e.target.value)}
+              />
+              <small className="meta field-hint">{t("desktop.output.folderHint")}</small>
+            </div>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.output.layout")}</span>
+              </div>
+              <Select
+                label={t("desktop.output.layout")}
+                value={template}
+                onChange={setTemplate}
+                options={templates.map((tpl) => ({ value: tpl, label: tpl.replace(/\{(\w+)(?::\d+)?\}/g, (_, k: string) => TOKEN_LABEL[k]?.(t) ?? k).replace(/\//g, " / "), hint: sampleLabel(tpl) }))}
+              />
+            </div>
+            {(checkIds.length > 0) && (
+              <div className="field">
+                <div className="field-head">
+                  <span>{t("desktop.output.check")}</span>
+                </div>
+                <Segmented<"stay" | "folder">
+                  label={t("desktop.output.check")}
+                  value={checkOutput}
+                  onChange={setCheckOutput}
+                  options={[
+                    { value: "stay", label: t("desktop.output.check.stay") },
+                    { value: "folder", label: t("desktop.output.check.folder", { folder: checkFolder }) },
+                  ]}
+                />
+              </div>
+            )}
+            <div className="switch-row">
+              <div>
+                {t("desktop.output.gps")}
+                <small>{t("desktop.output.gpsHint")}</small>
+              </div>
+              <Toggle checked={writeGps} onChange={setWriteGps} label={t("desktop.output.gps")} />
+            </div>
+          </section>
+
+          <section className="rise" style={{ ["--d" as string]: "320ms" }}>
+            <h3 className="label">{t("desktop.output.preview")}</h3>
+            <ul className="tree">
+              {folderPreview.slice(0, 14).map(([path, count]) => (
+                <li key={path}>
+                  <span className="path-text">{path}</span>
+                  <span className="label num">{fmt.format(count)}</span>
+                </li>
+              ))}
+              {folderPreview.length > 14 && <li className="label">…</li>}
+            </ul>
+          </section>
+        </div>
+
+        <div className="cta-wrap rise" style={{ ["--d" as string]: "400ms" }}>
+          <Button variant="primary" className="wide" disabled={!destination || moves.length === 0} onClick={() => setConfirming(true)}>
+            {moves.length ? t("desktop.apply", { count: moves.length }) : t("desktop.apply.none")}
+            <span className="arrow" aria-hidden="true">
+              →
+            </span>
+          </Button>
+          <span className="meta note">{t("desktop.apply.note")}</span>
+        </div>
+      </aside>
+
+      <AddPlace open={adding} onClose={() => setAdding(false)} onAdd={addPlace} defaultRadius={options.radiusMeters} />
+
+      <Modal open={confirming} onClose={() => setConfirming(false)} labelledBy="confirm-title">
+        <h2 id="confirm-title" className="display">
+          {t("desktop.confirm.title")}
+        </h2>
+        <p>{t("desktop.confirm.body", { destination: finalPath })}</p>
+        <div className="modal-actions">
+          <TextAction onClick={() => setConfirming(false)}>{t("desktop.cancel")}</TextAction>
+          <Button variant="primary" data-autofocus onClick={apply}>
+            {t("desktop.confirm.go")}
+            <span className="arrow" aria-hidden="true">
+              →
+            </span>
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+/** "Ședință foto" for photos only, "Filmare" for clips only, "Sesiune" for both. */
+function sessionLabel(media: ScannedMedia[], t: (key: MessageKey) => string): string {
+  const photos = media.some((m) => m.kind === "photo");
+  const videos = media.some((m) => m.kind === "video");
+  return t(photos && videos ? "desktop.session.mixed" : videos ? "desktop.session.videos" : "desktop.session.photos");
+}
+
+const separator = (path: string) => (path.includes("\\") && !path.includes("/") ? "\\" : "/");
+
+/** The folder that holds `path`; a drive root stays a drive root. */
+function parentFolder(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  if (cut <= 0) return path;
+  const parent = path.slice(0, cut);
+  return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
+}
+
+function joinPath(folder: string, name: string): string {
+  const sep = separator(folder);
+  return folder.endsWith(sep) ? `${folder}${name}` : `${folder}${sep}${name}`;
+}
+
+const LOG_LABEL: Record<NonNullable<ScannedMedia["log"]>, string> = { "canon-log3": "C-Log3", "apple-log": "Apple Log" };
+
+/** 0:42, 12:05, 1:02:10 */
+function formatDuration(sec: number): string {
+  const s = Math.round(sec);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+}
+
+/** Stars, flag and colour on a tile (or inline in a row). */
+/**
+ * Stars and flags on a file. What's set is always shown; on hover (and on selected files) the
+ * empty ones appear next to it, ready to click: a star sets the rating (the same star again
+ * clears it), the flag picks, the struck flag rejects.
+ */
+function MarkControls({ marks, onChange, inline = false }: { marks: Marks | undefined; onChange(change: (m: Marks) => Marks): void; inline?: boolean }) {
+  const { t } = useI18n();
+  const rating = marks?.rating ?? 0;
+  const set = rating > 0 || marks?.pick || marks?.reject;
+  // Only the marks themselves keep the click; around them, a click still selects the file.
+  const act = (change: (m: Marks) => Marks) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onChange(change);
+  };
+  return (
+    <span className={`marks ${inline ? "inline" : "overlay"} ${set ? "set" : ""}`}>
+      <span className="stars">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            tabIndex={-1}
+            className={`mark star ${n <= rating ? "on" : ""}`}
+            aria-label={t("desktop.mark.stars", { count: n })}
+            aria-pressed={n === rating}
+            title={t("desktop.mark.stars", { count: n })}
+            onClick={act((m) => ({ ...m, rating: m.rating === n ? 0 : n }))}
+          >
+            <Icon name="star" size={13} />
+          </button>
+        ))}
+      </span>
+      <button
+        type="button"
+        tabIndex={-1}
+        className={`mark pick ${marks?.pick ? "on" : ""}`}
+        aria-label={t("desktop.mark.pick")}
+        aria-pressed={!!marks?.pick}
+        title={`${t("desktop.mark.pick")} (P)`}
+        onClick={act((m) => ({ ...m, pick: !m.pick, reject: false }))}
+      >
+        <Icon name="flag" size={14} />
+      </button>
+      <button
+        type="button"
+        tabIndex={-1}
+        className={`mark reject ${marks?.reject ? "on" : ""}`}
+        aria-label={t("desktop.mark.reject")}
+        aria-pressed={!!marks?.reject}
+        title={`${t("desktop.mark.reject")} (X)`}
+        onClick={act((m) => ({ ...m, reject: !m.reject, pick: false }))}
+      >
+        <Icon name="flag-off" size={14} />
+      </button>
+    </span>
+  );
+}
+
+/** The colour label as a class: the row or tile takes a gradient of it from the right edge. */
+const labelClass = (marks: Marks | undefined) => (marks?.label ? `labeled label-${marks.label.toLowerCase()}` : "");
+
+/** Where files wait for a decision; never a real place id. */
+const CHECK = "__check__";
+
+type CheckReason = "location" | "time" | "manual" | "unreadable";
+
+/** Rows shown before "Show all": enough to act on, few enough to stay fast. */
+const CHECK_PAGE = 40;
+
+/**
+ * "To check": files Shooty won't place on a guess, and files it couldn't read. Each row says
+ * why, and offers the one action that fixes it.
+ */
+function CheckSection({
+  ids,
+  errors,
+  why,
+  media,
+  assignments,
+  places,
+  placeName,
+  filter,
+  onFilter,
+  showAll,
+  onShowAll,
+  output,
+  folderName,
+  utcOffset,
+  onSend,
+  selected,
+  marks,
+  onMark,
+  onSelect,
+  onContext,
+  onKeys,
+  sectionRef,
+}: {
+  ids: string[];
+  errors: ScanResult["errors"];
+  why: ReadonlyMap<string, CheckReason>;
+  media: ReadonlyMap<string, ScannedMedia>;
+  assignments: ReadonlyMap<string, Plan["assignments"][number]>;
+  places: ReadonlyArray<PlanGroup>;
+  placeName(g: PlanGroup): string;
+  filter: CheckReason | "all";
+  onFilter(reason: CheckReason | "all"): void;
+  showAll: boolean;
+  onShowAll(): void;
+  output: "stay" | "folder";
+  folderName: string;
+  utcOffset: number;
+  onSend(ids: readonly string[], target: string): void;
+  selected: ReadonlySet<string>;
+  marks: Record<string, Marks>;
+  onMark(id: string, change: (m: Marks) => Marks): void;
+  onSelect(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string): void;
+  onContext(e: { clientX: number; clientY: number; preventDefault(): void }, id: string): void;
+  onKeys(e: React.KeyboardEvent<HTMLElement>, id: string): void;
+  sectionRef(el: HTMLElement | null): void;
+}) {
+  const { t, intlLocale } = useI18n();
+  const fmt = new Intl.NumberFormat(intlLocale);
+  const count = (r: CheckReason) => (r === "unreadable" ? errors.length : ids.filter((id) => why.get(id) === r).length);
+  const reasons = (["location", "time", "manual", "unreadable"] as const).filter((r) => count(r) > 0);
+  const active = filter !== "all" && !reasons.includes(filter) ? "all" : filter;
+  const rows: Array<{ kind: "media"; id: string } | { kind: "error"; path: string; message: string }> = [
+    ...ids.filter((id) => active === "all" || why.get(id) === active).map((id) => ({ kind: "media" as const, id })),
+    ...(active === "all" || active === "unreadable" ? errors.map((e) => ({ kind: "error" as const, ...e })) : []),
+  ];
+  const shown = showAll ? rows : rows.slice(0, CHECK_PAGE);
+  const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+  const time = (ms: number) => new Intl.DateTimeFormat(intlLocale, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(ms + utcOffset * 60_000));
+  // Places for these files, the one closest in time first (a hint, not a decision).
+  const choices = (forIds: string[]): MenuItem[] => {
+    const times = forIds.map((id) => assignments.get(id)!.phoneTime);
+    const mid = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length);
+    const gap = (p: PlanGroup) => (mid < p.firstTime ? p.firstTime - mid : mid > p.lastTime ? mid - p.lastTime : 0);
+    const nearest = [...places].sort((a, b) => gap(a) - gap(b))[0];
+    const ordered = nearest ? [nearest, ...places.filter((p) => p !== nearest)] : [...places];
+    return ordered.map((p) => ({
+      label: `${String(p.seq).padStart(2, "0")} · ${placeName(p)}`,
+      ...(p === nearest && places.length > 1 ? { hint: t("desktop.check.nearest") } : {}),
+      onSelect: () => onSend(forIds, p.id),
+    }));
+  };
+  const mediaRows = rows.flatMap((r) => (r.kind === "media" ? [r.id] : []));
+
+  return (
+    <section className="group attention" ref={sectionRef}>
+      <header className="ghead">
+        <div className="gtitle">
+          <span className="label idx num">00</span>
+          <Reveal as="h3" className="gtitle-text display" text={t("desktop.check.title")} delay={300} />
+        </div>
+        <div className="gmeta">
+          <span className="label kind kind-unknown">{output === "folder" ? t("desktop.check.goesToFolder", { folder: folderName }) : t("desktop.check.stays")}</span>
+          <span className="label num">{t("count.files", { count: ids.length + errors.length })}</span>
+        </div>
+      </header>
+
+      {reasons.length > 1 && (
+        <Segmented
+          label={t("desktop.check.title")}
+          value={active}
+          onChange={onFilter}
+          options={[
+            { value: "all", label: `${t("desktop.check.reason.all")} · ${fmt.format(ids.length + errors.length)}` },
+            ...reasons.map((r) => ({ value: r, label: `${t(`desktop.check.reason.${r}`)} · ${fmt.format(count(r))}` })),
+          ]}
+        />
+      )}
+
+      {places.length > 0 && mediaRows.length > 1 && (
+        <div className="check-bulk">
+          <Menu
+            className="typed"
+            label={t("desktop.check.chooseAll", { count: mediaRows.length })}
+            backLabel={t("desktop.menu.back")}
+            trigger={<>{t("desktop.check.chooseAll", { count: mediaRows.length })} ›</>}
+            items={choices(mediaRows)}
+          />
+        </div>
+      )}
+
+      <ul className="issues">
+        {shown.map((row) => {
+          if (row.kind === "error")
+            return (
+              <li key={`e-${row.path}`}>
+                <span className="thumb broken label" aria-hidden="true">
+                  ?
+                </span>
+                <div className="issue-text">
+                  <div className="file">{fileName(row.path)}</div>
+                  <div className="meta why">{t("desktop.check.why.unreadable", { message: row.message })}</div>
+                </div>
+                <TextAction onClick={() => void window.shooty.reveal(row.path)}>{t("desktop.check.reveal")} ›</TextAction>
+              </li>
+            );
+          const m = media.get(row.id)!;
+          const a = assignments.get(row.id)!;
+          const reason = why.get(row.id) ?? "location";
+          return (
+            <li
+              key={row.id}
+              className={`${selected.has(row.id) ? "sel" : ""} ${labelClass(marks[row.id])}`}
+              aria-selected={selected.has(row.id)}
+              tabIndex={0}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("button")) return;
+                onSelect(e, row.id);
+              }}
+              onContextMenu={(e) => onContext(e, row.id)}
+              onKeyDown={(e) => {
+                if ((e.target as HTMLElement).closest("button")) return;
+                onKeys(e, row.id);
+              }}
+            >
+              <span className="thumb-box">
+                <Icon name={m.kind === "video" ? "film" : "camera"} size={14} />
+                <img
+                  className="thumb"
+                  src={window.shooty.thumbnailUrl(m.id)}
+                  alt=""
+                  width={90}
+                  height={60}
+                  loading="lazy"
+                  onLoad={(e) => e.currentTarget.classList.add("loaded")}
+                  onError={(e) => e.currentTarget.classList.add("broken")}
+                />
+              </span>
+              <div className="issue-text">
+                <div className="file">
+                  {m.fileName}
+                  <span className="label num">
+                    {time(a.phoneTime)}
+                    {m.cameraLabel ? ` · ${m.cameraLabel}` : ""}
+                  </span>
+                </div>
+                <MarkControls marks={marks[row.id]} onChange={(change) => onMark(row.id, change)} inline />
+                <div className="meta why">
+                  {reason === "location" ? t("desktop.check.why.location", { time: time(a.phoneTime) }) : t(`desktop.check.why.${reason}`)}
+                </div>
+              </div>
+              {places.length > 0 ? (
+                <Menu className="typed" label={`${t("desktop.check.choose")}: ${m.fileName}`} backLabel={t("desktop.menu.back")} trigger={<>{t("desktop.check.choose")} ›</>} items={choices([row.id])} />
+              ) : (
+                <span />
+              )}
+              <span className="box" aria-hidden="true" />
+            </li>
+          );
+        })}
+      </ul>
+      {!showAll && rows.length > CHECK_PAGE && <TextAction className="less" onClick={onShowAll}>{t("desktop.check.showAll", { count: rows.length })} ›</TextAction>}
+    </section>
+  );
+}
+
+/** Words shown for template tokens in the folder layout menu. */
+const TOKEN_LABEL: Record<string, (t: (key: MessageKey) => string) => string> = {
+  seq: () => "01",
+  place: (t) => t("desktop.token.place"),
+  operator: (t) => t("desktop.token.operator"),
+  date: (t) => t("desktop.token.date"),
+  camera: (t) => t("desktop.token.camera"),
+};
