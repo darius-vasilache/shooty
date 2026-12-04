@@ -18,6 +18,7 @@ import type { ApplyRequest, ScanResult, ScannedMedia } from "../../../shared/typ
 import { formatOffset, formatTimeRange, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
+import { AddPlace, type NewPlace } from "./AddPlace";
 import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
 
 const KIND_LABEL: Record<GroupKind, MessageKey> = {
@@ -82,6 +83,9 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   const [checkShowAll, setCheckShowAll] = useState(false);
   const [checkOutput, setCheckOutput] = useState<"stay" | "folder">("stay");
   const nameRefs = useRef(new Map<string, HTMLTextAreaElement>());
+  // Places added during review. With a position they catch files like a phone's place.
+  const [userPlaces, setUserPlaces] = useState<Array<NewPlace & { id: string }>>([]);
+  const [adding, setAdding] = useState(false);
   const stageRef = useRef<HTMLElement>(null);
   // Two full rows of tiles per place, whatever the window width: the last slot is "+N files".
   const [columns, setColumns] = useState(4);
@@ -111,9 +115,14 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         syncPoints: scan.syncs,
         options,
         locale,
+        places: userPlaces.flatMap((p) =>
+          p.position ? [{ id: p.id, name: p.name, origin: "manual" as const, lat: p.position.lat, lon: p.position.lon, radiusMeters: p.radiusMeters }] : [],
+        ),
       }),
-    [operators, reports, scan, options, locale],
+    [operators, reports, scan, options, locale, userPlaces],
   );
+  // A user place's group: the plan's (it may have merged with a phone's place of the same name), or its own id.
+  const userGroupIds = useMemo(() => new Map(userPlaces.map((p) => [plan.placeIds[p.id] ?? p.id, p])), [userPlaces, plan]);
   const assignments = useMemo(() => new Map(plan.assignments.map((a) => [a.mediaId, a])), [plan]);
   const groupName = (g: PlanGroup) => names[g.id]?.trim() || g.name;
   const cameraName = (label: string | undefined) => label || t("desktop.camera.unknown");
@@ -149,15 +158,25 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     const byId = new Map<string, string[]>();
     for (const [id, groupId] of placement.where) if (groupId !== CHECK) byId.set(groupId, [...(byId.get(groupId) ?? []), id]);
     const time = (id: string) => assignments.get(id)!.phoneTime;
-    return plan.groups
+    const withFiles = plan.groups
       .filter((g) => g.id !== UNKNOWN_GROUP_ID && byId.has(g.id))
       .map((g) => {
         const ids = byId.get(g.id)!.sort((a, b) => time(a) - time(b));
         return { ...g, mediaIds: ids, firstTime: time(ids[0]!), lastTime: time(ids[ids.length - 1]!) };
       })
-      .sort((a, b) => a.firstTime - b.firstTime)
-      .map((g, i) => ({ ...g, seq: i + 1 }));
-  }, [plan, placement, assignments]);
+    // Places the user added that the plan doesn't know (no position, or nothing within reach):
+    // with files they sort in by time like any place; empty ones are listed last, ready to receive files.
+    const shown = new Set(withFiles.map((g) => g.id));
+    const empty: PlanGroup[] = [];
+    for (const [id, p] of userGroupIds) {
+      if (shown.has(id)) continue;
+      const ids = (byId.get(id) ?? []).sort((a, b) => time(a) - time(b));
+      if (ids.length) withFiles.push({ id, seq: 0, name: p.name, kind: "manual", firstTime: time(ids[0]!), lastTime: time(ids[ids.length - 1]!), mediaIds: ids });
+      else empty.push({ id, seq: 0, name: p.name, kind: "manual", firstTime: Number.POSITIVE_INFINITY, lastTime: Number.POSITIVE_INFINITY, mediaIds: [] });
+    }
+    withFiles.sort((a, b) => a.firstTime - b.firstTime);
+    return [...withFiles, ...empty].map((g, i) => ({ ...g, seq: i + 1 }));
+  }, [plan, placement, assignments, userGroupIds]);
 
   const checkIds = useMemo(
     () => [...placement.where].filter(([, g]) => g === CHECK).map(([id]) => id).sort((a, b) => assignments.get(a)!.phoneTime - assignments.get(b)!.phoneTime),
@@ -214,9 +233,20 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
             },
           ]
         : []),
-      { label: t("desktop.place.toCheck"), danger: true, onSelect: () => sendTo(g.mediaIds, CHECK) },
+      {
+        label: t("desktop.place.remove"),
+        hint: g.mediaIds.length ? t("desktop.place.removeHint") : undefined,
+        danger: true,
+        onSelect: () => {
+          sendTo(g.mediaIds, CHECK);
+          const mine = userGroupIds.get(g.id);
+          if (mine) setUserPlaces((list) => list.filter((p) => p !== mine));
+        },
+      },
     ];
   };
+
+  const addPlace = (place: NewPlace) => setUserPlaces((list) => [...list, { ...place, id: `user-${crypto.randomUUID()}` }]);
 
   /** Send files somewhere: a place id, or CHECK. */
   const sendTo = (ids: readonly string[], target: string) => setOverrides((prev) => Object.fromEntries([...Object.entries(prev), ...ids.map((id) => [id, target])]));
@@ -347,7 +377,10 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         </div>
 
         <section className="block rise" style={{ ["--d" as string]: "200ms" }}>
-          <h3 className="label">{t("desktop.review.places")}</h3>
+          <div className="block-head">
+            <h3 className="label">{t("desktop.review.places")}</h3>
+            <TextAction onClick={() => setAdding(true)}>+ {t("desktop.place.add")}</TextAction>
+          </div>
           <ol className="rows">
             {(checkIds.length > 0 || scan.errors.length > 0) && (
               <li>
@@ -502,7 +535,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                 </div>
                 <div className="gmeta rise" style={{ ["--d" as string]: `${base + 80}ms` }}>
                   <div className="gmeta-top">
-                    <span className={`label kind kind-${g.kind}`}>{t(KIND_LABEL[g.kind])}</span>
+                    <span className={`label kind kind-${g.kind}`}>{userGroupIds.has(g.id) ? t("desktop.kind.added") : t(KIND_LABEL[g.kind])}</span>
                     <Menu
                       className="icon-btn place-menu"
                       label={`${t("desktop.place.menu")}: ${groupName(g)}`}
@@ -513,11 +546,11 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                   </div>
                   <span className="label num">
                     {[photos ? t("count.photos", { count: photos }) : "", videos ? t("count.videos", { count: videos }) : ""].filter(Boolean).join(" · ")}
-                    {" · "}
-                    {formatTimeRange(g.firstTime, g.lastTime, intlLocale, utcOffset)}
+                    {Number.isFinite(g.firstTime) && ` · ${formatTimeRange(g.firstTime, g.lastTime, intlLocale, utcOffset)}`}
                   </span>
                 </div>
               </header>
+              {items.length === 0 && <p className="meta empty-place">{t("desktop.place.empty")}</p>}
               <div className="tiles">
                 {shown.map((m, i) => {
                   const a = assignments.get(m.id)!;
@@ -731,6 +764,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
           <span className="meta note">{t("desktop.apply.note")}</span>
         </div>
       </aside>
+
+      <AddPlace open={adding} onClose={() => setAdding(false)} onAdd={addPlace} defaultRadius={options.radiusMeters} />
 
       <Modal open={confirming} onClose={() => setConfirming(false)} labelledBy="confirm-title">
         <h2 id="confirm-title" className="display">

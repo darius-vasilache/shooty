@@ -1110,8 +1110,37 @@ button:disabled {
   margin-top: 30px;
 }
 
-.block > h3 {
+.block > h3,
+.block-head {
   margin-bottom: 12px;
+}
+
+.block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.block-head .typed {
+  padding: 0;
+  font-size: 12.5px;
+}
+
+.empty-place {
+  padding: 18px 0 6px;
+}
+
+.add-place {
+  display: grid;
+  gap: 16px;
+}
+
+.field-hint.bad {
+  color: var(--rec);
+}
+
+.field-hint.good {
+  color: var(--fg);
 }
 
 .rows {

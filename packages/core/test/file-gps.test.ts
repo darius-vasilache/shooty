@@ -53,3 +53,19 @@ describe("GPS stored in the files", () => {
     expect(a.groupId).toBe(UNKNOWN_GROUP_ID);
   });
 });
+
+describe("places added on the computer", () => {
+  it("catch files within their radius, and report their group id", () => {
+    const media = [phoneClip("a", at(11), CHURCH), phoneClip("b", at(11, 5), CHURCH)];
+    const plan = organize({
+      operators: [{ id: "solo", name: "Darius", reports: [] }],
+      media,
+      places: [{ id: "mine", name: "Biserica Sf. Nicolae", origin: "manual", lat: CHURCH.lat, lon: CHURCH.lon, radiusMeters: 150 }],
+    });
+    const id = plan.placeIds["mine"]!;
+    const group = plan.groups.find((g) => g.id === id)!;
+    expect(group.name).toBe("Biserica Sf. Nicolae");
+    expect(group.mediaIds).toEqual(["a", "b"]);
+    expect(plan.assignments.map((x) => x.reason)).toEqual(["place", "place"]);
+  });
+});

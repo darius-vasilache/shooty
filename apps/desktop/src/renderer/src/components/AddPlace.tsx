@@ -1,0 +1,100 @@
+import { parseCoordinates, type LatLon } from "@shooty/core";
+import { useState } from "react";
+import { useI18n } from "../i18n";
+import { Button, Modal, Slider, TextAction } from "../ui";
+
+export interface NewPlace {
+  name: string;
+  position?: LatLon;
+  radiusMeters: number;
+}
+
+/** "44,4268 N · 26,1025 E" */
+export function formatPosition({ lat, lon }: LatLon, locale: string): string {
+  const fmt = new Intl.NumberFormat(locale, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  return `${fmt.format(Math.abs(lat))} ${lat < 0 ? "S" : "N"} · ${fmt.format(Math.abs(lon))} ${lon < 0 ? "W" : "E"}`;
+}
+
+/** A place added during review: a name, and optionally where it is (coordinates or a pasted map link). */
+export function AddPlace({ open, onClose, onAdd, defaultRadius }: { open: boolean; onClose(): void; onAdd(place: NewPlace): void; defaultRadius: number }) {
+  const { t, intlLocale } = useI18n();
+  const [name, setName] = useState("");
+  const [where, setWhere] = useState("");
+  const [radius, setRadius] = useState(defaultRadius);
+  const position = parseCoordinates(where);
+  const unreadable = where.trim().length > 0 && !position;
+  const canAdd = name.trim().length > 0 && !unreadable;
+
+  const close = () => {
+    setName("");
+    setWhere("");
+    setRadius(defaultRadius);
+    onClose();
+  };
+  const add = () => {
+    if (!canAdd) return;
+    onAdd({ name: name.trim(), ...(position ? { position } : {}), radiusMeters: radius });
+    close();
+  };
+
+  return (
+    <Modal open={open} onClose={close} labelledBy="add-place-title">
+      <form
+        className="add-place"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <h2 id="add-place-title" className="display">
+          {t("desktop.place.new")}
+        </h2>
+        <label className="field">
+          <span className="field-head">{t("desktop.place.name")}</span>
+          <input className="text-input" name="place-name" autoComplete="off" spellCheck={false} value={name} data-autofocus onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field-head">{t("desktop.place.where")}</span>
+          <input
+            className="text-input"
+            name="place-position"
+            autoComplete="off"
+            spellCheck={false}
+            inputMode="url"
+            value={where}
+            aria-invalid={unreadable}
+            aria-describedby="place-where-hint"
+            placeholder="44.4268, 26.1025…"
+            onChange={(e) => setWhere(e.target.value)}
+          />
+          <small id="place-where-hint" className={`meta field-hint ${unreadable ? "bad" : position ? "good" : ""}`} aria-live="polite">
+            {unreadable
+              ? t("desktop.place.notFound")
+              : position
+                ? t("desktop.place.found", { position: formatPosition(position, intlLocale) })
+                : t("desktop.place.whereHint")}
+          </small>
+        </label>
+        {position && (
+          <div className="field">
+            <div className="field-head">
+              <span>{t("desktop.options.radius")}</span>
+              <span className="value num">{new Intl.NumberFormat(intlLocale).format(radius)} m</span>
+            </div>
+            <Slider label={t("desktop.options.radius")} min={50} max={1000} step={25} value={radius} minLabel="50 m" maxLabel="1 km" onChange={setRadius} />
+          </div>
+        )}
+        <p className="meta">{t("desktop.place.mapSoon")}</p>
+        <div className="modal-actions">
+          <TextAction onClick={close}>{t("desktop.cancel")}</TextAction>
+          <Button variant="primary" type="submit" disabled={!canAdd}>
+            {t("desktop.place.add")}
+            <span className="arrow" aria-hidden="true">
+              →
+            </span>
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

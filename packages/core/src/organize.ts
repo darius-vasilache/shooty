@@ -47,6 +47,11 @@ export interface OrganizeInput {
   options?: Partial<OrganizeOptions>;
   /** Offline reverse geocoder used to name automatic places. */
   geocode?: (position: LatLon) => string | undefined;
+  /**
+   * Places added on the computer, during review. With coordinates they catch files like a
+   * place from a phone; without, they're a name to send files to.
+   */
+  places?: Place[];
   /** Language of generated names ("Unknown location", "Place 3"). Default: English. */
   locale?: Locale;
 }
@@ -99,6 +104,8 @@ export type PlanWarning =
 
 export interface Plan {
   groups: PlanGroup[];
+  /** Group id of each place in `OrganizeInput.places` (a place equal to a phone's shares its group). */
+  placeIds: Record<string, string>;
   assignments: Assignment[];
   warnings: PlanWarning[];
   options: OrganizeOptions;
@@ -240,6 +247,9 @@ export function organize(input: OrganizeInput): Plan {
       utcOffsetMinutes: operator.reports[0]?.utcOffsetMinutes ?? 0,
     });
   }
+
+  const placeIds: Record<string, string> = {};
+  for (const place of input.places ?? []) placeIds[place.id] = registry.addDeclared(place);
 
   // 2. Automatic places where any phone stopped for a while, merged across operators.
   const stays = [...contexts.values()]
@@ -385,5 +395,5 @@ export function organize(input: OrganizeInput): Plan {
     ...(w.positionSource ? { positionSource: w.positionSource } : {}),
   }));
 
-  return { groups, assignments, warnings, options };
+  return { groups, placeIds, assignments, warnings, options };
 }

@@ -4,6 +4,7 @@ export * from "./geo.js";
 export * from "./i18n/index.js";
 export * from "./i18n/describe.js";
 export * from "./log.js";
+export * from "./coordinates.js";
 export * from "./organize.js";
 export * from "./paths.js";
 export * from "./presets.js";
