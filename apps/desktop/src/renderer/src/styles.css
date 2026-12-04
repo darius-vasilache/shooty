@@ -1655,6 +1655,158 @@ button:disabled {
   margin-top: 3px;
 }
 
+/* Selection */
+.tile {
+  cursor: pointer;
+}
+
+.tile.sel {
+  outline: 2px solid var(--rec);
+  outline-offset: -2px;
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
+.tile .box {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 150ms var(--ease);
+}
+
+.tile:hover .box,
+.tile.sel .box {
+  opacity: 1;
+}
+
+.tile.sel .box {
+  background: var(--rec);
+  border-color: var(--rec);
+}
+
+.tile.sel .box::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid #000;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.issues li {
+  cursor: pointer;
+}
+
+.issues li.sel {
+  background: #120606;
+  box-shadow: inset 2px 0 0 var(--rec);
+}
+
+.issues li:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
+/* Stars, flag and colour */
+.marks {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  background: rgba(0, 0, 0, 0.72);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--fg);
+}
+
+.marks.inline {
+  position: static;
+  display: inline-flex;
+  margin: 4px 0 0;
+  padding: 0;
+  background: none;
+}
+
+.marks .stars {
+  letter-spacing: 1px;
+}
+
+.marks .flag.reject {
+  color: var(--rec);
+}
+
+.swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.swatch-red {
+  background: #e5484d;
+}
+
+.swatch-yellow {
+  background: #f5d90a;
+}
+
+.swatch-green {
+  background: #46a758;
+}
+
+.swatch-blue {
+  background: #3e63dd;
+}
+
+.swatch-purple {
+  background: #8e4ec6;
+}
+
+/* The bar that appears while files are selected */
+.selbar {
+  position: sticky;
+  bottom: -80px;
+  margin: 18px calc(var(--pad) * -1) -80px;
+  padding: 14px var(--pad) 18px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: #000;
+  border-top: 1px solid var(--line-strong);
+  z-index: 5;
+  animation: rise 300ms var(--ease) both;
+}
+
+.selbar .count {
+  font-size: 15px;
+}
+
+.selbar-hint {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selbar .clear {
+  color: var(--fg-2);
+}
+
 /* Place menu (⋯) */
 .gmeta-top {
   display: flex;
@@ -1671,6 +1823,15 @@ button:disabled {
 
 .menu .option.danger {
   color: var(--rec);
+}
+
+.menu .option.disabled {
+  color: var(--fg-3);
+  cursor: default;
+}
+
+.menu:focus-visible {
+  outline: none;
 }
 
 .panel {

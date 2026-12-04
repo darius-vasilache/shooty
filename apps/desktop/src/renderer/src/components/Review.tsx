@@ -6,6 +6,7 @@ import {
   organize,
   renderPathTemplate,
   type GroupKind,
+  type LatLon,
   type MessageKey,
   type OrganizeOptions,
   type Plan,
@@ -14,10 +15,10 @@ import {
   UNKNOWN_GROUP_ID,
 } from "@shooty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ApplyRequest, ScanResult, ScannedMedia } from "../../../shared/types";
+import { COLOR_LABELS, type ApplyRequest, type Marks, type ScanResult, type ScannedMedia } from "../../../shared/types";
 import { formatOffset, formatTimeRange, shortPath } from "../format";
 import { useI18n } from "../i18n";
-import { Button, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
+import { Button, ContextMenu, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
 import { AddPlace, type NewPlace } from "./AddPlace";
 import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
 
@@ -86,6 +87,14 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   // Places added during review. With a position they catch files like a phone's place.
   const [userPlaces, setUserPlaces] = useState<Array<NewPlace & { id: string }>>([]);
   const [adding, setAdding] = useState(false);
+  // Selection, and what the user marked. Marks are written as XMP when files move.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const anchorId = useRef<string | null>(null);
+  const [marks, setMarks] = useState<Record<string, Marks>>({});
+  const [contextAt, setContextAt] = useState<{ x: number; y: number } | null>(null);
+  // A copied location: the place it belongs to and, if known, the exact position.
+  const [clipboard, setClipboard] = useState<{ groupId: string; position?: LatLon; fileName: string } | null>(null);
+  const [pastedGps, setPastedGps] = useState<Record<string, LatLon>>({});
   const stageRef = useRef<HTMLElement>(null);
   // Two full rows of tiles per place, whatever the window width: the last slot is "+N files".
   const [columns, setColumns] = useState(4);
@@ -199,15 +208,18 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
               operator: operatorName.get(m.operatorId),
               camera: cameraName(m.cameraLabel),
             }),
-            ...(a.position && m.kind === "photo" ? { gps: a.position } : {}),
+            ...((pastedGps[id] ?? a.position) && m.kind === "photo" ? { gps: pastedGps[id] ?? a.position } : {}),
+            ...(marks[id] && Object.keys(marks[id]!).length ? { marks: marks[id] } : {}),
           };
         }),
       ),
-      ...(checkOutput === "folder" ? checkIds.map((id) => ({ mediaId: id, segments: [checkFolder] })) : []),
+      ...(checkOutput === "folder"
+        ? checkIds.map((id) => ({ mediaId: id, segments: [checkFolder], ...(marks[id] && Object.keys(marks[id]!).length ? { marks: marks[id] } : {}) }))
+        : []),
     ],
     // groupName depends on names
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [places, checkIds, checkOutput, checkFolder, template, names, media, assignments, operatorName, utcOffset],
+    [places, checkIds, checkOutput, checkFolder, template, names, media, assignments, operatorName, utcOffset, marks, pastedGps],
   );
 
   const placeActions = (g: (typeof places)[number]): MenuItem[] => {
@@ -247,6 +259,142 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   };
 
   const addPlace = (place: NewPlace) => setUserPlaces((list) => [...list, { ...place, id: `user-${crypto.randomUUID()}` }]);
+
+  // Files in the order they appear on screen, for Shift ranges.
+  const visualOrder = useMemo(() => [...checkIds, ...places.flatMap((g) => g.mediaIds)], [checkIds, places]);
+
+  /** Click: one file. Ctrl/⌘: add or remove. Shift: a range from the last click. */
+  const selectFrom = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string) => {
+    setSelected((prev) => {
+      if (e.shiftKey && anchorId.current) {
+        const a = visualOrder.indexOf(anchorId.current);
+        const b = visualOrder.indexOf(id);
+        if (a >= 0 && b >= 0) return new Set([...(e.metaKey || e.ctrlKey ? prev : []), ...visualOrder.slice(Math.min(a, b), Math.max(a, b) + 1)]);
+      }
+      anchorId.current = id;
+      if (e.metaKey || e.ctrlKey) {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }
+      return prev.size === 1 && prev.has(id) ? new Set() : new Set([id]);
+    });
+  };
+
+  const openContext = (e: { clientX: number; clientY: number; preventDefault(): void }, id: string) => {
+    e.preventDefault();
+    if (!selected.has(id)) {
+      anchorId.current = id;
+      setSelected(new Set([id]));
+    }
+    setContextAt({ x: e.clientX, y: e.clientY });
+  };
+
+  /** Space selects, Enter too; the menu key or Shift+F10 opens the actions. */
+  const tileKeys = (e: React.KeyboardEvent<HTMLElement>, id: string) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      selectFrom({ metaKey: true, ctrlKey: true, shiftKey: e.shiftKey }, id);
+    } else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      const r = e.currentTarget.getBoundingClientRect();
+      openContext({ clientX: r.left + 12, clientY: r.bottom - 8, preventDefault: () => e.preventDefault() }, id);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && selected.size && !contextAt && !document.querySelector(".modal, .sheet-layer.open")) setSelected(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, contextAt]);
+
+  const setMark = (ids: readonly string[], change: (m: Marks) => Marks) =>
+    setMarks((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = change({ ...(prev[id] ?? {}) });
+      return next;
+    });
+  const same = <T,>(ids: readonly string[], read: (m: Marks) => T) => {
+    const values = new Set(ids.map((id) => read(marks[id] ?? {})));
+    return values.size === 1 ? [...values][0] : undefined;
+  };
+
+  const selectionActions = (ids: string[]): MenuItem[] => {
+    if (!ids.length) return [];
+    const one = ids.length === 1 ? ids[0]! : null;
+    const oneFile = one ? media.get(one)! : null;
+    const onePosition = one ? (pastedGps[one] ?? assignments.get(one)?.position) : undefined;
+    const rating = same(ids, (m) => m.rating ?? 0);
+    const flag = same(ids, (m) => (m.pick ? "pick" : m.reject ? "reject" : "none"));
+    const label = same(ids, (m) => m.label ?? "none");
+    return [
+      {
+        label: t("desktop.mark.moveTo"),
+        items: [
+          ...places.map((p) => ({ label: `${String(p.seq).padStart(2, "0")} · ${groupName(p)}`, onSelect: () => sendTo(ids, p.id) })),
+          { label: t("desktop.check.title"), onSelect: () => sendTo(ids, CHECK) },
+        ],
+      },
+      {
+        label: t("desktop.mark.rating"),
+        items: [0, 1, 2, 3, 4, 5].map((n) => ({
+          label: n ? `${"★".repeat(n)}${"☆".repeat(5 - n)}  ${t("desktop.mark.stars", { count: n })}` : t("desktop.mark.noRating"),
+          checked: rating === n,
+          onSelect: () => setMark(ids, (m) => ({ ...m, rating: n, reject: false })),
+        })),
+      },
+      {
+        label: t("desktop.mark.flag"),
+        items: [
+          { label: t("desktop.mark.pick"), checked: flag === "pick", onSelect: () => setMark(ids, (m) => ({ ...m, pick: true, reject: false })) },
+          { label: t("desktop.mark.reject"), checked: flag === "reject", danger: true, onSelect: () => setMark(ids, (m) => ({ ...m, pick: false, reject: true })) },
+          { label: t("desktop.mark.noFlag"), checked: flag === "none", onSelect: () => setMark(ids, (m) => ({ ...m, pick: false, reject: false })) },
+        ],
+      },
+      {
+        label: t("desktop.mark.label"),
+        items: [
+          ...COLOR_LABELS.map((c) => ({ label: t(`desktop.color.${c}`), checked: label === c, onSelect: () => setMark(ids, (m) => ({ ...m, label: c })) })),
+          {
+            label: t("desktop.mark.noLabel"),
+            checked: label === "none",
+            onSelect: () =>
+              setMark(ids, (m) => {
+                const { label: _drop, ...rest } = m;
+                return rest;
+              }),
+          },
+        ],
+      },
+      {
+        label: t("desktop.location.copy"),
+        disabled: !one,
+        ...(one && placement.where.get(one) === CHECK && !onePosition ? { disabled: true, hint: t("desktop.location.none") } : {}),
+        onSelect: () => {
+          if (!one || !oneFile) return;
+          const groupId = placement.where.get(one)!;
+          setClipboard({ groupId, fileName: oneFile.fileName, ...(onePosition ? { position: onePosition } : {}) });
+        },
+      },
+      ...(clipboard
+        ? [
+            {
+              label: t("desktop.location.paste", { count: ids.length }),
+              hint: t("desktop.location.pasteHint", { file: clipboard.fileName }),
+              onSelect: () => {
+                sendTo(ids, clipboard.groupId);
+                if (clipboard.position) setPastedGps((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, clipboard.position!])) }));
+              },
+            },
+          ]
+        : []),
+      ...(one ? [{ label: t("desktop.check.reveal"), onSelect: () => void window.shooty.revealMedia(one) }] : []),
+      { label: t("desktop.select.clear"), onSelect: () => setSelected(new Set()) },
+    ];
+  };
+  const selectedIds = visualOrder.filter((id) => selected.has(id));
 
   /** Send files somewhere: a place id, or CHECK. */
   const sendTo = (ids: readonly string[], target: string) => setOverrides((prev) => Object.fromEntries([...Object.entries(prev), ...ids.map((id) => [id, target])]));
@@ -484,6 +632,11 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
             folderName={checkFolder}
             utcOffset={utcOffset}
             onSend={sendTo}
+            selected={selected}
+            marks={marks}
+            onSelect={selectFrom}
+            onContext={openContext}
+            onKeys={tileKeys}
             sectionRef={(el) => {
               if (el) sectionRefs.current.set(CHECK, el);
             }}
@@ -567,10 +720,17 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                   return (
                     <figure
                       key={m.id}
-                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""} ${ready.has(m.id) ? "" : "loading"}`}
+                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""} ${ready.has(m.id) ? "" : "loading"} ${selected.has(m.id) ? "sel" : ""}`}
                       aria-busy={!ready.has(m.id)}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={selected.has(m.id)}
+                      aria-label={m.fileName}
                       style={i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
                       title={tip}
+                      onClick={(e) => selectFrom(e, m.id)}
+                      onContextMenu={(e) => openContext(e, m.id)}
+                      onKeyDown={(e) => tileKeys(e, m.id)}
                     >
                       <span className="placeholder" aria-hidden="true">
                         <Icon name={m.kind === "video" ? "film" : "camera"} size={20} />
@@ -600,6 +760,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                           {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", clipLogs[m.id] ? LOG_LABEL[clipLogs[m.id]!] : ""].filter(Boolean).join(" · ")}
                         </span>
                       )}
+                      <MarkBadges marks={marks[m.id]} />
+                      <span className="box" aria-hidden="true" />
                       <figcaption className="label">{m.fileName}</figcaption>
                     </figure>
                   );
@@ -622,6 +784,18 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
             </section>
           );
         })}
+
+        {selectedIds.length > 0 && (
+          <div className="selbar" role="region" aria-label={t("desktop.select.menu")}>
+            <span className="count display num">{t("desktop.select.count", { count: selectedIds.length })}</span>
+            <Menu className="typed" label={t("desktop.select.actions")} backLabel={t("desktop.menu.back")} trigger={<>{t("desktop.select.actions")} ›</>} items={selectionActions(selectedIds)} />
+            <span className="meta selbar-hint">{t("desktop.select.hint")}</span>
+            <TextAction className="clear" onClick={() => setSelected(new Set())}>
+              {t("desktop.select.clear")}
+            </TextAction>
+          </div>
+        )}
+        <ContextMenu at={contextAt} items={selectionActions(selectedIds)} label={t("desktop.select.menu")} backLabel={t("desktop.menu.back")} onClose={() => setContextAt(null)} />
       </main>
 
       <aside className="panel" aria-label={t("desktop.output")}>
@@ -819,6 +993,36 @@ function formatDuration(sec: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
 }
 
+/** Stars, flag and colour on a tile (or inline in a row). */
+function MarkBadges({ marks, inline = false }: { marks: Marks | undefined; inline?: boolean }) {
+  const { t } = useI18n();
+  if (!marks || (!marks.rating && !marks.pick && !marks.reject && !marks.label)) return null;
+  const parts = [
+    marks.label ? t(`desktop.color.${marks.label}`) : "",
+    marks.reject ? t("desktop.mark.reject") : marks.pick ? t("desktop.mark.pick") : "",
+    marks.rating ? t("desktop.mark.stars", { count: marks.rating }) : "",
+  ].filter(Boolean);
+  return (
+    <span className={`marks ${inline ? "inline" : ""}`} aria-label={parts.join(", ")} title={parts.join(" · ")}>
+      {marks.label && <i className={`swatch swatch-${marks.label.toLowerCase()}`} aria-hidden="true" />}
+      {marks.reject ? (
+        <span className="flag reject" aria-hidden="true">
+          ✕
+        </span>
+      ) : marks.pick ? (
+        <span className="flag pick" aria-hidden="true">
+          ✓
+        </span>
+      ) : null}
+      {marks.rating ? (
+        <span className="stars" aria-hidden="true">
+          {"★".repeat(marks.rating)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /** Where files wait for a decision; never a real place id. */
 const CHECK = "__check__";
 
@@ -847,6 +1051,11 @@ function CheckSection({
   folderName,
   utcOffset,
   onSend,
+  selected,
+  marks,
+  onSelect,
+  onContext,
+  onKeys,
   sectionRef,
 }: {
   ids: string[];
@@ -864,6 +1073,11 @@ function CheckSection({
   folderName: string;
   utcOffset: number;
   onSend(ids: readonly string[], target: string): void;
+  selected: ReadonlySet<string>;
+  marks: Record<string, Marks>;
+  onSelect(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string): void;
+  onContext(e: { clientX: number; clientY: number; preventDefault(): void }, id: string): void;
+  onKeys(e: React.KeyboardEvent<HTMLElement>, id: string): void;
   sectionRef(el: HTMLElement | null): void;
 }) {
   const { t, intlLocale } = useI18n();
@@ -949,7 +1163,21 @@ function CheckSection({
           const a = assignments.get(row.id)!;
           const reason = why.get(row.id) ?? "location";
           return (
-            <li key={row.id}>
+            <li
+              key={row.id}
+              className={selected.has(row.id) ? "sel" : ""}
+              aria-selected={selected.has(row.id)}
+              tabIndex={0}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("button")) return;
+                onSelect(e, row.id);
+              }}
+              onContextMenu={(e) => onContext(e, row.id)}
+              onKeyDown={(e) => {
+                if ((e.target as HTMLElement).closest("button")) return;
+                onKeys(e, row.id);
+              }}
+            >
               <span className="thumb-box">
                 <Icon name={m.kind === "video" ? "film" : "camera"} size={14} />
                 <img
@@ -971,6 +1199,7 @@ function CheckSection({
                     {m.cameraLabel ? ` · ${m.cameraLabel}` : ""}
                   </span>
                 </div>
+                <MarkBadges marks={marks[row.id]} inline />
                 <div className="meta why">
                   {reason === "location" ? t("desktop.check.why.location", { time: time(a.phoneTime) }) : t(`desktop.check.why.${reason}`)}
                 </div>

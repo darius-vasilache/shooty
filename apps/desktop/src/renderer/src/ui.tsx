@@ -3,6 +3,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -533,12 +534,134 @@ export interface MenuItem {
   /** Opens a second list in place of this one ("Merge with…"). */
   items?: MenuItem[];
   danger?: boolean;
+  disabled?: boolean;
+  /** Shows a tick: the current choice. */
+  checked?: boolean;
 }
 
 /**
- * A button that opens a list of actions. Keyboard: Enter / Space / ↓ open; ↑ ↓ move; Enter picks;
- * Esc closes (or goes back from a second list).
+ * The list behind a menu button or a right click. Keyboard: ↑ ↓ move; Enter picks; → or Enter
+ * opens a second list; ← or Esc goes back; Esc closes.
  */
+function MenuPopup({
+  open,
+  anchor,
+  items,
+  label,
+  backLabel,
+  onClose,
+  inside,
+}: {
+  open: boolean;
+  /** Where to open: a button's rect, or a 1×1 rect at the mouse. */
+  anchor: DOMRect | null;
+  items: MenuItem[];
+  label: string;
+  backLabel: string;
+  onClose(focusBack: boolean): void;
+  /** Elements that count as "inside" (the button that opened it). */
+  inside?: React.RefObject<HTMLElement | null>;
+}) {
+  const id = useId();
+  const [stack, setStack] = useState<MenuItem[][]>([]);
+  const [active, setActive] = useState(0);
+  const [box, setBox] = useState<CSSProperties>({});
+  const [placement, setPlacement] = useState<"below" | "above">("below");
+  const list = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLElement | null>(null);
+  const current = stack[stack.length - 1] ?? items;
+  const nested = stack.length > 0;
+  const back: MenuItem = { label: `‹ ${backLabel}` };
+  const rows: MenuItem[] = nested ? [back, ...current] : current;
+
+  useEffect(() => {
+    if (!open) {
+      setStack([]);
+      setActive(0);
+    }
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !anchor) return;
+    const { placement: where, style } = popupBox(anchor, rows.length, 260);
+    setPlacement(where);
+    setBox(style);
+  }, [open, anchor, rows.length]);
+
+  useEffect(() => {
+    if (open) list.current?.focus();
+  }, [open, stack.length]);
+
+  useDismiss(open, inside ? [inside, list] : [list], inside ?? anchorRef, () => onClose(false));
+
+  const choose = (item: MenuItem | undefined) => {
+    if (!item || item.disabled) return;
+    if (item === back) {
+      setStack((s) => s.slice(0, -1));
+      setActive(0);
+    } else if (item.items) {
+      setStack((s) => [...s, item.items!]);
+      setActive(0);
+    } else {
+      onClose(true);
+      item.onSelect?.();
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const last = rows.length - 1;
+    if (e.key === "ArrowDown") setActive((a) => Math.min(last, a + 1));
+    else if (e.key === "ArrowUp") setActive((a) => Math.max(0, a - 1));
+    else if (e.key === "Home") setActive(0);
+    else if (e.key === "End") setActive(last);
+    else if (e.key === "Enter" || e.key === " " || (e.key === "ArrowRight" && rows[active]?.items)) choose(rows[active]);
+    else if (e.key === "ArrowLeft" && nested) setStack((s) => s.slice(0, -1));
+    else if (e.key === "Escape") {
+      if (nested) setStack((s) => s.slice(0, -1));
+      else onClose(true);
+    } else if (e.key === "Tab") onClose(false);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  return createPortal(
+    <div
+      ref={list}
+      role="menu"
+      aria-label={label}
+      tabIndex={-1}
+      className={`listbox menu ${placement}`}
+      style={box}
+      hidden={!open}
+      aria-activedescendant={open ? `${id}-${active}` : undefined}
+      onKeyDown={onKeyDown}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {rows.map((item, i) => (
+        <div
+          key={`${stack.length}-${i}`}
+          id={`${id}-${i}`}
+          role="menuitem"
+          aria-disabled={item.disabled || undefined}
+          className={`option ${i === active ? "active" : ""} ${item.danger ? "danger" : ""} ${item.disabled ? "disabled" : ""}`}
+          onPointerEnter={() => setActive(i)}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => choose(item)}
+        >
+          <div className="option-text">
+            <span>{item.label}</span>
+            {item.hint && <span className="meta hint-path">{item.hint}</span>}
+          </div>
+          {item.items ? <span aria-hidden="true">›</span> : item.checked ? <Icon name="check" size={14} /> : null}
+        </div>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+/** A button that opens a list of actions. */
 export function Menu({
   label,
   trigger,
@@ -555,69 +678,13 @@ export function Menu({
   /** The word on the row that leaves a second list ("Back"). */
   backLabel: string;
 }) {
-  const id = useId();
   const [open, setOpen] = useState(false);
-  const [stack, setStack] = useState<MenuItem[][]>([]);
-  const [active, setActive] = useState(0);
-  const [box, setBox] = useState<CSSProperties>({});
-  const [placement, setPlacement] = useState<"below" | "above">("below");
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const current = stack[stack.length - 1] ?? items;
-  const nested = stack.length > 0;
-
-  const close = useCallback((focus = true) => {
-    setOpen(false);
-    setStack([]);
-    if (focus) button.current?.focus();
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!open || !button.current) return;
-    const { placement: where, style } = popupBox(button.current.getBoundingClientRect(), current.length + (nested ? 1 : 0), 260);
-    setPlacement(where);
-    setBox(style);
-  }, [open, current.length, nested]);
-
-  useEffect(() => {
-    if (open) list.current?.focus();
-  }, [open, stack.length]);
-
-  useDismiss(open, [button, list], button, () => close(false));
-
-  const back: MenuItem = { label: `‹ ${backLabel}` };
-  const rows: MenuItem[] = nested ? [back, ...current] : current;
-
-  const choose = (item: MenuItem | undefined) => {
-    if (!item) return;
-    if (item === back) {
-      setStack((s) => s.slice(0, -1));
-      setActive(0);
-    } else if (item.items) {
-      setStack((s) => [...s, item.items!]);
-      setActive(0);
-    } else {
-      close();
-      item.onSelect?.();
-    }
+  const show = () => {
+    setAnchor(button.current?.getBoundingClientRect() ?? null);
+    setOpen(true);
   };
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    const last = rows.length - 1;
-    if (e.key === "ArrowDown") setActive((a) => Math.min(last, a + 1));
-    else if (e.key === "ArrowUp") setActive((a) => Math.max(0, a - 1));
-    else if (e.key === "Home") setActive(0);
-    else if (e.key === "End") setActive(last);
-    else if (e.key === "Enter" || e.key === " ") choose(rows[active]);
-    else if (e.key === "Escape") {
-      if (nested) setStack((s) => s.slice(0, -1));
-      else close();
-    } else if (e.key === "Tab") close(false);
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
   return (
     <>
       <button
@@ -628,55 +695,47 @@ export function Menu({
         title={title ?? label}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls={`${id}-menu`}
-        onClick={() => {
-          setActive(0);
-          setStack([]);
-          setOpen(!open);
-        }}
+        onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={(e) => {
           if (!open && (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
-            setActive(0);
-            setOpen(true);
+            show();
           }
         }}
       >
         {trigger}
       </button>
-      {createPortal(
-        <div
-          ref={list}
-          id={`${id}-menu`}
-          role="menu"
-          aria-label={label}
-          tabIndex={-1}
-          className={`listbox menu ${placement}`}
-          style={box}
-          hidden={!open}
-          aria-activedescendant={open ? `${id}-${active}` : undefined}
-          onKeyDown={onKeyDown}
-        >
-          {rows.map((item, i) => (
-            <div
-              key={`${stack.length}-${i}`}
-              id={`${id}-${i}`}
-              role="menuitem"
-              className={`option ${i === active ? "active" : ""} ${item.danger ? "danger" : ""}`}
-              onPointerEnter={() => setActive(i)}
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => choose(item)}
-            >
-              <div className="option-text">
-                <span>{item.label}</span>
-                {item.hint && <span className="meta hint-path">{item.hint}</span>}
-              </div>
-              {item.items && <span aria-hidden="true">›</span>}
-            </div>
-          ))}
-        </div>,
-        document.body,
-      )}
+      <MenuPopup
+        open={open}
+        anchor={anchor}
+        items={items}
+        label={label}
+        backLabel={backLabel}
+        inside={button}
+        onClose={(focusBack) => {
+          setOpen(false);
+          if (focusBack) button.current?.focus();
+        }}
+      />
     </>
   );
+}
+
+/** A menu at the mouse (right click) or at an element (Shift+F10, the context-menu key). */
+export function ContextMenu({
+  at,
+  items,
+  label,
+  backLabel,
+  onClose,
+}: {
+  at: { x: number; y: number } | null;
+  items: MenuItem[];
+  label: string;
+  backLabel: string;
+  onClose(): void;
+}) {
+  // A stable rect: a new one every render would re-place the menu forever.
+  const anchor = useMemo(() => (at ? new DOMRect(at.x, at.y, 1, 1) : null), [at]);
+  return <MenuPopup open={at !== null} anchor={anchor} items={items} label={label} backLabel={backLabel} onClose={onClose} />;
 }

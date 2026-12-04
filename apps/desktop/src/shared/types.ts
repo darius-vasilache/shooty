@@ -63,12 +63,28 @@ export interface Progress {
   total: number;
 }
 
+export const COLOR_LABELS = ["Red", "Yellow", "Green", "Blue", "Purple"] as const;
+export type ColorLabel = (typeof COLOR_LABELS)[number];
+
+/**
+ * What the user marked on a file during review, written as XMP when files move:
+ * stars as xmp:Rating (−1 = rejected, as Bridge and Lightroom read it), the colour as
+ * xmp:Label (Lightroom, Bridge), a pick as xmpDM:good (Premiere's good take).
+ */
+export interface Marks {
+  rating?: number;
+  pick?: boolean;
+  reject?: boolean;
+  label?: ColorLabel;
+}
+
 export interface MoveInstruction {
   mediaId: string;
   /** Folder path below the destination, already rendered from the template. */
   segments: string[];
   /** Position to write if the file has no GPS yet. */
   gps?: LatLon;
+  marks?: Marks;
 }
 
 export interface ApplyRequest {
@@ -85,6 +101,8 @@ export interface ApplyResult {
   destination: string;
   moved: number;
   gpsWritten: number;
+  /** Files that got stars, a flag or a colour label. */
+  marked?: number;
   failed: Array<{ fileName: string; message: string }>;
 }
 
@@ -122,6 +140,8 @@ export interface ShootyApi {
   /** Opens the project's Releases page in the default browser. */
   openReleases(): Promise<void>;
   thumbnailUrl(mediaId: string): string;
+  /** Opens the file's folder with the file selected. */
+  revealMedia(mediaId: string): Promise<void>;
   /** Known once the clip's tile has been drawn. */
   clipInfo(mediaId: string): Promise<{ log?: LogProfile }>;
   /** Opens the folder with Shooty's log files, for bug reports. */

@@ -38,6 +38,14 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
   - "Fix time ›" on unsynced cameras: type an offset, or pick a photo whose real time you know;
   - collapses to one line when every camera is synced.
 
+## Selection and marks
+
+- [x] Select files in places and in To check: click, Ctrl/⌘+click to add, Shift+click for a range, Space/Enter from the keyboard, Esc to clear; a bar shows the count and the actions.
+- [x] Right click (or the menu key / Shift+F10): move to a place or To check; stars 0–5; pick / reject; colour label; copy a file's location and paste it on others (they join its place and get its GPS); show in folder.
+- [x] Marks are written as XMP when files move: xmp:Rating (reject = −1), xmp:Label, xmpDM:good (pick). Inside JPEG/HEIF/TIFF/DNG, in a .xmp sidecar for RAW and clips. Undo puts the old values back.
+- [ ] Check how each editor reads them: Lightroom Classic (rating, label), Bridge, Premiere (good), Resolve (via the plugin, later).
+- [ ] Place view with a virtualized grid for big places (thousands of tiles), with the same selection.
+
 ## Previews and cache
 
 - [ ] Photos: use the JPEG preview embedded in RAW files, never decode RAW.
@@ -104,8 +112,9 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 A place is stored as name + latitude + longitude + radius. An address is only an optional label, never required: coordinates are what grouping uses.
 
 - [ ] **Phone, on site:** "This place" saves the current GPS fix. The main way; works offline.
+- [x] **Add a place during review:** name, plus coordinates or a pasted Google Maps / Apple Maps / OpenStreetMap link (read offline), radius; or no position at all, to send files to by hand. Remove a place: its files go to To check.
 - [ ] **Drop a pin** on an offline map (MapLibre + a downloaded OpenStreetMap region pack), then drag the circle to set the radius. Phone and desktop.
-- [ ] **Paste coordinates or a map link** (Google Maps, Apple Maps, OpenStreetMap): read the latitude and longitude from the link locally. Short links (`maps.app.goo.gl`) would need the internet, so they're not supported.
+- [x] **Paste coordinates or a map link** (Google Maps, Apple Maps, OpenStreetMap): read the latitude and longitude from the link locally. Short links (`maps.app.goo.gl`) would need the internet, so they're not supported.
 - [ ] **Search by name** in a small offline index of places from OpenStreetMap (churches, restaurants, venues, parks, towns), downloaded with the map region. Full street-address search offline is too big for now.
 - [ ] Show the matched place name (and street, when the index has it) as the label under the pin.
 - [ ] Online address search, if ever: only as an explicit opt-in, off by default.

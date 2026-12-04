@@ -3,7 +3,7 @@ import { appendFile, copyFile, mkdir, readFile, rename, rmdir, stat, unlink, uti
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ExifTool } from "exiftool-vendored";
 import { sanitizeSegment, type LatLon } from "@shooty/core";
-import type { ApplyResult, Progress, UndoResult } from "../shared/types.js";
+import type { ApplyResult, Marks, Progress, UndoResult } from "../shared/types.js";
 import { EMBED_GPS_EXTENSIONS, extensionOf } from "./media.js";
 
 /**
@@ -17,6 +17,8 @@ export type JournalEntry =
   | { type: "move"; from: string; to: string }
   | { type: "sidecar-created"; path: string }
   | { type: "gps-written"; path: string }
+  /** XMP tags written, with what they held before (null: absent), so undo can put them back. */
+  | { type: "tags-written"; path: string; previous: Record<string, string | number | null> }
   | { type: "undone"; at: string };
 
 export interface PlannedMove {
@@ -25,6 +27,7 @@ export interface PlannedMove {
   segments: string[];
   /** Only set when the file has no GPS and the user asked to write it. */
   gps?: LatLon;
+  marks?: Marks;
 }
 
 export interface ApplyDeps {
@@ -90,6 +93,17 @@ async function ensureDir(dir: string, log: (e: JournalEntry) => Promise<void>): 
   }
 }
 
+/** Marks as XMP tags, group-qualified so ExifTool doesn't write EXIF:Rating instead. */
+function markTags(marks: Marks): Record<string, string | number> {
+  const tags: Record<string, string | number> = {};
+  if (marks.reject) tags["XMP-xmp:Rating"] = -1;
+  else if (marks.rating !== undefined) tags["XMP-xmp:Rating"] = marks.rating;
+  if (marks.label) tags["XMP-xmp:Label"] = marks.label;
+  if (marks.pick) tags["XMP-xmpDM:Good"] = "True";
+  else if (marks.reject) tags["XMP-xmpDM:Good"] = "False";
+  return tags;
+}
+
 const gpsTags = ({ lat, lon }: LatLon) => ({
   GPSLatitude: Math.abs(lat),
   GPSLatitudeRef: lat >= 0 ? "N" : "S",
@@ -138,6 +152,31 @@ export async function applyMoves(
         await moveFile(sidecar, to);
         await log({ type: "move", from: sidecar, to });
         movedSidecars.push(to);
+      }
+
+      const marks = move.marks ? markTags(move.marks) : {};
+      if (Object.keys(marks).length) {
+        // Photos that hold XMP take it inside; RAW files and clips get a sidecar (rewriting a
+        // multi-gigabyte clip, maybe over a network share, just for stars isn't worth it).
+        const inside = EMBED_GPS_EXTENSIONS.has(extensionOf(target));
+        const sidecar = join(dir, `${stemOf(target)}.xmp`);
+        const existing = movedSidecars.find((s) => s.toLowerCase() === sidecar.toLowerCase());
+        const file = inside ? target : (existing ?? sidecar);
+        if (inside || existing) {
+          const before = (await exiftool.readRaw(file, ["-n", ...Object.keys(marks).map((k) => `-${k}`)])) as Record<string, unknown>;
+          const previous: Record<string, string | number | null> = {};
+          for (const key of Object.keys(marks)) {
+            const value = before[key.split(":")[1]!];
+            previous[key] = typeof value === "string" || typeof value === "number" ? value : null;
+          }
+          await exiftool.write(file, marks as never, { writeArgs: ["-overwrite_original"] });
+          await log({ type: "tags-written", path: file, previous });
+        } else {
+          await exiftool.write(file, marks as never, { writeArgs: [] });
+          await log({ type: "sidecar-created", path: file });
+          movedSidecars.push(file);
+        }
+        result.marked = (result.marked ?? 0) + 1;
       }
 
       if (move.gps) {
@@ -194,6 +233,9 @@ export async function undoJournal(
           break;
         case "sidecar-created":
           if (existsSync(entry.path)) await unlink(entry.path);
+          break;
+        case "tags-written":
+          await exiftool.write(entry.path, entry.previous as never, { writeArgs: ["-overwrite_original"] });
           break;
         case "gps-written":
           await exiftool.write(

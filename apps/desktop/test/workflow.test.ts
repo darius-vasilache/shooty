@@ -150,6 +150,9 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
           sidecars: record.sidecars,
           segments: renderPathTemplate("{seq} - {place}", { seq: g.seq, place: g.name }),
           gps: record.hasGps ? undefined : assignment.get(id)!.position,
+          // Marks from the review: stars and a colour on a JPEG, a reject on a RAW that has a sidecar.
+          ...(record.fileName === "DSC00002.JPG" ? { marks: { rating: 4, label: "Red" as const, pick: true } } : {}),
+          ...(record.fileName === "DSC00003.ARW" ? { marks: { reject: true } } : {}),
         };
       }),
     );
@@ -179,6 +182,10 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     expect(jpegGps.GPSLatitude).toBeCloseTo(HOME.lat, 4);
     const sidecarGps = await exiftool.readRaw(join(destination, "02 - Place 2", "DSC00004.xmp"), ["-n", "-GPSLatitude", "-GPSLongitude"]);
     expect(sidecarGps.GPSLongitude).toBeCloseTo(CHURCH.lon, 4);
+    expect(result.marked).toBe(2);
+    const xmpArgs = ["-n", "-XMP-xmp:Rating", "-XMP-xmp:Label", "-XMP-xmpDM:Good"];
+    expect(await exiftool.readRaw(join(destination, "01 - Place 1", "DSC00002.JPG"), xmpArgs)).toMatchObject({ Rating: 4, Label: "Red", Good: true });
+    expect(await exiftool.readRaw(join(destination, "02 - Place 2", "DSC00003.xmp"), xmpArgs)).toMatchObject({ Rating: -1, Good: false });
     // Existing GPS is never replaced.
     const kept = await exiftool.readRaw(join(destination, "02 - Place 2", "DSC00005.JPG"), ["-n", "-GPSLatitude"]);
     expect(kept.GPSLatitude).toBeCloseTo(OWN_GPS.lat, 6);
@@ -198,6 +205,11 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     expect(existsSync(join(destination, "01 - Place 1"))).toBe(false);
     const restoredGps = await exiftool.readRaw(join(card, "DSC00002.JPG"), ["-n", "-GPSLatitude"]);
     expect(restoredGps.GPSLatitude).toBeUndefined();
+    // Undo takes the marks back off too.
+    const restoredMarks = await exiftool.readRaw(join(card, "DSC00002.JPG"), xmpArgs);
+    expect(restoredMarks.Rating).toBeUndefined();
+    expect(restoredMarks.Label).toBeUndefined();
+    expect((await exiftool.readRaw(join(card, "DSC00003.xmp"), xmpArgs)).Rating).toBeUndefined();
 
     const journal = await readJournal(result.journalPath);
     expect(journal.at(-1)!.type).toBe("undone");

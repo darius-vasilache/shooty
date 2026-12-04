@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
 import { logToDisplayLut, parseReport, parseReportJson, ReportError, sanitizeSegment, type LogProfile, type Report } from "@shooty/core";
+import { COLOR_LABELS, type Marks } from "../shared/types.js";
 import type {
   ApplyRequest,
   AppSettings,
@@ -28,6 +29,17 @@ function resizeTile(bytes: Uint8Array): Uint8Array | null {
   const image = nativeImage.createFromBuffer(Buffer.from(bytes));
   if (image.isEmpty()) return null;
   return (image.getSize().width > TILE_WIDTH ? image.resize({ width: TILE_WIDTH, quality: "good" }) : image).toJPEG(82);
+}
+
+/** Marks come from the renderer: keep only well-formed values. */
+function cleanMarks(marks: Marks | undefined): Marks | undefined {
+  if (!marks) return undefined;
+  const out: Marks = {};
+  if (Number.isInteger(marks.rating) && marks.rating! >= 0 && marks.rating! <= 5) out.rating = marks.rating!;
+  if (marks.pick === true) out.pick = true;
+  if (marks.reject === true) out.reject = true;
+  if (marks.label && (COLOR_LABELS as readonly string[]).includes(marks.label)) out.label = marks.label;
+  return Object.keys(out).length ? out : undefined;
 }
 
 const LUTS = new Map<LogProfile, Uint8Array>();
@@ -163,6 +175,10 @@ function registerIpc(): void {
     return record?.log ? { log: record.log } : {};
   });
   ipcMain.handle("open:logs", () => shell.openPath(logFolder()));
+  ipcMain.handle("media:reveal", (_e, id: string) => {
+    const record = records.get(String(id));
+    if (record) shell.showItemInFolder(record.path);
+  });
   // The only link the app opens: a fixed address, in the user's browser, on their click.
   ipcMain.handle("open:releases", () => shell.openExternal(RELEASES_URL));
   ipcMain.handle("settings:get", () => loadSettings(settingsPath));
@@ -242,7 +258,8 @@ function registerIpc(): void {
         request.writeGps && record.kind === "photo" && !record.hasGps && m.gps && Math.abs(m.gps.lat) <= 90 && Math.abs(m.gps.lon) <= 180
           ? m.gps
           : undefined;
-      return { source: record.path, sidecars: record.sidecars, segments: m.segments, ...(gps ? { gps } : {}) };
+      const marks = cleanMarks(m.marks);
+      return { source: record.path, sidecars: record.sidecars, segments: m.segments, ...(gps ? { gps } : {}), ...(marks ? { marks } : {}) };
     });
     const result = await applyMoves(destination, moves, { exiftool, onProgress: sendProgress });
     journals.add(result.journalPath);

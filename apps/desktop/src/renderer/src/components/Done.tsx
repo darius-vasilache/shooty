@@ -35,6 +35,7 @@ export function Done({
         </dl>
       )}
       {!undo && result.gpsWritten > 0 && <p className="meta rise">{t("desktop.done.gps", { count: result.gpsWritten })}</p>}
+      {!undo && (result.marked ?? 0) > 0 && <p className="meta rise">{t("desktop.done.marked", { count: result.marked! })}</p>}
       {result.failed.length > 0 && !undo && (
         <details className="failures">
           <summary>
