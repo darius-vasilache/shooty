@@ -138,6 +138,9 @@ function registerThumbnails(): void {
     const id = new URL(request.url).pathname.replace(/^\//, "");
     const record = records.get(id);
     if (!record || !thumbnailer) return new Response(null, { status: 404 });
+    // Development only: SHOOTY_DEBUG_SLOW_PREVIEWS=2000 pretends previews come from a slow NAS.
+    const slow = !app.isPackaged ? Number(process.env.SHOOTY_DEBUG_SLOW_PREVIEWS ?? 0) : 0;
+    if (slow > 0) await new Promise((r) => setTimeout(r, slow * (0.5 + Math.random())));
     const jpeg = await thumbnailer.get(id, record);
     if (!jpeg) return new Response(null, { status: 404 });
     return new Response(new Uint8Array(jpeg), {

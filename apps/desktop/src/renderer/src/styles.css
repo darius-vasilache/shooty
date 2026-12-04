@@ -1355,11 +1355,63 @@ button:disabled {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 500ms var(--ease);
 }
 
 .tile img.broken {
   visibility: hidden;
+}
+
+/* Still loading: the picture fades in when it arrives; a thin line runs along the bottom meanwhile. */
+.tile img {
+  transition:
+    transform 500ms var(--ease),
+    opacity 300ms var(--ease);
+}
+
+.tile.loading img {
+  opacity: 0;
+}
+
+.tile.loading {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.tile.loading.in {
+  animation:
+    tile-in 520ms var(--ease) forwards var(--d, 0ms),
+    breathe 1.6s ease-in-out infinite calc(var(--d, 0ms) + 520ms);
+}
+
+.tile.loading::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 35%;
+  background: var(--fg);
+  animation: slide 1.3s linear infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    background-color: #0d0d0d;
+  }
+  50% {
+    background-color: #1c1c1c;
+  }
+}
+
+.previews-progress {
+  display: grid;
+  gap: 6px;
+  width: 280px;
+  margin-top: 4px;
+}
+
+.previews-progress .meta {
+  white-space: nowrap;
 }
 
 .tile:hover img {

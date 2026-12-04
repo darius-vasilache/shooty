@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApplyRequest, ScanResult, ScannedMedia } from "../../../shared/types";
 import { formatOffset, formatTimeRange, shortPath } from "../format";
 import { useI18n } from "../i18n";
-import { Button, Icon, Modal, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp } from "../ui";
+import { Button, Icon, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp } from "../ui";
 import { operatorLabel, type OperatorDraft } from "./Setup";
 
 const KIND_LABEL: Record<GroupKind, MessageKey> = {
@@ -71,6 +71,9 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   const [confirming, setConfirming] = useState(false);
   // Log profiles are found while a clip's tile is drawn; ask once it has loaded.
   const [clipLogs, setClipLogs] = useState<Record<string, NonNullable<ScannedMedia["log"]>>>({});
+  // Tiles whose preview has arrived (or failed): the rest show a loading line.
+  const [ready, setReady] = useState<ReadonlySet<string>>(() => new Set());
+  const markReady = (id: string) => setReady((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
   const [active, setActive] = useState<string | null>(null);
   const stageRef = useRef<HTMLElement>(null);
   // Two full rows of tiles per place, whatever the window width: the last slot is "+N files".
@@ -214,6 +217,11 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
 
   const fmt = new Intl.NumberFormat(intlLocale);
   const total = useCountUp(scan.media.length);
+  // The tiles each place shows right now, to report how many previews are still on their way.
+  // Only the first two rows of each place: they load right away. Tiles opened with "+N files"
+  // load as they scroll into view, so they'd keep this from ever finishing.
+  const shownIds = plan.groups.flatMap((g) => g.mediaIds.slice(0, g.mediaIds.length > PREVIEW + 1 ? PREVIEW : PREVIEW + 1));
+  const shownReady = shownIds.filter((id) => ready.has(id)).length;
   const sessionName = sessionLabel(scan.media, t);
   const shooters = operators.filter((o) => o.folders.length).length;
   const span = plan.groups.length
@@ -302,6 +310,12 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
               {shooters > 1 ? ` · ${t("desktop.shooters", { count: shooters })}` : ""}
             </span>
             {span && <span className="label num">{span}</span>}
+            {shownIds.length > 0 && shownReady < shownIds.length && (
+              <div className="previews-progress" role="status" aria-live="polite">
+                <ProgressLine value={shownReady / shownIds.length} />
+                <span className="meta num">{t("desktop.review.previews", { done: shownReady, total: shownIds.length })}</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -380,7 +394,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                   return (
                     <figure
                       key={m.id}
-                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""}`}
+                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""} ${ready.has(m.id) ? "" : "loading"}`}
+                      aria-busy={!ready.has(m.id)}
                       style={i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
                       title={tip}
                     >
@@ -391,20 +406,22 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                       )}
                       <img
                         src={window.shooty.thumbnailUrl(m.id)}
-                        loading="lazy"
+                        loading={i < PREVIEW + 1 ? "eager" : "lazy"}
                         decoding="async"
                         alt=""
                         width={320}
                         height={213}
-                        onError={(e) => e.currentTarget.classList.add("broken")}
-                        onLoad={
-                          m.kind === "video"
-                            ? () =>
-                                void window.shooty.clipInfo(m.id).then(({ log }) => {
-                                  if (log) setClipLogs((prev) => ({ ...prev, [m.id]: log }));
-                                })
-                            : undefined
-                        }
+                        onError={(e) => {
+                          e.currentTarget.classList.add("broken");
+                          markReady(m.id);
+                        }}
+                        onLoad={() => {
+                          markReady(m.id);
+                          if (m.kind === "video")
+                            void window.shooty.clipInfo(m.id).then(({ log }) => {
+                              if (log) setClipLogs((prev) => ({ ...prev, [m.id]: log }));
+                            });
+                        }}
                       />
                       {m.kind === "video" && (m.durationSec !== undefined || clipLogs[m.id]) && (
                         <span className="label badge num">
