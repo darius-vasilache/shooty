@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLocalDate, renderPathTemplate, sanitizeSegment } from "../src/paths.js";
+import { fileNameTemplateProblem, formatLocalDate, isValidTemplate, renderFileName, renderPathTemplate, sanitizeSegment } from "../src/paths.js";
 
 describe("renderPathTemplate", () => {
   it("renders the default layout", () => {
@@ -45,5 +45,28 @@ describe("formatLocalDate", () => {
 
   it("gives an empty date for a place with no time yet instead of throwing", () => {
     expect(formatLocalDate(Number.POSITIVE_INFINITY, 180)).toBe("");
+  });
+});
+
+describe("file name templates", () => {
+  const vars = { date: "2026-06-14", time: "13-52-10", seq: 3, place: "Biserica Sf. Nicolae", nr: 7, operator: "Ana", camera: "R7", event: "Nunta", original: "C88A3560" };
+
+  it("renders a new name from the shot's details, keeping counters padded", () => {
+    expect(renderFileName("{date}_{place}_{nr:4}", vars)).toBe("2026-06-14_Biserica Sf. Nicolae_0007");
+    expect(renderFileName("{seq}-{nr:3} {original}", vars)).toBe("03-007 C88A3560");
+    expect(renderFileName("{original}", vars)).toBe("C88A3560");
+  });
+
+  it("tidies separators left by empty values and never returns nothing", () => {
+    expect(renderFileName("{date}_{operator}_{nr}", { ...vars, operator: undefined })).toBe("2026-06-14_7");
+    expect(renderFileName("{operator}", { ...vars, operator: undefined })).toBe("C88A3560");
+    expect(renderFileName("{place}/{nr}", vars)).toBe("Biserica Sf. Nicolae-7");
+  });
+
+  it("says when a template can't tell files apart or uses unknown tokens", () => {
+    expect(fileNameTemplateProblem("{date}_{place}")).toBe("not-unique");
+    expect(fileNameTemplateProblem("{date}_{lens}_{nr}")).toBe("invalid");
+    expect(fileNameTemplateProblem("{date}_{nr:4}")).toBeNull();
+    expect(isValidTemplate("{event}/{seq} - {place}")).toBe(true);
   });
 });

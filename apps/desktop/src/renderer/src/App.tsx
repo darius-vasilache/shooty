@@ -1,6 +1,6 @@
 import type { Report } from "@shooty/core";
 import { useEffect, useRef, useState } from "react";
-import type { ApplyRequest, ApplyResult, Progress, Project, ReviewSnapshot, ScanResult, UndoResult } from "../../shared/types";
+import type { ApplyRequest, ApplyResult, Progress, Project, ReviewSnapshot, ScanResult, SessionDefaults, UndoResult } from "../../shared/types";
 import { Crash } from "./components/Crash";
 import { Done } from "./components/Done";
 import { Review } from "./components/Review";
@@ -32,6 +32,11 @@ export function App() {
   useEffect(() => window.shooty.onUpdateState(setUpdateState), []);
   const update = updateState && updateState.latest !== updateDismissed ? updateState : null;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // How new sessions start (Settings › Folders and names, grouping): read again when Settings closes.
+  const [defaults, setDefaults] = useState<SessionDefaults | undefined>(undefined);
+  useEffect(() => {
+    if (!settingsOpen) void window.shooty.getSettings().then((s) => setDefaults(s.defaults));
+  }, [settingsOpen]);
 
   useEffect(() => window.shooty.onProgress(setProgress), []);
   useEffect(() => {
@@ -194,6 +199,7 @@ export function App() {
             operators={operators}
             scan={scan}
             initial={project.current?.review}
+            defaults={defaults}
             onSnapshot={onSnapshot}
             onBack={() => setScreen("setup")}
             onApply={(r, g) => void apply(r, g)}

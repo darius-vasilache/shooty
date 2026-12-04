@@ -90,6 +90,8 @@ export interface MoveInstruction {
   mediaId: string;
   /** Folder path below the destination, already rendered from the template. */
   segments: string[];
+  /** A new file name without extension, from the file name template; absent keeps the name. */
+  fileName?: string;
   /** Position to write if the file has no GPS yet. */
   gps?: LatLon;
   marks?: Marks;
@@ -135,6 +137,19 @@ export interface AppSettings {
   hardwareAcceleration: boolean;
   /** Look for a new version on GitHub when the app starts. */
   checkForUpdates: boolean;
+  /** How a new session starts, unless its event type says otherwise. */
+  defaults: SessionDefaults;
+}
+
+export interface SessionDefaults {
+  radiusMeters: number;
+  minDwellMs: number;
+  transit: "nearest-in-time" | "unknown";
+  /** Folder layout, e.g. "{date}/{seq} - {place}". */
+  folderTemplate: string;
+  /** File names, e.g. "{date}_{place}_{nr:4}"; "{original}" keeps the camera's names. */
+  fileNameTemplate: string;
+  writeGps: boolean;
 }
 
 export const PREVIEW_LIMITS_GB = [1, 5, 20] as const;
@@ -184,6 +199,7 @@ export interface ReviewSnapshot {
   names?: Record<string, string>;
   destination?: string;
   template?: string;
+  fileTemplate?: string;
   writeGps?: boolean;
   folder?: string;
   overrides?: Record<string, string>;

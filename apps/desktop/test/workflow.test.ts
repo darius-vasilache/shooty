@@ -197,7 +197,7 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
           gps: record.hasGps ? undefined : assignment.get(id)!.position,
           // Marks from the review: stars and a colour on a JPEG, a reject on a RAW that has a sidecar.
           ...(record.fileName === "DSC00002.JPG" ? { marks: { rating: 4, label: "Red" as const, pick: true } } : {}),
-          ...(record.fileName === "DSC00003.ARW" ? { marks: { reject: true } } : {}),
+          ...(record.fileName === "DSC00003.ARW" ? { marks: { reject: true }, rename: "2026-06-14_Place 2_0001" } : {}),
         };
       }),
     );
@@ -215,8 +215,8 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     expect(tree(destination)).toEqual([
       "01 - Place 1/DSC00001.JPG",
       "01 - Place 1/DSC00002.JPG",
-      "02 - Place 2/DSC00003.ARW",
-      "02 - Place 2/DSC00003.xmp",
+      "02 - Place 2/2026-06-14_Place 2_0001.ARW",
+      "02 - Place 2/2026-06-14_Place 2_0001.xmp",
       "02 - Place 2/DSC00004.ARW",
       "02 - Place 2/DSC00004.xmp",
       "02 - Place 2/DSC00005.JPG",
@@ -230,7 +230,8 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     expect(result.marked).toBe(2);
     const xmpArgs = ["-n", "-XMP-xmp:Rating", "-XMP-xmp:Label", "-XMP-xmpDM:Good"];
     expect(await exiftool.readRaw(join(destination, "01 - Place 1", "DSC00002.JPG"), xmpArgs)).toMatchObject({ Rating: 4, Label: "Red", Good: true });
-    expect(await exiftool.readRaw(join(destination, "02 - Place 2", "DSC00003.xmp"), xmpArgs)).toMatchObject({ Rating: -1, Good: false });
+    // Renamed with its sidecar, which carries the marks.
+    expect(await exiftool.readRaw(join(destination, "02 - Place 2", "2026-06-14_Place 2_0001.xmp"), xmpArgs)).toMatchObject({ Rating: -1, Good: false });
     // Existing GPS is never replaced.
     const kept = await exiftool.readRaw(join(destination, "02 - Place 2", "DSC00005.JPG"), ["-n", "-GPSLatitude"]);
     expect(kept.GPSLatitude).toBeCloseTo(OWN_GPS.lat, 6);

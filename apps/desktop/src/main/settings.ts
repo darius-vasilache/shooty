@@ -2,7 +2,31 @@ import { readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { isLocale } from "@shooty/core";
 import { isAbsolute } from "node:path";
-import { PREVIEW_LIMITS_GB, type AppSettings } from "../shared/types.js";
+import { fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES } from "@shooty/core";
+import { PREVIEW_LIMITS_GB, type AppSettings, type SessionDefaults } from "../shared/types.js";
+
+export const DEFAULT_SESSION: SessionDefaults = {
+  radiusMeters: 200,
+  minDwellMs: 5 * 60_000,
+  transit: "nearest-in-time",
+  folderTemplate: "{seq} - {place}",
+  fileNameTemplate: KEEP_FILE_NAMES,
+  writeGps: true,
+};
+
+function sanitizeDefaults(d: Partial<SessionDefaults> | undefined): SessionDefaults {
+  const v = { ...DEFAULT_SESSION, ...(d ?? {}) };
+  const clamp = (n: unknown, min: number, max: number, fallback: number) => (typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback);
+  return {
+    radiusMeters: clamp(v.radiusMeters, 50, 1000, DEFAULT_SESSION.radiusMeters),
+    minDwellMs: clamp(v.minDwellMs, 60_000, 30 * 60_000, DEFAULT_SESSION.minDwellMs),
+    transit: v.transit === "unknown" ? "unknown" : "nearest-in-time",
+    folderTemplate: typeof v.folderTemplate === "string" && v.folderTemplate.length <= 200 && isValidTemplate(v.folderTemplate) ? v.folderTemplate : DEFAULT_SESSION.folderTemplate,
+    fileNameTemplate:
+      typeof v.fileNameTemplate === "string" && v.fileNameTemplate.length <= 200 && fileNameTemplateProblem(v.fileNameTemplate) === null ? v.fileNameTemplate : KEEP_FILE_NAMES,
+    writeGps: v.writeGps !== false,
+  };
+}
 
 const DEFAULTS: AppSettings = {
   locale: "system",
@@ -12,6 +36,7 @@ const DEFAULTS: AppSettings = {
   previewCleanAfterMove: false,
   hardwareAcceleration: true,
   checkForUpdates: true,
+  defaults: DEFAULT_SESSION,
 };
 
 /** Read before the app is ready, for what must be decided at startup (hardware acceleration). */
@@ -41,7 +66,7 @@ export function sanitize(settings: Partial<AppSettings>): AppSettings {
   const previewCleanAfterMove = settings.previewCleanAfterMove === true;
   const hardwareAcceleration = settings.hardwareAcceleration !== false;
   const checkForUpdates = settings.checkForUpdates !== false;
-  return { locale, motion, previewFolder, previewLimitGb, previewCleanAfterMove, hardwareAcceleration, checkForUpdates };
+  return { locale, motion, previewFolder, previewLimitGb, previewCleanAfterMove, hardwareAcceleration, checkForUpdates, defaults: sanitizeDefaults(settings.defaults) };
 }
 
 export async function saveSettings(path: string, settings: AppSettings): Promise<void> {

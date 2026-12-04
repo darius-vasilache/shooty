@@ -426,7 +426,8 @@ function registerIpc(): void {
           ? m.gps
           : undefined;
       const marks = cleanMarks(m.marks);
-      return { source: record.path, sidecars: record.sidecars, segments: m.segments, ...(gps ? { gps } : {}), ...(marks ? { marks } : {}) };
+      const rename = typeof m.fileName === "string" && m.fileName.trim() ? sanitizeSegment(m.fileName).slice(0, 150) : undefined;
+      return { source: record.path, sidecars: record.sidecars, segments: m.segments, ...(rename ? { rename } : {}), ...(gps ? { gps } : {}), ...(marks ? { marks } : {}) };
     });
     const result = await applyMoves(destination, moves, { exiftool, onProgress: sendProgress });
     journals.add(result.journalPath);

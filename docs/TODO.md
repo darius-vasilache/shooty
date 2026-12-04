@@ -115,7 +115,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 
 - [x] Opens from the gear in the title bar; slides in from the right; Esc closes it.
 - [x] General: language (Auto / English / Română), animations (Full / Reduced).
-- [ ] Defaults for new sessions: radius, dwell, transit, folder layout, write GPS.
+- [x] Defaults for new sessions: radius, dwell, transit, folder layout, write GPS.
 - [ ] Privacy: anonymous statistics, off by default. Hide it until the statistics backend exists.
 - [x] About: version, GPL-3.0, link to Releases, Made in Romania.
 
@@ -139,7 +139,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] **"Clocks" then camera names is confusing** for tired people. Call the section "Cameras" again and show the clock status under each camera.
 - [x] **Place menu (⋯)** on every place: rename, merge with another place, move all to "To check". Keyboard: Enter opens, arrows move, Esc closes or goes back. *Still to do:* set the real place on a map (with the map work).
 - [x] **Default destination:** a new folder named after the session (event name or session kind + date, e.g. `Nunta Ioana & Andrei 2026-06-14`), created next to the first card folder; the name is editable, and empty sorts straight into the destination. *Still to do:* a default root folder in Settings.
-- [ ] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
+- [x] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
 - [x] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
 - [x] **Pause / resume** preview generation, with progress, so a slow laptop isn't busy while you work.
 - [ ] **My cameras (optional):** a list in Settings of the user's bodies, read from files they've imported (model + serial), each with a nickname and owner ("Canon R6 · Mihai"). It's not needed for grouping (metadata already says which camera), but it:

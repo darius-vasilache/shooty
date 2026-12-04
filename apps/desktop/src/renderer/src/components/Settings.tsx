@@ -5,6 +5,7 @@ import { formatBytes, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { usePrefs } from "../prefs";
 import { MapSettings } from "./MapSettings";
+import { SessionDefaultsSettings } from "./SessionDefaults";
 import { PerformanceSettings, UpdateSettings } from "./SystemSettings";
 import { IconButton, Reveal, Segmented, TextAction, Toggle, useDialog } from "../ui";
 
@@ -146,6 +147,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
             {note}
           </p>
         </section>
+
+        <SessionDefaultsSettings stored={stored} onChange={(patch) => void change(patch)} />
 
         <MapSettings open={open} />
 

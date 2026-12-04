@@ -3,7 +3,9 @@ import {
   describeWarning,
   formatLocalDate,
   isValidTemplate,
+  KEEP_FILE_NAMES,
   organize,
+  renderFileName,
   renderPathTemplate,
   type GroupKind,
   type LatLon,
@@ -15,7 +17,7 @@ import {
   UNKNOWN_GROUP_ID,
 } from "@shooty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COLOR_LABELS, type ApplyRequest, type Marks, type ReviewSnapshot, type ScanResult, type ScannedMedia } from "../../../shared/types";
+import { COLOR_LABELS, type ApplyRequest, type Marks, type ReviewSnapshot, type ScanResult, type ScannedMedia, type SessionDefaults } from "../../../shared/types";
 import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, ContextMenu, Icon, IconButton, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
@@ -46,9 +48,11 @@ interface Props {
   initial?: ReviewSnapshot;
   /** Every change worth keeping, for the project file. */
   onSnapshot?(snapshot: ReviewSnapshot, places: number): void;
+  /** Settings › Folders and names and grouping defaults. */
+  defaults?: SessionDefaults;
 }
 
-export function Review({ operators, scan: originalScan, onBack, onApply, initial, onSnapshot }: Props) {
+export function Review({ operators, scan: originalScan, onBack, onApply, initial, onSnapshot, defaults }: Props) {
   const { t, locale, intlLocale } = useI18n();
   const [cameraOverrides, setCameraOverrides] = useState(() => new Map<string, SessionCamera>(initial?.cameraOverrides ?? []));
   const [addedCameras, setAddedCameras] = useState<SessionCamera[]>(initial?.addedCameras ?? []);
@@ -86,9 +90,9 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   const utcOffset = firstReport?.utcOffsetMinutes ?? -new Date().getTimezoneOffset();
 
   const [options, setOptions] = useState<Pick<OrganizeOptions, "radiusMeters" | "minDwellMs" | "transit">>(initial?.options ?? {
-    radiusMeters: firstReport?.settings.radiusMeters ?? 200,
-    minDwellMs: firstReport?.settings.minDwellMs ?? 5 * 60_000,
-    transit: firstReport?.settings.transit ?? "nearest-in-time",
+    radiusMeters: firstReport?.settings.radiusMeters ?? defaults?.radiusMeters ?? 200,
+    minDwellMs: firstReport?.settings.minDwellMs ?? defaults?.minDwellMs ?? 5 * 60_000,
+    transit: firstReport?.settings.transit ?? defaults?.transit ?? "nearest-in-time",
   });
   const [names, setNames] = useState<Record<string, string>>(initial?.names ?? {});
   const [destination, setDestination] = useState(() => initial?.destination ?? parentFolder(operators.find((o) => o.folders.length)?.folders[0] ?? ""));
@@ -98,11 +102,14 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   const [template, setTemplate] = useState(
     () =>
       initial?.template ??
-      (eventTemplate && multi && !eventTemplate.includes("{operator}")
-        ? `${eventTemplate}/{operator}`
-        : (eventTemplate ?? (multi ? "{seq} - {place}/{operator}" : "{seq} - {place}"))),
+      (() => {
+        // The event type's layout, else Settings' default; a team gets a folder per person.
+        const base = eventTemplate ?? defaults?.folderTemplate ?? "{seq} - {place}";
+        return multi && !base.includes("{operator}") ? `${base}/{operator}` : base;
+      })(),
   );
-  const [writeGps, setWriteGps] = useState(initial?.writeGps ?? event?.output?.writeGps ?? true);
+  const [fileTemplate, setFileTemplate] = useState(() => initial?.fileTemplate ?? defaults?.fileNameTemplate ?? KEEP_FILE_NAMES);
+  const [writeGps, setWriteGps] = useState(initial?.writeGps ?? event?.output?.writeGps ?? defaults?.writeGps ?? true);
   const [folder, setFolder] = useState(() => {
     if (initial?.folder !== undefined) return initial.folder;
     const first = scan.media.reduce((min, m) => Math.min(min, m.captureTime), Number.POSITIVE_INFINITY);
@@ -266,6 +273,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
         names,
         destination,
         template,
+        fileTemplate,
         writeGps,
         folder,
         overrides,
@@ -280,7 +288,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
       },
       filledPlaces,
     );
-  }, [options, names, destination, template, writeGps, folder, overrides, checkOutput, userPlaces, marks, pastedGps, cameraOverrides, addedCameras, cameraNames, clockFix, filledPlaces]);
+  }, [options, names, destination, template, fileTemplate, writeGps, folder, overrides, checkOutput, userPlaces, marks, pastedGps, cameraOverrides, addedCameras, cameraNames, clockFix, filledPlaces]);
 
   const checkIds = useMemo(
     () => [...placement.where].filter(([, g]) => g === CHECK).map(([id]) => id).sort((a, b) => assignments.get(a)!.phoneTime - assignments.get(b)!.phoneTime),
@@ -288,21 +296,31 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   );
   const checkFolder = t("desktop.check.folderName");
 
+  // For file names: the event's name (or the session folder's), the shot's local time, the old name.
+  const eventName = event?.name ?? (folder.trim() || undefined);
+  const localTime = (ms: number) => new Date(ms + utcOffset * 60_000).toISOString().slice(11, 19).replace(/:/g, "-");
+  const stem = (name: string) => name.replace(/\.[^.]+$/, "");
+
   const moves = useMemo(
     () => [
       ...places.flatMap((g) =>
-        g.mediaIds.map((id) => {
+        g.mediaIds.map((id, index) => {
           const m = media.get(id)!;
           const a = assignments.get(id)!;
+          const vars = {
+            seq: g.seq,
+            place: groupName(g),
+            date: formatLocalDate(a.phoneTime, utcOffset),
+            operator: operatorName.get(m.operatorId),
+            camera: cameraName(m.cameraLabel),
+            event: eventName,
+          };
           return {
             mediaId: id,
-            segments: renderPathTemplate(template, {
-              seq: g.seq,
-              place: groupName(g),
-              date: formatLocalDate(a.phoneTime, utcOffset),
-              operator: operatorName.get(m.operatorId),
-              camera: cameraName(m.cameraLabel),
-            }),
+            segments: renderPathTemplate(template, vars),
+            ...(fileTemplate !== KEEP_FILE_NAMES
+              ? { fileName: renderFileName(fileTemplate, { ...vars, nr: index + 1, time: localTime(a.phoneTime), original: stem(m.fileName) }) }
+              : {}),
             ...((pastedGps[id] ?? a.position) && m.kind === "photo" ? { gps: pastedGps[id] ?? a.position } : {}),
             ...(marks[id] && Object.keys(marks[id]!).length ? { marks: marks[id] } : {}),
           };
@@ -314,7 +332,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
     ],
     // groupName depends on names
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [places, checkIds, checkOutput, checkFolder, template, names, media, assignments, operatorName, utcOffset, marks, pastedGps],
+    [places, checkIds, checkOutput, checkFolder, template, fileTemplate, eventName, names, media, assignments, operatorName, utcOffset, marks, pastedGps],
   );
 
   const placeActions = (g: (typeof places)[number]): MenuItem[] => {
@@ -624,8 +642,27 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   ];
 
   const templates = [
-    ...new Set([template, "{seq} - {place}", "{date}/{seq} - {place}", "{seq} - {place}/{operator}", "{date}/{seq} - {place}/{operator}"]),
+    ...new Set([
+      template,
+      ...(defaults?.folderTemplate ? [defaults.folderTemplate] : []),
+      "{seq} - {place}",
+      "{date}/{seq} - {place}",
+      "{seq} - {place}/{operator}",
+      "{date}/{seq} - {place}/{operator}",
+    ]),
   ];
+  const fileTemplates = [...new Set([KEEP_FILE_NAMES, fileTemplate, ...(defaults?.fileNameTemplate ? [defaults.fileNameTemplate] : []), "{date}_{place}_{nr:4}", "{date}_{seq}-{nr:3}", "{date}_{original}"])];
+  // The first file's new name, as an example of each choice.
+  const firstMove = moves.find((m) => m.segments.length && "mediaId" in m);
+  const fileSample = (tpl: string) => {
+    if (!firstMove) return "";
+    const m = media.get(firstMove.mediaId)!;
+    const g = places.find((p) => p.mediaIds.includes(m.id));
+    const a = assignments.get(m.id)!;
+    const ext = m.fileName.slice(stem(m.fileName).length);
+    if (tpl === KEEP_FILE_NAMES || !g) return m.fileName;
+    return `${renderFileName(tpl, { seq: g.seq, place: groupName(g), date: formatLocalDate(a.phoneTime, utcOffset), operator: operatorName.get(m.operatorId), camera: cameraName(m.cameraLabel), event: eventName, nr: g.mediaIds.indexOf(m.id) + 1, time: localTime(a.phoneTime), original: stem(m.fileName) })}${ext}`;
+  };
   const sample = places[0] ?? plan.groups[0];
   // An empty place the user just added has no time yet: date the example from the first file instead.
   const sampleTime = sample && Number.isFinite(sample.firstTime) ? sample.firstTime : (plan.assignments[0]?.phoneTime ?? Date.now());
@@ -1117,6 +1154,21 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
                 options={templates.map((tpl) => ({ value: tpl, label: tpl.replace(/\{(\w+)(?::\d+)?\}/g, (_, k: string) => TOKEN_LABEL[k]?.(t) ?? k).replace(/\//g, " / "), hint: sampleLabel(tpl) }))}
               />
             </div>
+            <div className="field">
+              <div className="field-head">
+                <span>{t("desktop.output.fileNames")}</span>
+              </div>
+              <Select
+                label={t("desktop.output.fileNames")}
+                value={fileTemplate}
+                onChange={setFileTemplate}
+                options={fileTemplates.map((tpl) => ({
+                  value: tpl,
+                  label: tpl === KEEP_FILE_NAMES ? t("desktop.output.keepNames") : tpl.replace(/\{(\w+)(?::\d+)?\}/g, (_, k: string) => TOKEN_LABEL[k]?.(t) ?? k),
+                  hint: fileSample(tpl),
+                }))}
+              />
+            </div>
             {(checkIds.length > 0) && (
               <div className="field">
                 <div className="field-head">
@@ -1541,10 +1593,14 @@ function CheckSection({
 }
 
 /** Words shown for template tokens in the folder layout menu. */
-const TOKEN_LABEL: Record<string, (t: (key: MessageKey) => string) => string> = {
+export const TOKEN_LABEL: Record<string, (t: (key: MessageKey) => string) => string> = {
   seq: () => "01",
   place: (t) => t("desktop.token.place"),
   operator: (t) => t("desktop.token.operator"),
   date: (t) => t("desktop.token.date"),
   camera: (t) => t("desktop.token.camera"),
+  event: (t) => t("desktop.token.event"),
+  time: (t) => t("desktop.token.time"),
+  nr: () => "0001",
+  original: (t) => t("desktop.token.original"),
 };

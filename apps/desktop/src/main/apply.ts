@@ -25,6 +25,8 @@ export interface PlannedMove {
   source: string;
   sidecars: string[];
   segments: string[];
+  /** A new name without extension (the extension is kept); sidecars follow it. Undo restores the old one. */
+  rename?: string;
   /** Only set when the file has no GPS and the user asked to write it. */
   gps?: LatLon;
   marks?: Marks;
@@ -133,9 +135,10 @@ export async function applyMoves(
       const dir = safeTargetDir(destination, move.segments);
       await ensureDir(dir, log);
 
-      let target = join(dir, fileName);
+      const wanted = move.rename ? `${sanitizeSegment(move.rename) || stemOf(fileName)}${extname(fileName)}` : fileName;
+      let target = join(dir, wanted);
       if (resolve(target) !== resolve(move.source)) {
-        target = uniquePath(dir, fileName);
+        target = uniquePath(dir, wanted);
         await moveFile(move.source, target);
         await log({ type: "move", from: move.source, to: target });
         result.moved++;

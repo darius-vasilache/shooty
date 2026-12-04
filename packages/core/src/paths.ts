@@ -8,12 +8,29 @@
 export type TemplateVars = Record<string, string | number | undefined>;
 
 /** Tokens a folder template may use. */
-export const TEMPLATE_TOKENS = ["date", "seq", "place", "operator", "camera"] as const;
+export const TEMPLATE_TOKENS = ["date", "seq", "place", "operator", "camera", "event"] as const;
+
+/**
+ * Tokens a file name template may use: the folder ones, plus the time of the shot, the file's
+ * number within its place (`{nr}`, `{nr:4}` → 0007) and its original name without extension.
+ * The extension is always kept.
+ */
+export const FILE_NAME_TOKENS = [...TEMPLATE_TOKENS, "time", "nr", "original"] as const;
+
+/** Keep the camera's own file names. */
+export const KEEP_FILE_NAMES = "{original}";
 
 /** True if every `{token}` in the template is a known one. */
-export function isValidTemplate(template: string): boolean {
-  const known = new Set<string>(TEMPLATE_TOKENS);
+export function isValidTemplate(template: string, tokens: readonly string[] = TEMPLATE_TOKENS): boolean {
+  const known = new Set<string>(tokens);
   return [...template.matchAll(/\{([a-zA-Z]+)(?::\d)?\}/g)].every((m) => known.has(m[1]!)) && template.trim().length > 0;
+}
+
+/** A file name template must tell files apart: with a counter, or the original name. */
+export function fileNameTemplateProblem(template: string): "invalid" | "not-unique" | null {
+  if (!isValidTemplate(template, FILE_NAME_TOKENS) || /[\\/]/.test(template)) return "invalid";
+  if (!/\{(nr|original)(?::\d)?\}/.test(template)) return "not-unique";
+  return null;
 }
 
 const TOKEN = /\{([a-zA-Z]+)(?::(\d))?\}/g;
@@ -37,7 +54,7 @@ export function renderPathTemplate(template: string, vars: TemplateVars): string
         if (!(name in vars)) throw new Error(`Unknown template token {${name}}`);
         const value = vars[name];
         if (value === undefined) return "";
-        if (name === "seq" && typeof value === "number") return String(value).padStart(Number(width ?? 2), "0");
+        if ((name === "seq" || name === "nr") && typeof value === "number") return String(value).padStart(Number(width ?? (name === "nr" ? 1 : 2)), "0");
         return String(value);
       }),
     )
@@ -49,4 +66,15 @@ export function renderPathTemplate(template: string, vars: TemplateVars): string
 export function formatLocalDate(epochMs: number, utcOffsetMinutes: number): string {
   if (!Number.isFinite(epochMs)) return "";
   return new Date(epochMs + utcOffsetMinutes * 60_000).toISOString().slice(0, 10);
+}
+
+/**
+ * A new name for a file, without its extension (the caller keeps the original one).
+ * Unknown values come out empty; separators left dangling by them are tidied away.
+ */
+export function renderFileName(template: string, vars: TemplateVars): string {
+  const [name] = renderPathTemplate(template.replace(/[\\/]/g, "-"), vars);
+  // "2026_" + "" + "_7" → "2026_7"; "Sf. Nicolae" stays as it is.
+  const tidy = (name ?? "").replace(/([_-])(?:\s*[_-])+/g, "$1").replace(/^[\s_\-.]+|[\s_\-.]+$/g, "");
+  return sanitizeSegment(tidy) || String(vars.original ?? "file");
 }
