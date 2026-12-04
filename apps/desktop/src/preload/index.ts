@@ -19,6 +19,7 @@ const api: ShootyApi = {
   clipInfo: (mediaId) => ipcRenderer.invoke("media:clip", mediaId),
   revealMedia: (mediaId) => ipcRenderer.invoke("media:reveal", mediaId),
   openLogs: () => ipcRenderer.invoke("open:logs"),
+  logError: (text) => ipcRenderer.send("log:error", text),
   onProgress: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, progress: Progress) => listener(progress);
     ipcRenderer.on("progress", handler);

@@ -47,5 +47,6 @@ export function renderPathTemplate(template: string, vars: TemplateVars): string
 
 /** `YYYY-MM-DD` of an instant in the given UTC offset. */
 export function formatLocalDate(epochMs: number, utcOffsetMinutes: number): string {
+  if (!Number.isFinite(epochMs)) return "";
   return new Date(epochMs + utcOffsetMinutes * 60_000).toISOString().slice(0, 10);
 }

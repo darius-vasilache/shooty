@@ -478,6 +478,11 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 /** Keeps Tab inside `container`, closes on Esc, and gives focus back when it closes. */
 export function useDialog(open: boolean, onClose: () => void) {
   const container = useRef<HTMLDivElement>(null);
+  // The latest close handler, read when a key is pressed. Callers often pass a new function on
+  // every render; depending on it would re-run the effect and pull focus back to the first field
+  // after each keystroke.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -487,7 +492,7 @@ export function useDialog(open: boolean, onClose: () => void) {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        close.current();
       } else if (e.key === "Tab" && node) {
         const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest("[hidden]"));
         if (!items.length) return;
@@ -507,7 +512,7 @@ export function useDialog(open: boolean, onClose: () => void) {
       document.removeEventListener("keydown", onKey);
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
   return container;
 }
 

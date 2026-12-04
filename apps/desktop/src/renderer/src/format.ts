@@ -23,3 +23,7 @@ export function shortPath(path: string, keep = 3): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
   return parts.length > keep ? `…/${parts.slice(-keep).join("/")}` : path;
 }
+
+/** Modifier keys as the user's platform writes them: ⌘ ⇧ on macOS, Ctrl Shift elsewhere. */
+export const isMac = typeof window !== "undefined" && window.shooty?.platform === "darwin";
+export const keys = { mod: isMac ? "⌘" : "Ctrl", shift: isMac ? "⇧" : "Shift" };

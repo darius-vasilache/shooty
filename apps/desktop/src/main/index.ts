@@ -175,6 +175,7 @@ function registerIpc(): void {
     return record?.log ? { log: record.log } : {};
   });
   ipcMain.handle("open:logs", () => shell.openPath(logFolder()));
+  ipcMain.on("log:error", (_e, text: unknown) => log("renderer error:", String(text).slice(0, 8000)));
   ipcMain.handle("media:reveal", (_e, id: string) => {
     const record = records.get(String(id));
     if (record) shell.showItemInFolder(record.path);

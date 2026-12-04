@@ -16,7 +16,7 @@ import {
 } from "@shooty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { COLOR_LABELS, type ApplyRequest, type Marks, type ScanResult, type ScannedMedia } from "../../../shared/types";
-import { formatOffset, formatTimeRange, shortPath } from "../format";
+import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, ContextMenu, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
 import { AddPlace, type NewPlace } from "./AddPlace";
@@ -263,7 +263,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   // Files in the order they appear on screen, for Shift ranges.
   const visualOrder = useMemo(() => [...checkIds, ...places.flatMap((g) => g.mediaIds)], [checkIds, places]);
 
-  /** Click: one file. Ctrl/⌘: add or remove. Shift: a range from the last click. */
+  /** Click: one file. Ctrl (⌘ on macOS): add or remove. Shift: a range from the last click. */
   const selectFrom = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string) => {
     setSelected((prev) => {
       if (e.shiftKey && anchorId.current) {
@@ -464,12 +464,14 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     ...new Set([template, "{seq} - {place}", "{date}/{seq} - {place}", "{seq} - {place}/{operator}", "{date}/{seq} - {place}/{operator}"]),
   ];
   const sample = places[0] ?? plan.groups[0];
+  // An empty place the user just added has no time yet: date the example from the first file instead.
+  const sampleTime = sample && Number.isFinite(sample.firstTime) ? sample.firstTime : (plan.assignments[0]?.phoneTime ?? Date.now());
   const sampleLabel = (tpl: string) =>
     sample
       ? renderPathTemplate(tpl, {
           seq: sample.seq,
           place: groupName(sample),
-          date: formatLocalDate(sample.firstTime, utcOffset),
+          date: formatLocalDate(sampleTime, utcOffset),
           operator: operators[0] ? operatorName.get(operators[0].id) : undefined,
           camera: "",
         }).join(" / ")
@@ -591,7 +593,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
           <div className="side rise" style={{ ["--d" as string]: "200ms" }}>
             <span className="label unit">{t("desktop.review.unit", { count: scan.media.length })}</span>
             <span className="meta">
-              {t("desktop.review.inPlaces", { places: t("count.places", { count: places.length }) })}
+              {t("desktop.review.inPlaces", { places: t("count.places", { count: places.filter((p) => p.mediaIds.length).length }) })}
               {shooters > 1 ? ` · ${t("desktop.shooters", { count: shooters })}` : ""}
             </span>
             {span && <span className="label num">{span}</span>}
@@ -789,7 +791,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
           <div className="selbar" role="region" aria-label={t("desktop.select.menu")}>
             <span className="count display num">{t("desktop.select.count", { count: selectedIds.length })}</span>
             <Menu className="typed" label={t("desktop.select.actions")} backLabel={t("desktop.menu.back")} trigger={<>{t("desktop.select.actions")} ›</>} items={selectionActions(selectedIds)} />
-            <span className="meta selbar-hint">{t("desktop.select.hint")}</span>
+            <span className="meta selbar-hint">{t("desktop.select.hint", keys)}</span>
             <TextAction className="clear" onClick={() => setSelected(new Set())}>
               {t("desktop.select.clear")}
             </TextAction>
@@ -930,7 +932,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
 
         <div className="cta-wrap rise" style={{ ["--d" as string]: "400ms" }}>
           <Button variant="primary" className="wide" disabled={!destination || moves.length === 0} onClick={() => setConfirming(true)}>
-            {t("desktop.apply", { count: moves.length })}
+            {moves.length ? t("desktop.apply", { count: moves.length }) : t("desktop.apply.none")}
             <span className="arrow" aria-hidden="true">
               →
             </span>

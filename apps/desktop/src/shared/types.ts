@@ -146,5 +146,7 @@ export interface ShootyApi {
   clipInfo(mediaId: string): Promise<{ log?: LogProfile }>;
   /** Opens the folder with Shooty's log files, for bug reports. */
   openLogs(): Promise<void>;
+  /** Writes a renderer error to main.log. */
+  logError(text: string): void;
   onProgress(listener: (progress: Progress) => void): () => void;
 }

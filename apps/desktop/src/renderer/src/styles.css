@@ -1798,9 +1798,19 @@ button:disabled {
   flex: 1;
   min-width: 0;
   color: var(--fg-3);
+  /* Two lines at most, never cut mid-word; gone when the bar is too narrow to hold it. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: pretty;
+}
+
+@media (max-width: 1100px) {
+  .selbar-hint {
+    visibility: hidden;
+  }
 }
 
 .selbar .clear {
@@ -1940,6 +1950,18 @@ button:disabled {
 .empty h1 {
   font-size: 32px;
   max-width: 760px;
+}
+
+.crash-detail {
+  max-width: 760px;
+  color: var(--fg-3);
+  overflow-wrap: anywhere;
+}
+
+.crash-actions {
+  display: flex;
+  align-items: center;
+  gap: 28px;
 }
 
 /* ------------------------------------------------------------- done */

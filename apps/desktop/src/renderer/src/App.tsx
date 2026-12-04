@@ -1,6 +1,7 @@
 import type { Report } from "@shooty/core";
 import { useEffect, useState } from "react";
 import type { ApplyRequest, ApplyResult, Progress, ScanResult, UndoResult } from "../../shared/types";
+import { Crash } from "./components/Crash";
 import { Done } from "./components/Done";
 import { Review } from "./components/Review";
 import { Settings } from "./components/Settings";
@@ -103,7 +104,12 @@ export function App() {
           </div>
         )}
       </div>
-      <div className="screen" key={screen}>
+      <Crash
+        key={screen}
+        labels={{ title: t("desktop.crash.title"), retry: t("desktop.crash.retry"), restart: t("desktop.crash.restart") }}
+        onRestart={() => setScreen("setup")}
+      >
+      <div className="screen">
         {screen === "setup" && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} />}
         {screen === "scanning" && <Working progress={progress} title={t("desktop.scan.title")} />}
         {screen === "review" && scan && (
@@ -114,6 +120,7 @@ export function App() {
           <Done result={result.apply} groups={result.groups} undo={undo} onUndo={() => void undoAll()} onNew={reset} />
         )}
       </div>
+      </Crash>
       <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );

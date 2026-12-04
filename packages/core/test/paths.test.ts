@@ -42,4 +42,8 @@ describe("formatLocalDate", () => {
     expect(formatLocalDate(lateUtc, 180)).toBe("2026-06-15");
     expect(formatLocalDate(lateUtc, 0)).toBe("2026-06-14");
   });
+
+  it("gives an empty date for a place with no time yet instead of throwing", () => {
+    expect(formatLocalDate(Number.POSITIVE_INFINITY, 180)).toBe("");
+  });
 });

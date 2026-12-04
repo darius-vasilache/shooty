@@ -16,11 +16,11 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 Planned in four batches, smallest first. Each batch ships on its own and gets its own end-to-end check.
 
 **Batch 1: bugs and wording (small)**
-- [ ] **Black window after adding a place without a position.** An empty place sorts last with its time set to "infinity", and formatting that time throws, which takes the whole review down. Fix the empty place (no time range, "No files yet") and add an error screen, so a render error shows a message and "Back to review" instead of a black window.
-- [ ] **Typing coordinates jumps the cursor to "Name".** The dialog puts focus on its first field each time it re-renders (its close handler is new on every render). Focus only when it opens.
-- [ ] **Shortcuts follow the platform:** Ctrl and Shift on Windows and Linux, ⌘ and ⇧ on macOS. Never show Mac symbols on Windows. Same for the context menu and tooltips.
-- [ ] The selection hint at the bottom is cut off: shorten it and let it wrap or hide on narrow windows.
-- [ ] **Neutral wording in step 1:** no "photographer" / "videographer". Use "Team member" (*Membru echipă*), "Member 1", "Add member"; "You" (*Tu*) when alone stays.
+- [x] **Black window after adding a place without a position.** An empty place sorts last with its time set to "infinity", and formatting that time throws, which takes the whole review down. Fix the empty place (no time range, "No files yet") and add an error screen, so a render error shows a message and "Back to review" instead of a black window.
+- [x] **Typing coordinates jumps the cursor to "Name".** The dialog puts focus on its first field each time it re-renders (its close handler is new on every render). Focus only when it opens.
+- [x] **Shortcuts follow the platform:** Ctrl and Shift on Windows and Linux, ⌘ and ⇧ on macOS. Never show Mac symbols on Windows. Same for the context menu and tooltips.
+- [x] The selection hint at the bottom is cut off: shorten it and let it wrap or hide on narrow windows.
+- [x] **Neutral wording in step 1:** no "photographer" / "videographer". Use "Team member" (*Membru echipă*), "Member 1", "Add member"; "You" (*Tu*) when alone stays.
 
 **Batch 2: how selection and marks look**
 - [ ] **Selected files:** keep the faint red background, drop the white outline, and show a checkbox in the top right corner (rows in To check and tiles in places). Unselected files show the empty checkbox on hover, so it's clear they can be picked.
