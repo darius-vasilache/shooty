@@ -23,7 +23,8 @@ interface Candidate extends Pick<ScannedMedia, "id" | "operatorId" | "kind" | "c
  * camera's first and last shots.
  */
 export function syncCandidates<T extends Candidate>(media: readonly T[], reports: Record<string, Report[]>): T[] {
-  const photos = media.filter((m) => m.kind === "photo");
+  // A QR code can only be matched against a report, so a shooter without one has nothing to find.
+  const photos = media.filter((m) => m.kind === "photo" && (reports[m.operatorId]?.length ?? 0) > 0);
   const chosen = new Set<T>();
 
   const byClock = new Map<string, T[]>();

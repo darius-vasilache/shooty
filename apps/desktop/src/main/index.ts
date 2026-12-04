@@ -17,6 +17,7 @@ import { applyMoves, undoJournal, type PlannedMove } from "./apply.js";
 import { createQrDecoder } from "./qr.js";
 import { scan, type MediaRecord } from "./scan.js";
 import { loadSettings, sanitize, saveSettings } from "./settings.js";
+import { log, logFolder } from "./log.js";
 import { createThumbnailer } from "./thumbs.js";
 
 const THUMB_SCHEME = "shooty-thumb";
@@ -64,6 +65,9 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 // Reading metadata waits on the disk (or the network, for a NAS) far more than on the CPU,
 // so run more ExifTool processes than the library's default of a quarter of the cores.
+process.on("unhandledRejection", (reason) => log("unhandled rejection", reason));
+process.on("uncaughtException", (error) => log("uncaught exception", error));
+
 const exiftool = new ExifTool({ taskTimeoutMillis: 60_000, maxProcs: Math.min(8, Math.max(4, availableParallelism())) });
 const decodeQr = createQrDecoder();
 
@@ -151,6 +155,11 @@ const reportError = (error: unknown): string =>
 
 function registerIpc(): void {
   ipcMain.handle("app:info", () => ({ version: app.getVersion() }));
+  ipcMain.handle("media:clip", (_e, id: string) => {
+    const record = records.get(String(id));
+    return record?.log ? { log: record.log } : {};
+  });
+  ipcMain.handle("open:logs", () => shell.openPath(logFolder()));
   // The only link the app opens: a fixed address, in the user's browser, on their click.
   ipcMain.handle("open:releases", () => shell.openExternal(RELEASES_URL));
   ipcMain.handle("settings:get", () => loadSettings(settingsPath));
@@ -195,7 +204,20 @@ function registerIpc(): void {
     const reports: Record<string, Report[]> = {};
     for (const [id, list] of Object.entries(request.reports)) reports[id] = list.map((r) => parseReport(r));
 
-    const out = await scan(request.operators, reports, { exiftool, decodeQr, onProgress: sendProgress });
+    const started = Date.now();
+    log("scan: start", { folders: request.operators.flatMap((o) => o.folders) });
+    let lastPhase = "";
+    const out = await scan(request.operators, reports, {
+      exiftool,
+      decodeQr,
+      onProgress: (p) => {
+        if (p.phase !== lastPhase) log(`scan: ${p.phase} (${Date.now() - started} ms, ${p.total} to do)`);
+        lastPhase = p.phase;
+        sendProgress(p);
+      },
+    });
+    log(`scan: done in ${Date.now() - started} ms`, { files: out.records.length, syncs: out.syncs.length, errors: out.errors.length });
+    for (const e of out.errors.slice(0, 50)) log("scan: could not read", e);
     records = new Map(out.records.map((r) => [r.id, r]));
     if (thumbCache) await rm(thumbCache, { recursive: true, force: true });
     thumbCache = await mkdtemp(join(tmpdir(), "shooty-thumbs-"));

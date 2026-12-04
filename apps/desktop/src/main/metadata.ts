@@ -25,6 +25,9 @@ export const METADATA_ARGS = [
   "-FileModifyDate",
   "-GPSLatitude",
   "-GPSLongitude",
+  // Clips: length and HDR curve (1 = Rec.709, 16 = PQ, 18 = HLG), read from the header.
+  "-Duration",
+  "-TransferCharacteristics",
 ];
 
 export interface ParsedTime {
@@ -133,4 +136,15 @@ export function cameraIdentity(tags: RawTags): CameraIdentity {
 
 export function hasGps(tags: RawTags): boolean {
   return typeof tags.GPSLatitude === "number" && typeof tags.GPSLongitude === "number";
+}
+
+/** Clip length in seconds, if the header has it. */
+export function videoDuration(tags: RawTags): number | undefined {
+  return typeof tags.Duration === "number" && tags.Duration > 0 ? tags.Duration : undefined;
+}
+
+/** The clip's transfer curve under ffmpeg's names, from the header's numeric code. */
+export function videoTransfer(tags: RawTags): string | undefined {
+  const codes: Record<number, string> = { 1: "bt709", 16: "smpte2084", 18: "arib-std-b67" };
+  return typeof tags.TransferCharacteristics === "number" ? codes[tags.TransferCharacteristics] : undefined;
 }

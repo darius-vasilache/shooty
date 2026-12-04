@@ -848,6 +848,10 @@ button:disabled {
   margin-bottom: 10px;
 }
 
+.about .typed {
+  display: block;
+}
+
 .made {
   display: flex;
   align-items: center;

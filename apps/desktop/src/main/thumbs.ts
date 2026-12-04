@@ -2,8 +2,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ExifTool } from "exiftool-vendored";
-import type { LogProfile } from "@shooty/core";
+import { detectLogProfile, type LogProfile } from "@shooty/core";
 import { extensionOf } from "./media.js";
+import { log } from "./log.js";
 import { coverTime, ffmpegPath, videoFrame } from "./video.js";
 
 /** Image bytes (JPEG or PNG) → a JPEG no wider than a tile needs. */
@@ -14,7 +15,11 @@ export type ToDisplay = (image: Uint8Array, profile: LogProfile) => Uint8Array |
 export interface ThumbSource {
   path: string;
   kind: "photo" | "video";
+  cameraLabel: string;
   durationSec?: number;
+  /** From the file header; ffmpeg's own reading is used when this is missing. */
+  transfer?: string;
+  /** Set here once the clip's frame has been read. */
   log?: LogProfile;
 }
 
@@ -75,10 +80,20 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
     if (existsSync(cached)) return readFile(cached);
     let thumb: Uint8Array | null;
     if (media.kind === "video") {
-      if (!ffmpegPath()) return null;
+      if (!ffmpegPath()) {
+        log("preview: ffmpeg is missing");
+        return null;
+      }
+      const t0 = Date.now();
       const frame = await schedule(() => videoFrame(media.path, coverTime(media.durationSec ?? null)));
-      if (!frame) return null;
-      thumb = media.log ? toDisplay(frame, media.log) : resize(frame);
+      if (!frame) {
+        log(`preview: no frame from ${media.path} after ${Date.now() - t0} ms`);
+        return null;
+      }
+      const transfer = media.transfer ?? frame.probe.transfer;
+      const profile = detectLogProfile({ make: media.cameraLabel, bitDepth: frame.probe.bitDepth, ...(transfer ? { transfer } : {}) });
+      if (profile) media.log = profile;
+      thumb = profile ? toDisplay(frame.png, profile) : resize(frame.png);
     } else {
       const source = await schedule(() => tileSource(media.path, exiftool));
       if (!source) return null;
@@ -94,7 +109,10 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
     get(id: string, media: ThumbSource): Promise<Uint8Array | null> {
       let p = pending.get(id);
       if (!p) {
-        p = build(id, media).catch(() => null);
+        p = build(id, media).catch((error: unknown) => {
+          log(`preview failed: ${media.path}`, error);
+          return null;
+        });
         pending.set(id, p);
       }
       return p;

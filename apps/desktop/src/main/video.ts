@@ -58,20 +58,16 @@ function run(args: string[], timeoutMs: number): Promise<{ stdout: Buffer; stder
   });
 }
 
-/** Header only: on a network share this reads a few kilobytes, not the clip. */
-export async function probeVideo(path: string): Promise<VideoProbe> {
-  // With no output file ffmpeg exits with an error, after printing what we need.
-  const { stderr } = await run(["-hide_banner", "-i", path], 30_000);
-  return parseProbe(stderr);
-}
-
-/** One frame as PNG, `width` px wide, taken `atSec` into the clip (seeking, not decoding up to it). */
-export async function videoFrame(path: string, atSec: number, width = 360): Promise<Buffer | null> {
-  const { stdout, code } = await run(
+/**
+ * One frame as PNG, `width` px wide, taken `atSec` into the clip (seeking, not decoding up to it),
+ * plus what ffmpeg says about the stream (bit depth, transfer curve) from the same run.
+ */
+export async function videoFrame(path: string, atSec: number, width = 360): Promise<{ png: Buffer; probe: VideoProbe } | null> {
+  const { stdout, stderr, code } = await run(
     [
       "-hide_banner",
-      "-loglevel",
-      "error",
+      "-nostdin",
+      "-nostats",
       "-ss",
       atSec.toFixed(2),
       "-i",
@@ -86,9 +82,9 @@ export async function videoFrame(path: string, atSec: number, width = 360): Prom
       "png",
       "pipe:1",
     ],
-    60_000,
+    20_000,
   );
-  return code === 0 && stdout.length > 0 ? stdout : null;
+  return code === 0 && stdout.length > 0 ? { png: stdout, probe: parseProbe(stderr) } : null;
 }
 
 /** Where to take the cover frame: a tenth in, so it isn't the black first frame. */

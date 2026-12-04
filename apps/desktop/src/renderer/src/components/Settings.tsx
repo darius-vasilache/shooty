@@ -56,6 +56,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
           </div>
           <p>{t("settings.about.line")}</p>
           <TextAction onClick={() => void window.shooty.openReleases()}>{t("settings.about.releases")} ›</TextAction>
+          <TextAction onClick={() => void window.shooty.openLogs()}>{t("settings.about.logs")} ›</TextAction>
           <div className="made">
             <span className="flag" aria-hidden="true">
               <i />

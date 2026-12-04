@@ -1,17 +1,18 @@
 import { basename, dirname } from "node:path";
 import type { ExifTool } from "exiftool-vendored";
-import { detectLogProfile, type Report } from "@shooty/core";
+import type { Report } from "@shooty/core";
 import type { FoundSync, OperatorSetup, Progress, ScannedMedia } from "../shared/types.js";
 import { findSidecars, listFolder, mediaKind } from "./media.js";
-import { cameraIdentity, captureTime, hasGps, METADATA_ARGS, type RawTags } from "./metadata.js";
+import { cameraIdentity, captureTime, hasGps, METADATA_ARGS, videoDuration, videoTransfer, type RawTags } from "./metadata.js";
 import { mapLimit } from "./pool.js";
 import { findSyncs, type QrDecoder } from "./sync.js";
-import { ffmpegPath, probeVideo } from "./video.js";
 
 /** A scanned file with the parts only the main process may see. */
 export interface MediaRecord extends ScannedMedia {
   path: string;
   sidecars: string[];
+  /** Clips: the HDR curve from the header, so HLG/PQ clips aren't mistaken for log. */
+  transfer?: string;
 }
 
 export interface ScanOutput {
@@ -83,6 +84,8 @@ export async function scan(
           hasGps: hasGps(tags),
           sizeBytes: typeof tags.FileSize === "number" ? tags.FileSize : 0,
           sidecars: findSidecars(path, names.get(dirname(path))),
+          ...(kind === "video" && videoDuration(tags) !== undefined ? { durationSec: videoDuration(tags)! } : {}),
+          ...(kind === "video" && videoTransfer(tags) ? { transfer: videoTransfer(tags)! } : {}),
         };
       } catch (error) {
         errors.push({ path, message: message(error) });
@@ -92,24 +95,6 @@ export async function scan(
     (done) => onProgress?.({ phase: "metadata", done, total }),
   );
   const records = scanned.filter((r): r is MediaRecord => r !== null);
-
-  // Clips: duration and log profile, from the header only. A few at a time: each is a process.
-  if (ffmpegPath()) {
-    await mapLimit(
-      records.filter((r) => r.kind === "video"),
-      4,
-      async (r) => {
-        try {
-          const probe = await probeVideo(r.path);
-          if (probe.durationSec !== null) r.durationSec = probe.durationSec;
-          const log = detectLogProfile({ make: r.cameraLabel, bitDepth: probe.bitDepth, ...(probe.transfer ? { transfer: probe.transfer } : {}) });
-          if (log) r.log = log;
-        } catch {
-          // No preview details for this clip; it's still sorted.
-        }
-      },
-    );
-  }
 
   const syncs = await findSyncs(records, reports, {
     exiftool,

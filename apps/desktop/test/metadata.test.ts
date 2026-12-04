@@ -101,3 +101,17 @@ describe("syncCandidates", () => {
     expect(ids).not.toContain("p30");
   });
 });
+
+describe("syncCandidates without a report", () => {
+  it("doesn't open any file for a shooter who has no phone report", () => {
+    const media = Array.from({ length: 30 }, (_, i) => ({
+      id: `p${i}`,
+      operatorId: "solo",
+      kind: "photo" as const,
+      clock: "cam",
+      captureTime: i * 60_000,
+      timeBasis: "naive-local" as const,
+    }));
+    expect(syncCandidates(media, {})).toEqual([]);
+  });
+});

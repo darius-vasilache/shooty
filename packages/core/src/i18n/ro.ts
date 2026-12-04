@@ -24,6 +24,7 @@ export const ro = {
   "settings.about": "Despre",
   "settings.about.line": "Open source · GPL-3.0 · funcționează complet offline",
   "settings.about.releases": "Versiuni și cod sursă",
+  "settings.about.logs": "Arată jurnalele",
 
   "group.unknown": "Locație necunoscută",
   "group.fallback": "Locul {seq}",

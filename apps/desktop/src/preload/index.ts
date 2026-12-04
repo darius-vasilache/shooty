@@ -16,6 +16,8 @@ const api: ShootyApi = {
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openReleases: () => ipcRenderer.invoke("open:releases"),
   thumbnailUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}`,
+  clipInfo: (mediaId) => ipcRenderer.invoke("media:clip", mediaId),
+  openLogs: () => ipcRenderer.invoke("open:logs"),
   onProgress: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, progress: Progress) => listener(progress);
     ipcRenderer.on("progress", handler);

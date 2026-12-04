@@ -118,5 +118,9 @@ export interface ShootyApi {
   /** Opens the project's Releases page in the default browser. */
   openReleases(): Promise<void>;
   thumbnailUrl(mediaId: string): string;
+  /** Known once the clip's tile has been drawn. */
+  clipInfo(mediaId: string): Promise<{ log?: LogProfile }>;
+  /** Opens the folder with Shooty's log files, for bug reports. */
+  openLogs(): Promise<void>;
   onProgress(listener: (progress: Progress) => void): () => void;
 }

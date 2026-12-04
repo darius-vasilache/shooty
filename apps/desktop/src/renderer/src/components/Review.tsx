@@ -69,6 +69,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   });
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [confirming, setConfirming] = useState(false);
+  // Log profiles are found while a clip's tile is drawn; ask once it has loaded.
+  const [clipLogs, setClipLogs] = useState<Record<string, NonNullable<ScannedMedia["log"]>>>({});
   const [active, setActive] = useState<string | null>(null);
   const stageRef = useRef<HTMLElement>(null);
   // Two full rows of tiles per place, whatever the window width: the last slot is "+N files".
@@ -369,7 +371,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                   const tip = [
                     m.fileName,
                     cameraName(m.cameraLabel),
-                    m.log ? t("desktop.review.logPreview", { profile: LOG_LABEL[m.log] }) : "",
+                    clipLogs[m.id] ? t("desktop.review.logPreview", { profile: LOG_LABEL[clipLogs[m.id]!] }) : "",
                     describeReason(a.reason, { t, locale }),
                     m.timeSource === "file" ? t("desktop.fileTime") : "",
                   ]
@@ -395,10 +397,18 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                         width={320}
                         height={213}
                         onError={(e) => e.currentTarget.classList.add("broken")}
+                        onLoad={
+                          m.kind === "video"
+                            ? () =>
+                                void window.shooty.clipInfo(m.id).then(({ log }) => {
+                                  if (log) setClipLogs((prev) => ({ ...prev, [m.id]: log }));
+                                })
+                            : undefined
+                        }
                       />
-                      {m.kind === "video" && (m.durationSec !== undefined || m.log) && (
+                      {m.kind === "video" && (m.durationSec !== undefined || clipLogs[m.id]) && (
                         <span className="label badge num">
-                          {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", m.log ? LOG_LABEL[m.log] : ""].filter(Boolean).join(" · ")}
+                          {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", clipLogs[m.id] ? LOG_LABEL[clipLogs[m.id]!] : ""].filter(Boolean).join(" · ")}
                         </span>
                       )}
                       <figcaption className="label">{m.fileName}</figcaption>

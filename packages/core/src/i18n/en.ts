@@ -19,6 +19,7 @@ export const en = {
   "settings.about": "About",
   "settings.about.line": "Open source · GPL-3.0 · works fully offline",
   "settings.about.releases": "Releases and source code",
+  "settings.about.logs": "Show log files",
 
   "group.unknown": "Unknown location",
   "group.fallback": "Place {seq}",
