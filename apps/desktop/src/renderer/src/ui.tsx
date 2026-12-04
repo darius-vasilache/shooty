@@ -40,6 +40,21 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   arrow: <path d="M4 12h15M13 6l6 6-6 6" />,
+  // Marks: a flag for "pick", the same flag struck through for "reject", and a star.
+  flag: (
+    <>
+      <path d="M5.5 21V3.5" />
+      <path className="fillable" d="M5.5 4h12l-2.6 4.25L17.5 12.5h-12z" />
+    </>
+  ),
+  "flag-off": (
+    <>
+      <path d="M5.5 21V3.5" />
+      <path className="fillable" d="M5.5 4h12l-2.6 4.25L17.5 12.5h-12z" />
+      <path d="M3 2.5l18 19" />
+    </>
+  ),
+  star: <path className="fillable" d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" />,
   gear: (
     <>
       <circle cx="12" cy="12" r="3" />

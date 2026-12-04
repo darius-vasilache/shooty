@@ -23,10 +23,11 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] **Neutral wording in step 1:** no "photographer" / "videographer". Use "Team member" (*Membru echipă*), "Member 1", "Add member"; "You" (*Tu*) when alone stays.
 
 **Batch 2: how selection and marks look**
-- [ ] **Selected files:** keep the faint red background, drop the white outline, and show a checkbox in the top right corner (rows in To check and tiles in places). Unselected files show the empty checkbox on hover, so it's clear they can be picked.
-- [ ] **Pick / reject as flags:** a flag for picked, a struck-through flag for rejected. The empty (outline) flag is always there on hover, and clicking it picks; stars likewise show their empty outline.
-- [ ] **Colour labels as a gradient:** each row (and tile) takes a soft gradient of its label colour coming in from the right edge, instead of a small dot.
-- [ ] **Bigger previews** in To check rows (about 1.5× the current height).
+- [x] **Selected files:** keep the faint red background, drop the white outline, and show a checkbox in the top right corner (rows in To check and tiles in places). Unselected files show the empty checkbox on hover, so it's clear they can be picked.
+- [x] **Pick / reject as flags:** a flag for picked, a struck-through flag for rejected. The empty (outline) flag is always there on hover, and clicking it picks; stars likewise show their empty outline.
+- [x] **Colour labels as a gradient:** each row (and tile) takes a soft gradient of its label colour coming in from the right edge, instead of a small dot.
+- [x] **Bigger previews** in To check rows (about 1.5× the current height).
+- [x] Keyboard, as in photo editors: 0–5 stars, P pick, X reject, U clear the flag, on the focused file or the whole selection.
 
 **Batch 3: context menu, regrouped**
 - [ ] **Location ›** Copy location · Set location manually (same dialog as "Add place": coordinates or a map link, later the map) · Paste location.

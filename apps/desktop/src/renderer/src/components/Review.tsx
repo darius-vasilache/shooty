@@ -306,6 +306,13 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       selectFrom({ metaKey: true, ctrlKey: true, shiftKey: e.shiftKey }, id);
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[0-5pPxXuU]$/.test(e.key)) {
+      // The keys photo editors use: 0–5 stars, P pick, X reject, U clear the flag.
+      e.preventDefault();
+      const k = e.key.toLowerCase();
+      markOne(id, (m) =>
+        k === "p" ? { ...m, pick: true, reject: false } : k === "x" ? { ...m, reject: true, pick: false } : k === "u" ? { ...m, pick: false, reject: false } : { ...m, rating: Number(k) },
+      );
     } else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
       const r = e.currentTarget.getBoundingClientRect();
       openContext({ clientX: r.left + 12, clientY: r.bottom - 8, preventDefault: () => e.preventDefault() }, id);
@@ -326,6 +333,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       for (const id of ids) next[id] = change({ ...(prev[id] ?? {}) });
       return next;
     });
+  // A mark set on one file from its own controls applies to the whole selection when that file is part of it.
+  const markOne = (id: string, change: (m: Marks) => Marks) => setMark(selected.has(id) ? [...selected] : [id], change);
   const same = <T,>(ids: readonly string[], read: (m: Marks) => T) => {
     const values = new Set(ids.map((id) => read(marks[id] ?? {})));
     return values.size === 1 ? [...values][0] : undefined;
@@ -651,6 +660,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
             onSend={sendTo}
             selected={selected}
             marks={marks}
+            onMark={markOne}
             onSelect={selectFrom}
             onContext={openContext}
             onKeys={tileKeys}
@@ -737,7 +747,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                   return (
                     <figure
                       key={m.id}
-                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""} ${ready.has(m.id) ? "" : "loading"} ${selected.has(m.id) ? "sel" : ""}`}
+                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""} ${ready.has(m.id) ? "" : "loading"} ${selected.has(m.id) ? "sel" : ""} ${labelClass(marks[m.id])}`}
                       aria-busy={!ready.has(m.id)}
                       role="button"
                       tabIndex={0}
@@ -777,7 +787,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                           {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", clipLogs[m.id] ? LOG_LABEL[clipLogs[m.id]!] : ""].filter(Boolean).join(" · ")}
                         </span>
                       )}
-                      <MarkBadges marks={marks[m.id]} />
+                      <span className="tint" aria-hidden="true" />
+                      <MarkControls marks={marks[m.id]} onChange={(change) => markOne(m.id, change)} />
                       <span className="box" aria-hidden="true" />
                       <figcaption className="label">{m.fileName}</figcaption>
                     </figure>
@@ -1011,34 +1022,66 @@ function formatDuration(sec: number): string {
 }
 
 /** Stars, flag and colour on a tile (or inline in a row). */
-function MarkBadges({ marks, inline = false }: { marks: Marks | undefined; inline?: boolean }) {
+/**
+ * Stars and flags on a file. What's set is always shown; on hover (and on selected files) the
+ * empty ones appear next to it, ready to click: a star sets the rating (the same star again
+ * clears it), the flag picks, the struck flag rejects.
+ */
+function MarkControls({ marks, onChange, inline = false }: { marks: Marks | undefined; onChange(change: (m: Marks) => Marks): void; inline?: boolean }) {
   const { t } = useI18n();
-  if (!marks || (!marks.rating && !marks.pick && !marks.reject && !marks.label)) return null;
-  const parts = [
-    marks.label ? t(`desktop.color.${marks.label}`) : "",
-    marks.reject ? t("desktop.mark.reject") : marks.pick ? t("desktop.mark.pick") : "",
-    marks.rating ? t("desktop.mark.stars", { count: marks.rating }) : "",
-  ].filter(Boolean);
+  const rating = marks?.rating ?? 0;
+  const set = rating > 0 || marks?.pick || marks?.reject;
+  // Only the marks themselves keep the click; around them, a click still selects the file.
+  const act = (change: (m: Marks) => Marks) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onChange(change);
+  };
   return (
-    <span className={`marks ${inline ? "inline" : ""}`} aria-label={parts.join(", ")} title={parts.join(" · ")}>
-      {marks.label && <i className={`swatch swatch-${marks.label.toLowerCase()}`} aria-hidden="true" />}
-      {marks.reject ? (
-        <span className="flag reject" aria-hidden="true">
-          ✕
-        </span>
-      ) : marks.pick ? (
-        <span className="flag pick" aria-hidden="true">
-          ✓
-        </span>
-      ) : null}
-      {marks.rating ? (
-        <span className="stars" aria-hidden="true">
-          {"★".repeat(marks.rating)}
-        </span>
-      ) : null}
+    <span className={`marks ${inline ? "inline" : "overlay"} ${set ? "set" : ""}`}>
+      <span className="stars">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            tabIndex={-1}
+            className={`mark star ${n <= rating ? "on" : ""}`}
+            aria-label={t("desktop.mark.stars", { count: n })}
+            aria-pressed={n === rating}
+            title={t("desktop.mark.stars", { count: n })}
+            onClick={act((m) => ({ ...m, rating: m.rating === n ? 0 : n }))}
+          >
+            <Icon name="star" size={13} />
+          </button>
+        ))}
+      </span>
+      <button
+        type="button"
+        tabIndex={-1}
+        className={`mark pick ${marks?.pick ? "on" : ""}`}
+        aria-label={t("desktop.mark.pick")}
+        aria-pressed={!!marks?.pick}
+        title={`${t("desktop.mark.pick")} (P)`}
+        onClick={act((m) => ({ ...m, pick: !m.pick, reject: false }))}
+      >
+        <Icon name="flag" size={14} />
+      </button>
+      <button
+        type="button"
+        tabIndex={-1}
+        className={`mark reject ${marks?.reject ? "on" : ""}`}
+        aria-label={t("desktop.mark.reject")}
+        aria-pressed={!!marks?.reject}
+        title={`${t("desktop.mark.reject")} (X)`}
+        onClick={act((m) => ({ ...m, reject: !m.reject, pick: false }))}
+      >
+        <Icon name="flag-off" size={14} />
+      </button>
     </span>
   );
 }
+
+/** The colour label as a class: the row or tile takes a gradient of it from the right edge. */
+const labelClass = (marks: Marks | undefined) => (marks?.label ? `labeled label-${marks.label.toLowerCase()}` : "");
 
 /** Where files wait for a decision; never a real place id. */
 const CHECK = "__check__";
@@ -1070,6 +1113,7 @@ function CheckSection({
   onSend,
   selected,
   marks,
+  onMark,
   onSelect,
   onContext,
   onKeys,
@@ -1092,6 +1136,7 @@ function CheckSection({
   onSend(ids: readonly string[], target: string): void;
   selected: ReadonlySet<string>;
   marks: Record<string, Marks>;
+  onMark(id: string, change: (m: Marks) => Marks): void;
   onSelect(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string): void;
   onContext(e: { clientX: number; clientY: number; preventDefault(): void }, id: string): void;
   onKeys(e: React.KeyboardEvent<HTMLElement>, id: string): void;
@@ -1182,7 +1227,7 @@ function CheckSection({
           return (
             <li
               key={row.id}
-              className={selected.has(row.id) ? "sel" : ""}
+              className={`${selected.has(row.id) ? "sel" : ""} ${labelClass(marks[row.id])}`}
               aria-selected={selected.has(row.id)}
               tabIndex={0}
               onClick={(e) => {
@@ -1201,8 +1246,8 @@ function CheckSection({
                   className="thumb"
                   src={window.shooty.thumbnailUrl(m.id)}
                   alt=""
-                  width={60}
-                  height={40}
+                  width={90}
+                  height={60}
                   loading="lazy"
                   onLoad={(e) => e.currentTarget.classList.add("loaded")}
                   onError={(e) => e.currentTarget.classList.add("broken")}
@@ -1216,14 +1261,17 @@ function CheckSection({
                     {m.cameraLabel ? ` · ${m.cameraLabel}` : ""}
                   </span>
                 </div>
-                <MarkBadges marks={marks[row.id]} inline />
+                <MarkControls marks={marks[row.id]} onChange={(change) => onMark(row.id, change)} inline />
                 <div className="meta why">
                   {reason === "location" ? t("desktop.check.why.location", { time: time(a.phoneTime) }) : t(`desktop.check.why.${reason}`)}
                 </div>
               </div>
-              {places.length > 0 && (
+              {places.length > 0 ? (
                 <Menu className="typed" label={`${t("desktop.check.choose")}: ${m.fileName}`} backLabel={t("desktop.menu.back")} trigger={<>{t("desktop.check.choose")} ›</>} items={choices([row.id])} />
+              ) : (
+                <span />
               )}
+              <span className="box" aria-hidden="true" />
             </li>
           );
         })}

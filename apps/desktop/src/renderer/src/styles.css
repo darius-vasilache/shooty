@@ -1538,8 +1538,9 @@ button:disabled {
 .tile figcaption {
   position: absolute;
   left: 6px;
-  bottom: 6px;
-  max-width: calc(100% - 12px);
+  top: 6px;
+  z-index: 2;
+  max-width: calc(100% - 36px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1552,6 +1553,10 @@ button:disabled {
 
 .tile:hover figcaption {
   opacity: 1;
+}
+
+.tile:hover .badge {
+  opacity: 0;
 }
 
 .tile.more {
@@ -1606,7 +1611,7 @@ button:disabled {
 
 .issues li {
   display: grid;
-  grid-template-columns: 60px minmax(0, 1fr) auto;
+  grid-template-columns: 90px minmax(0, 1fr) auto 16px;
   gap: 14px;
   align-items: center;
   padding: 10px 0;
@@ -1618,8 +1623,8 @@ button:disabled {
 }
 
 .issues .thumb {
-  width: 60px;
-  height: 40px;
+  width: 90px;
+  height: 60px;
   object-fit: cover;
   display: block;
   background: #0d0d0d;
@@ -1627,8 +1632,8 @@ button:disabled {
 
 .thumb-box {
   position: relative;
-  width: 60px;
-  height: 40px;
+  width: 90px;
+  height: 60px;
   display: grid;
   place-items: center;
   color: var(--fg-3);
@@ -1683,14 +1688,14 @@ button:disabled {
   margin-top: 3px;
 }
 
-/* Selection */
+/* Selection: a faint red ground and a ticked box in the top right corner. The empty box shows on hover. */
 .tile {
   cursor: pointer;
 }
 
 .tile.sel {
-  outline: 2px solid var(--rec);
-  outline-offset: -2px;
+  outline: 1px solid var(--rec);
+  outline-offset: -1px;
 }
 
 .tile:focus-visible {
@@ -1698,29 +1703,43 @@ button:disabled {
   outline-offset: -2px;
 }
 
+.box {
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 150ms var(--ease), background-color 150ms var(--ease);
+  pointer-events: none;
+}
+
 .tile .box {
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 16px;
-  height: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: rgba(0, 0, 0, 0.4);
-  opacity: 0;
-  transition: opacity 150ms var(--ease);
+  z-index: 2;
 }
 
 .tile:hover .box,
-.tile.sel .box {
+.tile:focus-visible .box,
+.tile.sel .box,
+.issues li:hover .box,
+.issues li:focus-visible .box,
+.issues li.sel .box {
   opacity: 1;
 }
 
-.tile.sel .box {
+.sel .box {
+  position: relative;
   background: var(--rec);
   border-color: var(--rec);
 }
 
-.tile.sel .box::after {
+.tile.sel .box {
+  position: absolute;
+}
+
+.sel .box::after {
   content: "";
   position: absolute;
   left: 4px;
@@ -1736,45 +1755,170 @@ button:disabled {
   cursor: pointer;
 }
 
+.issues li .box {
+  align-self: start;
+  margin-top: 2px;
+}
+
 .issues li.sel {
-  background: #120606;
-  box-shadow: inset 2px 0 0 var(--rec);
+  background: #140707;
 }
 
 .issues li:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: -2px;
+  outline: 1px solid var(--fg-3);
+  outline-offset: -1px;
 }
 
-/* Stars, flag and colour */
-.marks {
+/* Colour labels: a gradient of the colour coming in from the right edge, with a thin bar on the edge. */
+.label-red {
+  --label: #e5484d;
+}
+
+.label-yellow {
+  --label: #f5d90a;
+}
+
+.label-green {
+  --label: #46a758;
+}
+
+.label-blue {
+  --label: #3e63dd;
+}
+
+.label-purple {
+  --label: #8e4ec6;
+}
+
+.issues li.labeled {
+  background: linear-gradient(to left, color-mix(in srgb, var(--label) 30%, transparent), color-mix(in srgb, var(--label) 8%, transparent) 38%, transparent 62%);
+  box-shadow: inset -3px 0 0 var(--label);
+}
+
+.issues li.labeled.sel {
+  background:
+    linear-gradient(to left, color-mix(in srgb, var(--label) 30%, transparent), color-mix(in srgb, var(--label) 8%, transparent) 38%, transparent 62%),
+    #140707;
+}
+
+.tile .tint {
   position: absolute;
-  right: 6px;
-  bottom: 6px;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+
+.tile.sel .tint {
+  display: block;
+  background: rgba(255, 69, 58, 0.16);
+}
+
+.tile.labeled .tint {
+  display: block;
+  background: linear-gradient(to left, color-mix(in srgb, var(--label) 55%, transparent), color-mix(in srgb, var(--label) 12%, transparent) 45%, transparent 75%);
+  box-shadow: inset -3px 0 0 var(--label);
+}
+
+.tile.labeled.sel .tint {
+  background:
+    linear-gradient(to left, color-mix(in srgb, var(--label) 55%, transparent), color-mix(in srgb, var(--label) 12%, transparent) 45%, transparent 75%),
+    rgba(255, 69, 58, 0.16);
+}
+
+/* Stars and flags: what's set always shows; the empty ones appear on hover, ready to click. */
+.marks {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 6px;
-  background: rgba(0, 0, 0, 0.72);
-  font-size: 11px;
+  gap: 8px;
   line-height: 1;
   color: var(--fg);
 }
 
+.marks.overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 18px 6px 5px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+  opacity: 0;
+  transition: opacity 150ms var(--ease);
+}
+
+.marks.overlay.set,
+.tile:hover .marks.overlay,
+.tile:focus-visible .marks.overlay,
+.tile.sel .marks.overlay {
+  opacity: 1;
+}
+
 .marks.inline {
-  position: static;
-  display: inline-flex;
   margin: 4px 0 0;
-  padding: 0;
-  background: none;
+  min-height: 15px;
 }
 
 .marks .stars {
-  letter-spacing: 1px;
+  display: flex;
+  gap: 1px;
 }
 
-.marks .flag.reject {
+.mark {
+  display: grid;
+  place-items: center;
+  padding: 1px;
+  color: var(--fg-3);
+  transition: opacity 150ms var(--ease), color 150ms var(--ease);
+}
+
+.mark .icon .fillable {
+  fill: transparent;
+  transition: fill 150ms var(--ease);
+}
+
+.mark:hover {
+  color: var(--fg);
+}
+
+.mark.on {
+  color: var(--fg);
+}
+
+.mark.on .icon .fillable {
+  fill: currentColor;
+}
+
+.mark.reject.on {
   color: var(--rec);
+}
+
+.mark.reject.on .icon .fillable {
+  fill: transparent;
+}
+
+/* Empty marks are hidden until the file is hovered or selected; set ones stay. */
+.marks .mark:not(.on) {
+  opacity: 0;
+}
+
+.marks .star.on ~ .star:not(.on),
+.tile:hover .mark,
+.tile:focus-visible .mark,
+.tile.sel .mark,
+.issues li:hover .mark,
+.issues li:focus-visible .mark,
+.issues li.sel .mark {
+  opacity: 1;
+}
+
+.marks .star.on ~ .star:not(.on) {
+  opacity: 0.45;
+}
+
+.tile:hover .marks .star.on ~ .star:not(.on),
+.issues li:hover .marks .star.on ~ .star:not(.on),
+.sel .marks .star.on ~ .star:not(.on) {
+  opacity: 1;
 }
 
 .swatch {
