@@ -3,6 +3,7 @@ import type { ExifTool } from "exiftool-vendored";
 import { detectLogProfile, type LogProfile } from "@shooty/core";
 import { extensionOf } from "./media.js";
 import { log } from "./log.js";
+import { createHash } from "node:crypto";
 import { previewKey, type PreviewCache } from "./previews.js";
 import { coverTime, ffmpegPath, videoFrame } from "./video.js";
 
@@ -30,6 +31,9 @@ const JPEG = new Set(["jpg", "jpeg"]);
 
 /** Previews being built at once. More would only queue inside ExifTool and slow the visible ones. */
 const CONCURRENCY = 6;
+/** Frames shown when scrubbing a clip on hover. */
+export const SCRUB_FRAMES = 10;
+
 /** Clip frames at once: each is a 4K decode reading megabytes, maybe over a network share. */
 const VIDEO_CONCURRENCY = 2;
 
@@ -147,6 +151,23 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
     return thumb;
   };
 
+  /**
+   * Frame `i` of `SCRUB_FRAMES` across a clip, for scrubbing on hover: taken at the middle of
+   * each tenth, smaller than a tile, kept in the preview cache like any preview.
+   */
+  const buildFrame = async (media: ThumbSource, i: number): Promise<Uint8Array | null> => {
+    const key = createHash("sha1").update(`${previewKey(media)}:scrub:${i}`).digest("hex").slice(0, 32);
+    const hit = await cache.get(key);
+    if (hit) return hit.jpeg;
+    if (!ffmpegPath() || !media.durationSec) return null;
+    const at = (media.durationSec * (i + 0.5)) / SCRUB_FRAMES;
+    const frame = await clips.run(() => videoFrame(media.path, at, 320).catch(() => null));
+    if (!frame) return null;
+    const thumb = media.log ? toDisplay(frame.png, media.log) : resize(frame.png);
+    if (thumb) await cache.put(key, thumb).catch(() => undefined);
+    return thumb;
+  };
+
   const buildViewer = (media: ThumbSource): Promise<Uint8Array | null> =>
     viewerPhotos.run(async () => {
       const source = JPEG.has(extensionOf(media.path))
@@ -164,6 +185,18 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
           return null;
         });
         pending.set(id, p);
+      }
+      return p;
+    },
+    getFrame(id: string, media: ThumbSource, i: number): Promise<Uint8Array | null> {
+      const k = `${id}#${i}`;
+      let p = pending.get(k);
+      if (!p) {
+        p = buildFrame(media, i).catch((error: unknown) => {
+          log(`scrub frame failed: ${media.path}`, error);
+          return null;
+        });
+        pending.set(k, p);
       }
       return p;
     },

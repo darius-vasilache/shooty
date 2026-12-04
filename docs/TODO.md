@@ -72,7 +72,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Each place shows 7 tiles and a "+799 files" tile.
 - [x] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
 - [x] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
-- [ ] Clips are not played. Hovering a clip scrubs through ~10 frames with timecode.
+- [x] Clips are not played. Hovering a clip scrubs through 10 frames with timecode (made on first hover, kept in the preview cache, log clips shown in Rec.709).
 - [ ] **Cameras** section (named "Clocks" for a while; see feedback below):
   - filled from metadata (model, serial, shooter, file count);
   - friendly model names (ILCE-7M4 → α7 IV, Canon codes, Nikon codes);

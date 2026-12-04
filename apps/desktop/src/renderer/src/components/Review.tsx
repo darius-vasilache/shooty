@@ -813,6 +813,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
             {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", clipLogs[m.id] ? LOG_LABEL[clipLogs[m.id]!] : ""].filter(Boolean).join(" · ")}
           </span>
         )}
+        {m.kind === "video" && m.durationSec !== undefined && m.durationSec > 1 && ready.has(m.id) && <ClipScrub id={m.id} duration={m.durationSec} />}
         <span className="tint" aria-hidden="true" />
         <MarkControls marks={marks[m.id]} onChange={(change) => markOne(m.id, change)} />
         <span className="box" aria-hidden="true" />
@@ -1335,6 +1336,47 @@ function joinPath(folder: string, name: string): string {
 const LOG_LABEL: Record<NonNullable<ScannedMedia["log"]>, string> = { "canon-log3": "C-Log3", "apple-log": "Apple Log" };
 
 /** 0:42, 12:05, 1:02:10 */
+const SCRUB_FRAMES = 10;
+
+/**
+ * Hovering a clip runs through it: the pointer's position picks one of ten frames across the
+ * clip, with its time. Frames are made the first time a clip is hovered, then kept.
+ */
+function ClipScrub({ id, duration }: { id: string; duration: number }) {
+  const [frame, setFrame] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState<ReadonlySet<number>>(() => new Set());
+  const warmed = useRef(false);
+  const warm = () => {
+    if (warmed.current) return;
+    warmed.current = true;
+    for (let i = 0; i < SCRUB_FRAMES; i++) {
+      const img = new Image();
+      img.onload = () => setLoaded((prev) => new Set(prev).add(i));
+      img.src = window.shooty.scrubFrameUrl(id, i);
+    }
+  };
+  return (
+    <span
+      className="scrub"
+      aria-hidden="true"
+      onMouseEnter={warm}
+      onMouseMove={(e) => {
+        const box = e.currentTarget.getBoundingClientRect();
+        setFrame(Math.min(SCRUB_FRAMES - 1, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * SCRUB_FRAMES))));
+      }}
+      onMouseLeave={() => setFrame(null)}
+    >
+      {frame !== null && loaded.has(frame) && <img src={window.shooty.scrubFrameUrl(id, frame)} alt="" />}
+      {frame !== null && (
+        <>
+          <span className="scrub-time label num">{loaded.has(frame) ? formatDuration((duration * (frame + 0.5)) / SCRUB_FRAMES) : "…"}</span>
+          <span className="scrub-bar" style={{ width: `${((frame + 1) / SCRUB_FRAMES) * 100}%` }} />
+        </>
+      )}
+    </span>
+  );
+}
+
 function formatDuration(sec: number): string {
   const s = Math.round(sec);
   const h = Math.floor(s / 3600);

@@ -28,7 +28,7 @@ import { createProjectStore } from "./projects.js";
 import { openScanCache, type ScanCache } from "./scan-cache.js";
 import type { FileFacts } from "./scan.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
-import { createThumbnailer } from "./thumbs.js";
+import { createThumbnailer, SCRUB_FRAMES } from "./thumbs.js";
 
 const THUMB_SCHEME = "shooty-thumb";
 const TILE_WIDTH = 480;
@@ -234,6 +234,14 @@ function registerThumbnails(): void {
     const record = records.get(id);
     if (!record || !thumbnailer) return new Response(null, { status: 404 });
     const viewer = url.searchParams.get("view") === "photo";
+    const frame = Number(url.searchParams.get("frame"));
+    if (url.searchParams.has("frame")) {
+      if (record.kind !== "video" || !Number.isInteger(frame) || frame < 0 || frame >= SCRUB_FRAMES) return new Response(null, { status: 404 });
+      // The cover first: it finds out whether the clip is log, which its frames follow.
+      await thumbnailer.get(id, record);
+      const jpeg = await thumbnailer.getFrame(id, record, frame);
+      return jpeg ? new Response(new Uint8Array(jpeg), { headers: { "content-type": "image/jpeg", "cache-control": "max-age=3600" } }) : new Response(null, { status: 404 });
+    }
     if (viewer && record.kind !== "photo") return new Response(null, { status: 404 });
     // Development only: SHOOTY_DEBUG_SLOW_PREVIEWS=2000 pretends previews come from a slow NAS.
     const slow = !app.isPackaged ? Number(process.env.SHOOTY_DEBUG_SLOW_PREVIEWS ?? 0) : 0;

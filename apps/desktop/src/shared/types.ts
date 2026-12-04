@@ -290,6 +290,8 @@ export interface ShootyApi {
   /** Opens the project's Releases page in the default browser. */
   openReleases(): Promise<void>;
   thumbnailUrl(mediaId: string): string;
+  /** Frame `i` (0–9) across a clip, for scrubbing on hover. */
+  scrubFrameUrl(mediaId: string, i: number): string;
   photoUrl(mediaId: string): string;
   /** Opens the file's folder with the file selected. */
   revealMedia(mediaId: string): Promise<void>;

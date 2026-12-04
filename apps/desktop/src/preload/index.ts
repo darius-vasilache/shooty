@@ -31,6 +31,7 @@ const api: ShootyApi = {
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openReleases: () => ipcRenderer.invoke("open:releases"),
   thumbnailUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}`,
+  scrubFrameUrl: (mediaId, i) => `shooty-thumb://media/${encodeURIComponent(mediaId)}?frame=${i}`,
   photoUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}?view=photo`,
   clipInfo: (mediaId) => ipcRenderer.invoke("media:clip", mediaId),
   revealMedia: (mediaId) => ipcRenderer.invoke("media:reveal", mediaId),
