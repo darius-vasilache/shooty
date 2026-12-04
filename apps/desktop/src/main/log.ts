@@ -21,7 +21,9 @@ async function prepare(): Promise<void> {
 
 export function log(...parts: unknown[]): void {
   const line = `${new Date().toISOString()} ${parts.map((p) => (p instanceof Error ? `${p.message}\n${p.stack ?? ""}` : typeof p === "string" ? p : JSON.stringify(p))).join(" ")}\n`;
-  if (!app.isPackaged) process.stdout.write(line);
+  // Outside Electron (unit tests) there's no app: the line only goes to stdout.
+  if (!app?.isPackaged) process.stdout.write(line);
+  if (!app) return;
   ready ??= prepare().catch(() => {});
   void ready.then(() => appendFile(file(), line)).catch(() => {});
 }

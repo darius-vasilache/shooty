@@ -27,3 +27,15 @@ export function shortPath(path: string, keep = 3): string {
 /** Modifier keys as the user's platform writes them: ⌘ ⇧ on macOS, Ctrl Shift elsewhere. */
 export const isMac = typeof window !== "undefined" && window.shooty?.platform === "darwin";
 export const keys = { mod: isMac ? "⌘" : "Ctrl", shift: isMac ? "⇧" : "Shift" };
+
+/** "18,4 MB", "1,2 GB", in the reader's number format. */
+export function formatBytes(bytes: number, locale: string): string {
+  const units = ["kilobyte", "megabyte", "gigabyte"] as const;
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return new Intl.NumberFormat(locale, { style: "unit", unit: units[unit], unitDisplay: "short", maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
+}

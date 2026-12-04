@@ -1,8 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { isLocale } from "@shooty/core";
-import type { AppSettings } from "../shared/types.js";
+import { isAbsolute } from "node:path";
+import { PREVIEW_LIMITS_GB, type AppSettings } from "../shared/types.js";
 
-const DEFAULTS: AppSettings = { locale: "system", motion: "full" };
+const DEFAULTS: AppSettings = { locale: "system", motion: "full", previewFolder: "", previewLimitGb: 5, previewCleanAfterMove: false };
 
 export async function loadSettings(path: string): Promise<AppSettings> {
   try {
@@ -16,7 +17,11 @@ export async function loadSettings(path: string): Promise<AppSettings> {
 export function sanitize(settings: Partial<AppSettings>): AppSettings {
   const locale = settings.locale === "system" || (settings.locale && isLocale(settings.locale)) ? settings.locale : "system";
   const motion = settings.motion === "reduced" ? "reduced" : "full";
-  return { locale, motion };
+  const previewFolder = typeof settings.previewFolder === "string" && isAbsolute(settings.previewFolder) ? settings.previewFolder : "";
+  const previewLimitGb =
+    settings.previewLimitGb === null ? null : (PREVIEW_LIMITS_GB as readonly number[]).includes(Number(settings.previewLimitGb)) ? Number(settings.previewLimitGb) : 5;
+  const previewCleanAfterMove = settings.previewCleanAfterMove === true;
+  return { locale, motion, previewFolder, previewLimitGb, previewCleanAfterMove };
 }
 
 export async function saveSettings(path: string, settings: AppSettings): Promise<void> {

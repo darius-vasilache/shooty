@@ -1,12 +1,14 @@
 import { LOCALE_NAMES, LOCALES, type LocalePreference } from "@shooty/core";
 import { useEffect, useState } from "react";
+import { PREVIEW_LIMITS_GB, type AppSettings, type PreviewStats } from "../../../shared/types";
+import { formatBytes, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { usePrefs } from "../prefs";
-import { IconButton, Reveal, Segmented, TextAction, useDialog } from "../ui";
+import { IconButton, Reveal, Segmented, TextAction, Toggle, useDialog } from "../ui";
 
 /** The settings sheet: slides in from the right, Esc or the scrim closes it. */
 export function Settings({ open, onClose }: { open: boolean; onClose(): void }) {
-  const { t, preference, setPreference } = useI18n();
+  const { t, preference, setPreference, intlLocale } = useI18n();
   const { motion, setMotion } = usePrefs();
   const ref = useDialog(open, onClose);
   const [version, setVersion] = useState("");
@@ -14,6 +16,23 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
   useEffect(() => {
     void window.shooty.appInfo().then((info) => setVersion(info.version));
   }, []);
+
+  // Previews: how much they take and where, read again each time the sheet opens.
+  const [stats, setStats] = useState<PreviewStats | null>(null);
+  const [stored, setStored] = useState<AppSettings | null>(null);
+  const [busy, setBusy] = useState<"moving" | null>(null);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setNote("");
+    void window.shooty.previewStats().then(setStats);
+    void window.shooty.getSettings().then(setStored);
+  }, [open]);
+  const change = async (patch: Partial<AppSettings>) => {
+    setStored(await window.shooty.setSettings(patch));
+    setStats(await window.shooty.previewStats());
+  };
+  const limit = stored ? (stored.previewLimitGb === null ? "none" : String(stored.previewLimitGb)) : "5";
 
   return (
     <div className={`sheet-layer ${open ? "open" : ""}`} aria-hidden={!open} inert={!open}>
@@ -47,6 +66,71 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
               ]}
             />
           </div>
+        </section>
+
+        <section className="previews">
+          <h3 className="label">{t("settings.previews")}</h3>
+          <div className="srow">
+            <span>{t("settings.previews.used")}</span>
+            <span className="num">
+              {stats ? `${formatBytes(stats.bytes, intlLocale)} · ${t("settings.previews.count", { count: stats.count })}` : "…"}
+            </span>
+          </div>
+          <div className="srow">
+            <span>{t("settings.previews.folder")}</span>
+            <span className="meta path" title={stats?.folder}>
+              {stats ? shortPath(stats.folder) : "…"}
+            </span>
+          </div>
+          <div className="srow">
+            <span>{t("settings.previews.limit")}</span>
+            <Segmented
+              label={t("settings.previews.limit")}
+              value={limit}
+              onChange={(v) => void change({ previewLimitGb: v === "none" ? null : Number(v) })}
+              options={[
+                ...PREVIEW_LIMITS_GB.map((gb) => ({ value: String(gb), label: `${gb} GB` })),
+                { value: "none", label: t("settings.previews.noLimit") },
+              ]}
+            />
+          </div>
+          <div className="srow">
+            <span>{t("settings.previews.cleanAfterMove")}</span>
+            <Toggle
+              label={t("settings.previews.cleanAfterMove")}
+              checked={stored?.previewCleanAfterMove ?? false}
+              onChange={(v) => void change({ previewCleanAfterMove: v })}
+            />
+          </div>
+          <p className="meta previews-hint">{t("settings.previews.hint")}</p>
+          <div className="previews-actions">
+            <TextAction
+              disabled={busy !== null}
+              onClick={async () => {
+                setBusy("moving");
+                try {
+                  const next = await window.shooty.movePreviews();
+                  if (next) setStats(next);
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            >
+              {busy === "moving" ? t("settings.previews.moving") : `${t("settings.previews.move")} ›`}
+            </TextAction>
+            <TextAction
+              disabled={busy !== null || !stats?.count}
+              onClick={async () => {
+                setStats(await window.shooty.clearPreviews());
+                setNote(t("settings.previews.cleared"));
+              }}
+            >
+              {t("settings.previews.clear")} ›
+            </TextAction>
+          </div>
+          <p className="meta" role="status">
+            {note}
+          </p>
         </section>
 
         <section className="about">

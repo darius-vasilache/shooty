@@ -34,9 +34,9 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [ ] Keep: Move to ›, Stars ›, Pick / Reject, Label ›, Show in folder, Deselect.
 
 **Batch 4: previews made once, kept, managed**
-- [ ] **Never make the same preview twice.** Today previews go to a temporary folder that's deleted at every scan. Keep them in a lasting cache, keyed by file path + size + modified time (+ preview version), so a folder opened again loads its tiles straight away, even from the NAS.
-- [ ] Default location: the app's data folder. **Settings › Previews:** location (move it to another drive; existing previews move with it), current size and count, size limit (least recently used removed first), "Delete previews of files I've moved" switch, **Clear cache**.
-- [ ] Pause / resume generating, with progress (see "Previews and cache" below).
+- [x] **Never make the same preview twice.** Previews used to go to a temporary folder deleted at every scan. They now stay in a lasting cache keyed by file name + size + modified time (+ preview version), not the folder, so a folder opened again, or the sorted folder after a move, loads its tiles straight away, even from the NAS. The log profile found while drawing is kept with them.
+- [x] Default location: the app's data folder. **Settings › Previews:** location (move it to another drive; existing previews move with it), current size and count, size limit (least recently used removed first), "Delete previews of files I've moved" switch, **Clear cache**.
+- [x] Pause / resume generating, with progress (see "Previews and cache" below).
 
 **Still open after these:** choosing a place on the offline map; the place view for big places; the photo viewer.
 
@@ -82,7 +82,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Log footage: Canon Log 3 and Apple Log are recognised (10-bit, not HLG/PQ, from Canon or Apple: those bodies only record 10-bit in log or HDR) and tiles show a Rec.709 preview from the published curves, plus a saturation lift instead of a gamut matrix. Files are never changed. *Still to do:* test with the owner's real Canon Log 3 and Apple Log clips; the log / 709 split on hover.
 - [ ] Generate previews in the background, visible tiles first, with progress ("Previews 1.252 / 2.911").
 - [ ] Keep the cache small: ~320 px WebP thumbnails (~15 KB each), one sprite per clip.
-- [ ] **Settings › Previews:**
+- [x] **Settings › Previews:**
   - cache location (default: app data folder; can move to another drive);
   - current size and file count;
   - size limit (e.g. 1 GB / 5 GB / no limit), least recently used removed first;
@@ -128,8 +128,8 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] **Place menu (⋯)** on every place: rename, merge with another place, move all to "To check". Keyboard: Enter opens, arrows move, Esc closes or goes back. *Still to do:* set the real place on a map (with the map work).
 - [x] **Default destination:** a new folder named after the session (event name or session kind + date, e.g. `Nunta Ioana & Andrei 2026-06-14`), created next to the first card folder; the name is editable, and empty sorts straight into the destination. *Still to do:* a default root folder in Settings.
 - [ ] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
-- [ ] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
-- [ ] **Pause / resume** preview generation, with progress, so a slow laptop isn't busy while you work.
+- [x] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
+- [x] **Pause / resume** preview generation, with progress, so a slow laptop isn't busy while you work.
 - [ ] **My cameras (optional):** a list in Settings of the user's bodies, read from files they've imported (model + serial), each with a nickname and owner ("Canon R6 · Mihai"). It's not needed for grouping (metadata already says which camera), but it:
   - tells two identical bodies apart even when a file has no serial;
   - shows friendly names everywhere;

@@ -1,5 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
-import { availableParallelism, tmpdir } from "node:os";
+import { mkdir, readFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
@@ -19,6 +19,7 @@ import { createQrDecoder } from "./qr.js";
 import { scan, type MediaRecord } from "./scan.js";
 import { loadSettings, sanitize, saveSettings } from "./settings.js";
 import { log, logFolder } from "./log.js";
+import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer } from "./thumbs.js";
 
 const THUMB_SCHEME = "shooty-thumb";
@@ -90,7 +91,8 @@ const decodeQr = createQrDecoder();
 const allowedFolders = new Set<string>();
 const journals = new Set<string>();
 let records = new Map<string, MediaRecord>();
-let thumbCache = "";
+let previews: PreviewCache | undefined;
+let previewsPaused = false;
 let thumbnailer: ReturnType<typeof createThumbnailer> | undefined;
 let settingsPath = "";
 const RELEASES_URL = "https://github.com/darius-vasilache/shooty/releases";
@@ -184,9 +186,37 @@ function registerIpc(): void {
   ipcMain.handle("open:releases", () => shell.openExternal(RELEASES_URL));
   ipcMain.handle("settings:get", () => loadSettings(settingsPath));
   ipcMain.handle("settings:set", async (_e, patch: Partial<AppSettings>) => {
-    const next = sanitize({ ...(await loadSettings(settingsPath)), ...patch });
+    const current = await loadSettings(settingsPath);
+    // The preview folder only changes through "Move previews" (a folder the user picked).
+    const next = sanitize({ ...current, ...patch, previewFolder: current.previewFolder });
     await saveSettings(settingsPath, next);
+    if (next.previewLimitGb !== current.previewLimitGb) await previews?.setLimit(limitBytes(next));
     return next;
+  });
+
+  const previewStats = () => ({ ...(previews?.stats() ?? { folder: "", bytes: 0, count: 0 }), paused: previewsPaused });
+  ipcMain.handle("previews:stats", previewStats);
+  ipcMain.handle("previews:clear", async () => {
+    await previews?.clear();
+    // Tiles already drawn in this session would otherwise be served from memory, not made again.
+    thumbnailer?.reset();
+    log("previews: cleared");
+    return previewStats();
+  });
+  ipcMain.handle("previews:move", async () => {
+    if (!previews) return null;
+    const result = await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"], defaultPath: previews.folder });
+    const picked = result.filePaths[0];
+    if (result.canceled || !picked) return null;
+    // A folder of its own inside the one picked, so clearing never touches the user's files.
+    const target = basename(picked).toLowerCase() === "shooty previews" ? picked : join(picked, "Shooty previews");
+    await previews.moveTo(resolve(target));
+    await saveSettings(settingsPath, { ...(await loadSettings(settingsPath)), previewFolder: previews.folder });
+    return previewStats();
+  });
+  ipcMain.handle("previews:pause", (_e, paused: boolean) => {
+    previewsPaused = paused === true;
+    thumbnailer?.setPaused(previewsPaused);
   });
   ipcMain.handle("system:languages", () => app.getPreferredSystemLanguages());
 
@@ -239,10 +269,10 @@ function registerIpc(): void {
     log(`scan: done in ${Date.now() - started} ms`, { files: out.records.length, syncs: out.syncs.length, errors: out.errors.length });
     for (const e of out.errors.slice(0, 50)) log("scan: could not read", e);
     records = new Map(out.records.map((r) => [r.id, r]));
-    if (thumbCache) await rm(thumbCache, { recursive: true, force: true });
-    thumbCache = await mkdtemp(join(tmpdir(), "shooty-thumbs-"));
-    thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, thumbCache);
-    const media: ScannedMedia[] = out.records.map(({ path: _path, sidecars: _sidecars, ...rest }) => rest);
+    thumbnailer?.reset();
+    thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, previews!);
+    thumbnailer.setPaused(previewsPaused);
+    const media: ScannedMedia[] = out.records.map(({ path: _path, sidecars: _sidecars, modified: _modified, ...rest }) => rest);
     return { media, syncs: out.syncs, errors: out.errors };
   });
 
@@ -264,6 +294,14 @@ function registerIpc(): void {
     });
     const result = await applyMoves(destination, moves, { exiftool, onProgress: sendProgress });
     journals.add(result.journalPath);
+    if ((await loadSettings(settingsPath)).previewCleanAfterMove && previews) {
+      const moved = request.moves.flatMap((m) => {
+        const record = records.get(m.mediaId);
+        return record && !result.failed.some((f) => f.fileName === record.fileName) ? [previewKey(record)] : [];
+      });
+      await previews.remove(moved);
+      log(`previews: removed ${moved.length} after the move`);
+    }
     return result;
   });
 
@@ -285,8 +323,13 @@ function registerIpc(): void {
   });
 }
 
-void app.whenReady().then(() => {
+const limitBytes = (settings: AppSettings) => (settings.previewLimitGb === null ? null : settings.previewLimitGb * 1024 ** 3);
+
+void app.whenReady().then(async () => {
   settingsPath = join(app.getPath("userData"), "settings.json");
+  const settings = await loadSettings(settingsPath);
+  previews = await openPreviewCache(settings.previewFolder || join(app.getPath("userData"), "previews"), { limitBytes: limitBytes(settings) });
+  log("previews:", previews.stats());
   lockDownNetwork();
   registerThumbnails();
   registerIpc();
@@ -302,5 +345,5 @@ app.on("window-all-closed", () => {
 
 app.on("will-quit", () => {
   void exiftool.end();
-  if (thumbCache) void rm(thumbCache, { recursive: true, force: true });
+  void previews?.flush();
 });

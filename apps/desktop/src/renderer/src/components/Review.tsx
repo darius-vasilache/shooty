@@ -76,6 +76,16 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   const [clipLogs, setClipLogs] = useState<Record<string, NonNullable<ScannedMedia["log"]>>>({});
   // Tiles whose preview has arrived (or failed): the rest show a loading line.
   const [ready, setReady] = useState<ReadonlySet<string>>(() => new Set());
+  // Pausing previews frees a slow laptop (or a busy NAS) while you work; it carries over to the next scan.
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    void window.shooty.previewStats().then((s) => setPaused(s.paused));
+  }, []);
+  const togglePaused = () => {
+    const next = !paused;
+    setPaused(next);
+    void window.shooty.pausePreviews(next);
+  };
   const markReady = (id: string) => setReady((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
   const [active, setActive] = useState<string | null>(null);
   // The user's own decisions: file → place id, or CHECK. They win over the plan.
@@ -600,7 +610,12 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
             {shownIds.length > 0 && shownReady < shownIds.length && (
               <div className="previews-progress" role="status" aria-live="polite">
                 <ProgressLine value={shownReady / shownIds.length} />
-                <span className="meta num">{t("desktop.review.previews", { done: shownReady, total: shownIds.length })}</span>
+                <span className="meta num">
+                  {t(paused ? "desktop.review.paused" : "desktop.review.previews", { done: shownReady, total: shownIds.length })}
+                </span>
+                <TextAction className="pause" aria-pressed={paused} onClick={togglePaused}>
+                  {paused ? t("desktop.review.resume") : t("desktop.review.pause")}
+                </TextAction>
               </div>
             )}
           </div>

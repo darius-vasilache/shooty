@@ -13,6 +13,8 @@ export interface MediaRecord extends ScannedMedia {
   sidecars: string[];
   /** Clips: the HDR curve from the header, so HLG/PQ clips aren't mistaken for log. */
   transfer?: string;
+  /** The file's modified time as read: with name and size, it finds the file's preview again. */
+  modified?: string;
 }
 
 export interface ScanOutput {
@@ -83,6 +85,7 @@ export async function scan(
           cameraLabel: camera.label,
           hasGps: hasGps(tags),
           sizeBytes: typeof tags.FileSize === "number" ? tags.FileSize : 0,
+          ...(tags.FileModifyDate !== undefined ? { modified: String(tags.FileModifyDate) } : {}),
           sidecars: findSidecars(path, names.get(dirname(path))),
           ...(filePosition(tags) ? { position: filePosition(tags)! } : {}),
           ...(isPhoneMaker(tags.Make) && time.basis === "utc" && time.source === "metadata" ? { trustedClock: true } : {}),

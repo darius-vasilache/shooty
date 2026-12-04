@@ -834,6 +834,24 @@ button:disabled {
   color: var(--fg);
 }
 
+.previews .path {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previews-hint {
+  margin: 8px 0 14px;
+  color: var(--fg-3);
+}
+
+.previews-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+}
+
 .about {
   color: var(--fg-3);
 }
@@ -1446,9 +1464,19 @@ button:disabled {
 
 .previews-progress {
   display: grid;
-  gap: 6px;
-  width: 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px 16px;
+  width: 320px;
   margin-top: 4px;
+}
+
+.previews-progress > :first-child {
+  grid-column: 1 / -1;
+}
+
+.previews-progress .pause {
+  color: var(--fg-2);
 }
 
 .previews-progress .meta {

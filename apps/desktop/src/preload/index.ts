@@ -19,6 +19,10 @@ const api: ShootyApi = {
   clipInfo: (mediaId) => ipcRenderer.invoke("media:clip", mediaId),
   revealMedia: (mediaId) => ipcRenderer.invoke("media:reveal", mediaId),
   openLogs: () => ipcRenderer.invoke("open:logs"),
+  previewStats: () => ipcRenderer.invoke("previews:stats"),
+  clearPreviews: () => ipcRenderer.invoke("previews:clear"),
+  movePreviews: () => ipcRenderer.invoke("previews:move"),
+  pausePreviews: (paused) => ipcRenderer.invoke("previews:pause", paused),
   logError: (text) => ipcRenderer.send("log:error", text),
   onProgress: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, progress: Progress) => listener(progress);

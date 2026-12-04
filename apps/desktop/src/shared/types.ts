@@ -117,6 +117,22 @@ export interface AppSettings {
   locale: LocalePreference;
   /** "reduced" turns animations off even when the system allows them. */
   motion: MotionPreference;
+  /** Where previews are kept; empty means the app's data folder. */
+  previewFolder: string;
+  /** Size limit for previews in GB; null = no limit. */
+  previewLimitGb: number | null;
+  /** Remove the previews of files once they've been moved. */
+  previewCleanAfterMove: boolean;
+}
+
+export const PREVIEW_LIMITS_GB = [1, 5, 20] as const;
+
+export interface PreviewStats {
+  folder: string;
+  bytes: number;
+  count: number;
+  /** True while previews are paused. */
+  paused: boolean;
 }
 
 export interface AppInfo {
@@ -146,6 +162,11 @@ export interface ShootyApi {
   clipInfo(mediaId: string): Promise<{ log?: LogProfile }>;
   /** Opens the folder with Shooty's log files, for bug reports. */
   openLogs(): Promise<void>;
+  previewStats(): Promise<PreviewStats>;
+  clearPreviews(): Promise<PreviewStats>;
+  /** Asks for a folder and moves the previews there; null when the user cancels. */
+  movePreviews(): Promise<PreviewStats | null>;
+  pausePreviews(paused: boolean): Promise<void>;
   /** Writes a renderer error to main.log. */
   logError(text: string): void;
   onProgress(listener: (progress: Progress) => void): () => void;

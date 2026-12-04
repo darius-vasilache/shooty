@@ -1,10 +1,9 @@
-import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 import type { ExifTool } from "exiftool-vendored";
 import { detectLogProfile, type LogProfile } from "@shooty/core";
 import { extensionOf } from "./media.js";
 import { log } from "./log.js";
+import { previewKey, type PreviewCache } from "./previews.js";
 import { coverTime, ffmpegPath, videoFrame } from "./video.js";
 
 /** Image bytes (JPEG or PNG) → a JPEG no wider than a tile needs. */
@@ -14,6 +13,10 @@ export type ToDisplay = (image: Uint8Array, profile: LogProfile) => Uint8Array |
 
 export interface ThumbSource {
   path: string;
+  fileName: string;
+  sizeBytes: number;
+  /** The file's modified time, part of the cache key. */
+  modified?: string;
   kind: "photo" | "video";
   cameraLabel: string;
   durationSec?: number;
@@ -57,8 +60,9 @@ async function embeddedImage(path: string, exiftool: ExifTool, tags: readonly st
 function newestFirstQueue(limit: number) {
   const waiting: Array<() => void> = [];
   let running = 0;
+  let paused = false;
   const next = () => {
-    while (running < limit && waiting.length) {
+    while (!paused && running < limit && waiting.length) {
       running++;
       waiting.pop()!();
     }
@@ -80,21 +84,31 @@ function newestFirstQueue(limit: number) {
     clear(): void {
       waiting.length = 0;
     },
+    /** Paused: what's running finishes, nothing new starts. */
+    setPaused(value: boolean): void {
+      paused = value;
+      next();
+    },
   };
 }
 
 /**
- * Small JPEG previews for the review grid, cached on disk. Requests wait in a queue that
- * serves the newest first: tiles the user just scrolled to come before ones they've passed.
+ * Small JPEG previews for the review grid, kept in the preview cache so a file is only ever
+ * drawn once. Requests wait in a queue that serves the newest first: tiles the user just
+ * scrolled to come before ones they've passed.
  */
-export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay: ToDisplay, cacheDir: string) {
+export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay: ToDisplay, cache: PreviewCache) {
   const pending = new Map<string, Promise<Uint8Array | null>>();
   const photos = newestFirstQueue(CONCURRENCY);
   const clips = newestFirstQueue(VIDEO_CONCURRENCY);
 
   const build = async (id: string, media: ThumbSource): Promise<Uint8Array | null> => {
-    const cached = join(cacheDir, `${id}.jpg`);
-    if (existsSync(cached)) return readFile(cached);
+    const key = previewKey(media);
+    const hit = await cache.get(key);
+    if (hit) {
+      if (hit.log) media.log = hit.log;
+      return hit.jpeg;
+    }
     let thumb: Uint8Array | null;
     if (media.kind === "video") {
       if (!ffmpegPath()) {
@@ -127,8 +141,7 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
       thumb = resize(source);
     }
     if (!thumb) return null;
-    await mkdir(cacheDir, { recursive: true });
-    await writeFile(cached, thumb);
+    await cache.put(key, thumb, media.log).catch((error: unknown) => log("previews: could not keep a preview", error));
     return thumb;
   };
 
@@ -148,6 +161,10 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
       pending.clear();
       photos.clear();
       clips.clear();
+    },
+    setPaused(value: boolean): void {
+      photos.setPaused(value);
+      clips.setPaused(value);
     },
   };
 }
