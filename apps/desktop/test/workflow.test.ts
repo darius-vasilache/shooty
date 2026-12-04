@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { encodeSyncPayload, organize, parseReport, renderPathTemplate, type Report } from "@shooty/core";
 import { applyMoves, readJournal, undoJournal } from "../src/main/apply.js";
 import { createQrDecoder } from "../src/main/qr.js";
-import { scan, type MediaRecord } from "../src/main/scan.js";
+import { openScanCache } from "../src/main/scan-cache.js";
+import { scan, type FileFacts, type MediaRecord } from "../src/main/scan.js";
 
 /**
  * ImageMagick 7 is `magick`; version 6 is `convert`. On Windows, `convert` is also a
@@ -138,6 +139,34 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
 
     expect(out.syncs).toHaveLength(1);
     expect(out.syncs[0]).toMatchObject({ mediaId: records[0]!.id, phoneTime: at(10, 2) });
+  });
+
+  it("reads each file once: a second scan only checks them, and reads again what changed", async () => {
+    const cache = openScanCache<FileFacts>(join(root, "scan-cache"));
+    let reads = 0;
+    const counting = new Proxy(exiftool, {
+      get(target, key, receiver) {
+        if (key === "readRaw") return (...args: Parameters<ExifTool["readRaw"]>) => (reads++, target.readRaw(...args));
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const operators = [{ id: "op1", name: "Ana", folders: [join(root, "card")] }];
+    const first = await scan(operators, { op1: [report] }, { exiftool: counting, decodeQr: createQrDecoder(), cache });
+    const firstReads = reads;
+    expect(firstReads).toBeGreaterThanOrEqual(5);
+
+    reads = 0;
+    // A new run of the app: the cache comes from disk.
+    const again = await scan(operators, { op1: [report] }, { exiftool: counting, decodeQr: createQrDecoder(), cache: openScanCache<FileFacts>(join(root, "scan-cache")) });
+    expect(reads).toBe(0);
+    expect(again.records).toEqual(first.records);
+    expect(again.syncs).toEqual(first.syncs);
+
+    // One file changes: only it is read again.
+    await exiftool.write(join(card, "DSC00002.JPG"), { Artist: "Ana" }, { writeArgs: ["-overwrite_original"] });
+    reads = 0;
+    await scan(operators, { op1: [report] }, { exiftool: counting, decodeQr: createQrDecoder(), cache: openScanCache<FileFacts>(join(root, "scan-cache")) });
+    expect(reads).toBe(1);
   });
 
   it("moves files into place folders, writes GPS, and can undo everything", async () => {

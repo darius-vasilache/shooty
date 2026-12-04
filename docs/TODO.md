@@ -56,7 +56,9 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 
 ## Recent projects
 
-- [ ] After a scan finishes, keep the session in **Recent projects** on the setup screen. Going back from review and reopening the project should restore its processed files, places and review edits immediately. Reuse completed scan results and previews for unchanged files.
+- [x] After a scan finishes, keep the session in **Recent projects** on the setup screen. Going back from review and reopening the project should restore its processed files, places and review edits immediately. Reuse completed scan results and previews for unchanged files.
+
+- [x] Done: a project file per session (people, folders, reports, every review decision), saved as you work; the first screen lists the last ones. Files are only read once: a read cache keyed by path, size and modified time (QR sync finds included) makes reopening (or analyzing again) check files instead of reading them. Projects whose files were moved stay listed as "files moved".
 
 ## Loading files
 

@@ -1,6 +1,7 @@
 import type { LoadedReport } from "../../../shared/types";
 import { shortPath } from "../format";
 import { useI18n } from "../i18n";
+import { RecentProjects } from "./RecentProjects";
 import { Button, IconButton, Reveal, TextAction } from "../ui";
 
 export interface OperatorDraft {
@@ -31,10 +32,12 @@ export function Setup({
   operators,
   onChange,
   onAnalyze,
+  onOpenProject,
 }: {
   operators: OperatorDraft[];
   onChange(operators: OperatorDraft[]): void;
   onAnalyze(): void;
+  onOpenProject(id: string): void;
 }) {
   const { t } = useI18n();
   const update = (id: string, patch: Partial<OperatorDraft>) => onChange(operators.map((o) => (o.id === id ? { ...o, ...patch } : o)));
@@ -127,6 +130,8 @@ export function Setup({
         <TextAction className="add-shooter" onClick={() => onChange([...operators, { id: crypto.randomUUID(), name: "", folders: [], reports: [] }])}>
           + {t("desktop.operator.add")}
         </TextAction>
+
+        <RecentProjects onOpen={onOpenProject} />
       </div>
 
       <footer className="setup-foot">

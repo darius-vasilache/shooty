@@ -10,6 +10,7 @@ import type {
   ApplyRequest,
   AppSettings,
   MapDetail,
+  Project,
   LoadedReport,
   Progress,
   ScanRequest,
@@ -22,6 +23,9 @@ import { loadSettings, loadSettingsSync, sanitize, saveSettings } from "./settin
 import { log, logFolder } from "./log.js";
 import { createMapStore, REGIONS } from "./maps.js";
 import { createUpdater, networkProblem } from "./updates.js";
+import { createProjectStore } from "./projects.js";
+import { openScanCache, type ScanCache } from "./scan-cache.js";
+import type { FileFacts } from "./scan.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer } from "./thumbs.js";
 
@@ -125,6 +129,8 @@ let records = new Map<string, MediaRecord>();
 let previews: PreviewCache | undefined;
 let maps: ReturnType<typeof createMapStore> | undefined;
 let updates: ReturnType<typeof createUpdater> | undefined;
+let projects: ReturnType<typeof createProjectStore> | undefined;
+let scanCache: ScanCache<FileFacts> | undefined;
 /** The bundled world map, read once: land, borders and cities. */
 let baseMap: Promise<Record<string, unknown>> | undefined;
 /** The bundled world map and fonts: next to the app when packaged, in the project in development. */
@@ -250,6 +256,27 @@ function registerIpc(): void {
   ipcMain.handle("updates:state", () => updates?.state);
   ipcMain.handle("updates:check", () => updates?.check());
   ipcMain.handle("updates:install", () => updates?.install());
+  ipcMain.handle("projects:list", () => projects?.list() ?? []);
+  ipcMain.handle("projects:save", async (_e, project: Project) => {
+    if (!projects) return;
+    // Only folders the user picked in this run are kept: a project can't widen what the app may touch.
+    const operators = (project.operators ?? []).map((o) => ({ ...o, folders: (o.folders ?? []).filter((f) => isAllowed(f)) }));
+    const destination = project.review?.destination;
+    const review = project.review && destination && !isAllowedRoot(destination) ? { ...project.review, destination: undefined } : project.review;
+    await projects.save({ ...project, operators, ...(review ? { review } : {}), updatedAt: Date.now() });
+  });
+  ipcMain.handle("projects:open", async (_e, id: string) => {
+    const project = await projects?.read(String(id));
+    if (!project) return null;
+    // Saved by this app from folders the user picked: they may be used again.
+    for (const o of project.operators) allow(o.folders);
+    return project;
+  });
+  ipcMain.handle("projects:delete", async (_e, id: string) => {
+    await projects?.remove(String(id));
+    return projects?.list() ?? [];
+  });
+  ipcMain.handle("scan-cache:clear", () => scanCache?.clear());
   ipcMain.handle("app:relaunch", () => {
     app.relaunch();
     app.exit(0);
@@ -365,6 +392,7 @@ function registerIpc(): void {
     const out = await scan(request.operators, reports, {
       exiftool,
       decodeQr,
+      ...(scanCache ? { cache: scanCache } : {}),
       signal: controller.signal,
       onProgress: (p) => {
         if (controller.signal.aborted) return;
@@ -444,6 +472,8 @@ void app.whenReady().then(async () => {
   // own: Chromium's network stack, so the system proxy and certificates apply (Node's fetch
   // ignores them, and fails behind antivirus HTTPS scanning), and the window's lockdown stays as it is.
   const network = session.fromPartition("shooty-network", { cache: false });
+  projects = createProjectStore(join(app.getPath("userData"), "projects"));
+  scanCache = openScanCache<FileFacts>(join(app.getPath("userData"), "scan-cache"));
   maps = createMapStore(join(app.getPath("userData"), "maps"), (input, init) => network.fetch(input as string, init));
   updates = createUpdater((state) => window?.webContents.send("updates:state", state), network);
   // A quiet look for a new version a little after startup, unless turned off in Settings.

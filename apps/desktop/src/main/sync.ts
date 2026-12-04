@@ -51,6 +51,8 @@ interface FindSyncsDeps {
   decodeQr: QrDecoder;
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
+  /** QR codes already found in a file (unchanged since), and where to keep new finds. */
+  qr?: { get(path: string): Promise<string[] | undefined>; set(path: string, texts: string[]): Promise<void> };
 }
 
 /** Bytes of an image the QR decoder can read: the JPEG itself, or a preview embedded in RAW/HEIF. */
@@ -81,7 +83,7 @@ export async function readDecodableImage(path: string, exiftool: ExifTool): Prom
 export async function findSyncs<T extends Candidate & { path: string; cameraLabel: string }>(
   media: readonly T[],
   reports: Record<string, Report[]>,
-  { exiftool, decodeQr, onProgress, signal }: FindSyncsDeps,
+  { exiftool, decodeQr, onProgress, signal, qr }: FindSyncsDeps,
 ): Promise<FoundSync[]> {
   const candidates = syncCandidates(media, reports);
   const syncs: FoundSync[] = [];
@@ -93,9 +95,14 @@ export async function findSyncs<T extends Candidate & { path: string; cameraLabe
       signal?.throwIfAborted();
       const sessions = new Set((reports[m.operatorId] ?? []).map((r) => r.sessionId));
       try {
-        const image = await readDecodableImage(m.path, exiftool);
-        if (signal?.aborted || !image) return;
-        for (const text of await decodeQr(image)) {
+        let texts = await qr?.get(m.path);
+        if (!texts) {
+          const image = await readDecodableImage(m.path, exiftool);
+          if (signal?.aborted || !image) return;
+          texts = await decodeQr(image);
+          await qr?.set(m.path, texts);
+        }
+        for (const text of texts) {
           const payload = decodeSyncPayload(text);
           if (payload && sessions.has(payload.sessionId)) {
             syncs.push({

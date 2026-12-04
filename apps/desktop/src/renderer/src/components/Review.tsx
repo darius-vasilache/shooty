@@ -15,7 +15,7 @@ import {
   UNKNOWN_GROUP_ID,
 } from "@shooty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COLOR_LABELS, type ApplyRequest, type Marks, type ScanResult, type ScannedMedia } from "../../../shared/types";
+import { COLOR_LABELS, type ApplyRequest, type Marks, type ReviewSnapshot, type ScanResult, type ScannedMedia } from "../../../shared/types";
 import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, ContextMenu, Icon, IconButton, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
@@ -42,17 +42,21 @@ interface Props {
   scan: ScanResult;
   onBack(): void;
   onApply(request: ApplyRequest, groups: number): void;
+  /** Where a reopened project left off. */
+  initial?: ReviewSnapshot;
+  /** Every change worth keeping, for the project file. */
+  onSnapshot?(snapshot: ReviewSnapshot, places: number): void;
 }
 
-export function Review({ operators, scan: originalScan, onBack, onApply }: Props) {
+export function Review({ operators, scan: originalScan, onBack, onApply, initial, onSnapshot }: Props) {
   const { t, locale, intlLocale } = useI18n();
-  const [cameraOverrides, setCameraOverrides] = useState(new Map<string, SessionCamera>());
-  const [addedCameras, setAddedCameras] = useState<SessionCamera[]>([]);
+  const [cameraOverrides, setCameraOverrides] = useState(() => new Map<string, SessionCamera>(initial?.cameraOverrides ?? []));
+  const [addedCameras, setAddedCameras] = useState<SessionCamera[]>(initial?.addedCameras ?? []);
   const [cameraTargets, setCameraTargets] = useState<string[]>([]);
   const [newCameraName, setNewCameraName] = useState("");
   // Camera names and clock corrections typed during review, keyed by camera body.
-  const [cameraNames, setCameraNames] = useState<Record<string, string>>({});
-  const [clockFix, setClockFix] = useState<Record<string, number>>({});
+  const [cameraNames, setCameraNames] = useState<Record<string, string>>(initial?.cameraNames ?? {});
+  const [clockFix, setClockFix] = useState<Record<string, number>>(initial?.clockFix ?? {});
   const [renaming, setRenaming] = useState<string | null>(null);
   const [fixingTime, setFixingTime] = useState<string | null>(null);
   const scan = useMemo(() => renameCameras(assignCameras(originalScan, cameraOverrides), cameraNames), [originalScan, cameraOverrides, cameraNames]);
@@ -81,23 +85,26 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
   const firstReport = Object.values(reports).flat()[0];
   const utcOffset = firstReport?.utcOffsetMinutes ?? -new Date().getTimezoneOffset();
 
-  const [options, setOptions] = useState<Pick<OrganizeOptions, "radiusMeters" | "minDwellMs" | "transit">>({
+  const [options, setOptions] = useState<Pick<OrganizeOptions, "radiusMeters" | "minDwellMs" | "transit">>(initial?.options ?? {
     radiusMeters: firstReport?.settings.radiusMeters ?? 200,
     minDwellMs: firstReport?.settings.minDwellMs ?? 5 * 60_000,
     transit: firstReport?.settings.transit ?? "nearest-in-time",
   });
-  const [names, setNames] = useState<Record<string, string>>({});
-  const [destination, setDestination] = useState(() => parentFolder(operators.find((o) => o.folders.length)?.folders[0] ?? ""));
+  const [names, setNames] = useState<Record<string, string>>(initial?.names ?? {});
+  const [destination, setDestination] = useState(() => initial?.destination ?? parentFolder(operators.find((o) => o.folders.length)?.folders[0] ?? ""));
   const multi = operators.filter((o) => o.folders.length).length > 1;
   const event = firstReport?.event;
   const eventTemplate = event?.output?.template && isValidTemplate(event.output.template) ? event.output.template : undefined;
   const [template, setTemplate] = useState(
-    eventTemplate && multi && !eventTemplate.includes("{operator}")
-      ? `${eventTemplate}/{operator}`
-      : (eventTemplate ?? (multi ? "{seq} - {place}/{operator}" : "{seq} - {place}")),
+    () =>
+      initial?.template ??
+      (eventTemplate && multi && !eventTemplate.includes("{operator}")
+        ? `${eventTemplate}/{operator}`
+        : (eventTemplate ?? (multi ? "{seq} - {place}/{operator}" : "{seq} - {place}"))),
   );
-  const [writeGps, setWriteGps] = useState(event?.output?.writeGps ?? true);
+  const [writeGps, setWriteGps] = useState(initial?.writeGps ?? event?.output?.writeGps ?? true);
   const [folder, setFolder] = useState(() => {
+    if (initial?.folder !== undefined) return initial.folder;
     const first = scan.media.reduce((min, m) => Math.min(min, m.captureTime), Number.POSITIVE_INFINITY);
     const date = Number.isFinite(first) ? formatLocalDate(first, utcOffset) : "";
     return [event?.name ?? sessionLabel(scan.media, t), date].filter(Boolean).join(" ");
@@ -123,24 +130,24 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
   const markReady = (id: string) => setReady((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
   const [active, setActive] = useState<string | null>(null);
   // The user's own decisions: file → place id, or CHECK. They win over the plan.
-  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [overrides, setOverrides] = useState<Record<string, string>>(initial?.overrides ?? {});
   const [checkFilter, setCheckFilter] = useState<CheckReason | "all">("all");
   const [checkShowAll, setCheckShowAll] = useState(false);
-  const [checkOutput, setCheckOutput] = useState<"stay" | "folder">("stay");
+  const [checkOutput, setCheckOutput] = useState<"stay" | "folder">(initial?.checkOutput ?? "stay");
   const nameRefs = useRef(new Map<string, HTMLTextAreaElement>());
   // Places added during review. With a position they catch files like a phone's place.
-  const [userPlaces, setUserPlaces] = useState<Array<NewPlace & { id: string }>>([]);
+  const [userPlaces, setUserPlaces] = useState<Array<NewPlace & { id: string }>>(initial?.userPlaces ?? []);
   const [adding, setAdding] = useState(false);
   const [locationTargets, setLocationTargets] = useState<string[]>([]);
   // Selection, and what the user marked. Marks are written as XMP when files move.
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const anchorId = useRef<string | null>(null);
-  const [marks, setMarks] = useState<Record<string, Marks>>({});
+  const [marks, setMarks] = useState<Record<string, Marks>>(initial?.marks ?? {});
   const [contextAt, setContextAt] = useState<{ x: number; y: number } | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
   // A copied location: the place it belongs to and, if known, the exact position.
   const [clipboard, setClipboard] = useState<{ groupId: string; position?: LatLon; fileName: string } | null>(null);
-  const [pastedGps, setPastedGps] = useState<Record<string, LatLon>>({});
+  const [pastedGps, setPastedGps] = useState<Record<string, LatLon>>(initial?.pastedGps ?? {});
   const stageRef = useRef<HTMLElement>(null);
   // Two full rows of tiles per place, whatever the window width: the last slot is "+N files".
   const [columns, setColumns] = useState(4);
@@ -247,6 +254,33 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
     withFiles.sort((a, b) => a.firstTime - b.firstTime);
     return [...withFiles, ...empty].map((g, i) => ({ ...g, seq: i + 1 }));
   }, [plan, placement, assignments, userGroupIds]);
+
+  // Everything worth keeping, reported on each change so the project file stays current.
+  const snapshotRef = useRef(onSnapshot);
+  snapshotRef.current = onSnapshot;
+  const filledPlaces = places.filter((p) => p.mediaIds.length).length;
+  useEffect(() => {
+    snapshotRef.current?.(
+      {
+        options,
+        names,
+        destination,
+        template,
+        writeGps,
+        folder,
+        overrides,
+        checkOutput,
+        userPlaces,
+        marks,
+        pastedGps,
+        cameraOverrides: [...cameraOverrides],
+        addedCameras,
+        cameraNames,
+        clockFix,
+      },
+      filledPlaces,
+    );
+  }, [options, names, destination, template, writeGps, folder, overrides, checkOutput, userPlaces, marks, pastedGps, cameraOverrides, addedCameras, cameraNames, clockFix, filledPlaces]);
 
   const checkIds = useMemo(
     () => [...placement.where].filter(([, g]) => g === CHECK).map(([id]) => id).sort((a, b) => assignments.get(a)!.phoneTime - assignments.get(b)!.phoneTime),

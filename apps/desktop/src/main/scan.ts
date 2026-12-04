@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { basename, dirname } from "node:path";
 import type { ExifTool } from "exiftool-vendored";
 import type { Report } from "@shooty/core";
@@ -5,6 +6,7 @@ import type { FoundSync, OperatorSetup, Progress, ScannedMedia } from "../shared
 import { findSidecars, listFolder, mediaKind } from "./media.js";
 import { cameraIdentity, captureTime, filePosition, hasGps, isPhoneMaker, METADATA_ARGS, photoMetadata, videoDuration, videoTransfer, type RawTags } from "./metadata.js";
 import { mapLimit } from "./pool.js";
+import { stampOf, type ScanCache } from "./scan-cache.js";
 import { findSyncs, type QrDecoder } from "./sync.js";
 
 /** A scanned file with the parts only the main process may see. */
@@ -23,9 +25,17 @@ export interface ScanOutput {
   errors: Array<{ path: string; message: string }>;
 }
 
+/** What a file says about itself: the part of a record that can be kept between scans. */
+export type FileFacts = Omit<MediaRecord, "id" | "operatorId" | "path" | "fileName" | "sidecars">;
+
+/** A file's id for the session: the same file keeps it across scans, so review edits find it again. */
+export const mediaId = (path: string) => `f${createHash("sha1").update(path).digest("hex").slice(0, 16)}`;
+
 export interface ScanDeps {
   exiftool: ExifTool;
   decodeQr: QrDecoder;
+  /** Earlier reads: unchanged files aren't read again. */
+  cache?: ScanCache<FileFacts>;
   signal?: AbortSignal;
   onProgress?: (progress: Progress) => void;
 }
@@ -38,7 +48,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 export async function scan(
   operators: readonly OperatorSetup[],
   reports: Record<string, Report[]>,
-  { exiftool, decodeQr, onProgress, signal }: ScanDeps,
+  { exiftool, decodeQr, onProgress, signal, cache }: ScanDeps,
 ): Promise<ScanOutput> {
   const errors: ScanOutput["errors"] = [];
 
@@ -67,20 +77,20 @@ export async function scan(
   const scanned = await mapLimit(
     unique,
     METADATA_CONCURRENCY,
-    async ({ operatorId, path }, index): Promise<MediaRecord | null> => {
+    async ({ operatorId, path }): Promise<MediaRecord | null> => {
       signal?.throwIfAborted();
       const kind = mediaKind(path)!;
+      const own = { id: mediaId(path), operatorId, path, fileName: basename(path), sidecars: findSidecars(path, names.get(dirname(path))) };
       try {
+        const stamp = cache ? await stampOf(path) : null;
+        const known = stamp ? await cache!.get(path, stamp) : null;
+        if (known) return { ...own, ...known.data };
         const tags = (await exiftool.readRaw(path, METADATA_ARGS)) as RawTags;
         const time = captureTime(tags, kind);
         if (!time) throw new Error("no capture time");
         const camera = cameraIdentity(tags);
         const photo = kind === "photo" ? photoMetadata(tags) : undefined;
-        return {
-          id: `m${index + 1}`,
-          operatorId,
-          path,
-          fileName: basename(path),
+        const facts: FileFacts = {
           kind,
           ...(photo ? { photo } : {}),
           clock: `${camera.key}:${kind}:${time.basis}`,
@@ -91,12 +101,13 @@ export async function scan(
           hasGps: hasGps(tags),
           sizeBytes: typeof tags.FileSize === "number" ? tags.FileSize : 0,
           ...(tags.FileModifyDate !== undefined ? { modified: String(tags.FileModifyDate) } : {}),
-          sidecars: findSidecars(path, names.get(dirname(path))),
           ...(filePosition(tags) ? { position: filePosition(tags)! } : {}),
           ...(isPhoneMaker(tags.Make) && time.basis === "utc" && time.source === "metadata" ? { trustedClock: true } : {}),
           ...(kind === "video" && videoDuration(tags) !== undefined ? { durationSec: videoDuration(tags)! } : {}),
           ...(kind === "video" && videoTransfer(tags) ? { transfer: videoTransfer(tags)! } : {}),
         };
+        if (stamp) await cache!.set(path, { ...stamp, data: facts });
+        return { ...own, ...facts };
       } catch (error) {
         errors.push({ path, message: message(error) });
         return null;
@@ -112,7 +123,24 @@ export async function scan(
     decodeQr,
     signal,
     onProgress: (done, totalCandidates) => onProgress?.({ phase: "sync", done, total: totalCandidates }),
+    ...(cache
+      ? {
+          qr: {
+            get: async (path: string) => {
+              const stamp = await stampOf(path);
+              return stamp ? (await cache.get(path, stamp))?.qr : undefined;
+            },
+            set: (path: string, texts: string[]) => cache.setQr(path, texts),
+          },
+        }
+      : {}),
   });
+
+  if (cache) {
+    // Files that are gone (deleted, or moved away) leave the cache of the folders scanned.
+    for (const dir of new Set(unique.map((f) => dirname(f.path)))) await cache.prune(dir, names.get(dir) ?? new Set());
+    await cache.save();
+  }
 
   return { records, syncs, errors };
 }

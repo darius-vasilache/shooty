@@ -1,6 +1,6 @@
 import type { Report } from "@shooty/core";
 import { useEffect, useRef, useState } from "react";
-import type { ApplyRequest, ApplyResult, Progress, ScanResult, UndoResult } from "../../shared/types";
+import type { ApplyRequest, ApplyResult, Progress, Project, ReviewSnapshot, ScanResult, UndoResult } from "../../shared/types";
 import { Crash } from "./components/Crash";
 import { Done } from "./components/Done";
 import { Review } from "./components/Review";
@@ -57,21 +57,52 @@ export function App() {
     setScreen("setup");
   };
 
-  const analyze = async () => {
+  // The project this session is saved as (Recent projects), and the review it left off at.
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const project = useRef<{ id: string; name: string; createdAt: number; files: number; places: number; review?: ReviewSnapshot } | null>(null);
+  const saveTimer = useRef<number | undefined>(undefined);
+  const saveProject = (patch: Partial<Project> = {}, ops: OperatorDraft[] = operators) => {
+    const p = project.current;
+    if (!p) return;
+    const operatorsToKeep = ops.map(({ id, name, folders, reports }) => ({ id, name, folders, reports }));
+    void window.shooty
+      .saveProject({ id: p.id, name: p.name, createdAt: p.createdAt, updatedAt: Date.now(), files: p.files, places: p.places, operators: operatorsToKeep, ...(p.review ? { review: p.review } : {}), ...patch })
+      .catch(() => undefined);
+  };
+  const onSnapshot = (review: ReviewSnapshot, places: number) => {
+    const p = project.current;
+    if (!p) return;
+    p.review = review;
+    p.places = places;
+    if (review.folder?.trim()) p.name = review.folder.trim();
+    // Saved a moment after the last change, not on every keystroke.
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => saveProject(), 800);
+  };
+
+  const analyze = async (ops: OperatorDraft[] = operators) => {
     const generation = ++scanGeneration.current;
     setError(null);
     setProgress(null);
     setScreen("scanning");
     try {
       const reports: Record<string, Report[]> = {};
-      for (const o of operators) reports[o.id] = o.reports.flatMap((r) => (r.report ? [r.report] : []));
+      for (const o of ops) reports[o.id] = o.reports.flatMap((r) => (r.report ? [r.report] : []));
       const out = await window.shooty.scan({
-        operators: operators
-          .map((o, i) => ({ id: o.id, name: operatorLabel(o, i, t, activeShooters(operators).length <= 1), folders: o.folders }))
+        operators: ops
+          .map((o, i) => ({ id: o.id, name: operatorLabel(o, i, t, activeShooters(ops).length <= 1), folders: o.folders }))
           .filter((o) => o.folders.length),
         reports,
       });
       if (generation !== scanGeneration.current) return;
+      if (!project.current) {
+        const first = ops.flatMap((o) => o.folders)[0] ?? "";
+        const id = crypto.randomUUID();
+        project.current = { id, name: first.split(/[\\/]/).filter(Boolean).pop() ?? first, createdAt: Date.now(), files: out.media.length, places: 0 };
+        setProjectId(id);
+      }
+      project.current.files = out.media.length;
+      saveProject({}, ops);
       setScan(out);
       setScreen("review");
     } catch (error) {
@@ -85,7 +116,10 @@ export function App() {
     run(
       "applying",
       async () => {
-        setResult({ apply: await window.shooty.apply(request), groups });
+        const applied = await window.shooty.apply(request);
+        setResult({ apply: applied, groups });
+        // Its files have moved: the project stays in the list, marked as done.
+        saveProject({ applied: { at: Date.now(), destination: applied.destination } });
         setUndo(null);
         setScreen("done");
       },
@@ -102,7 +136,19 @@ export function App() {
       "done",
     );
 
+  const openProject = async (id: string) => {
+    const p = await window.shooty.openProject(id);
+    if (!p) return;
+    const ops: OperatorDraft[] = p.operators.map((o) => ({ id: o.id, name: o.name, folders: o.folders, reports: o.reports }));
+    project.current = { id: p.id, name: p.name, createdAt: p.createdAt, files: p.files, places: p.places, ...(p.review ? { review: p.review } : {}) };
+    setProjectId(p.id);
+    setOperators(ops);
+    await analyze(ops);
+  };
+
   const reset = () => {
+    project.current = null;
+    setProjectId(null);
     setOperators([]);
     setScan(null);
     setResult(null);
@@ -140,10 +186,18 @@ export function App() {
         onRestart={() => setScreen("setup")}
       >
       <div className="screen">
-        {screen === "setup" && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} />}
+        {screen === "setup" && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} onOpenProject={(id) => void openProject(id)} />}
         {screen === "scanning" && <Working progress={progress} onCancel={cancelScan} title={t("desktop.scan.title")} />}
         {screen === "review" && scan && (
-          <Review operators={operators} scan={scan} onBack={() => setScreen("setup")} onApply={(r, g) => void apply(r, g)} />
+          <Review
+            key={projectId ?? "new"}
+            operators={operators}
+            scan={scan}
+            initial={project.current?.review}
+            onSnapshot={onSnapshot}
+            onBack={() => setScreen("setup")}
+            onApply={(r, g) => void apply(r, g)}
+          />
         )}
         {screen === "applying" && <Working progress={progress} title={progress?.phase === "undoing" ? t("desktop.undoing") : t("desktop.moving")} />}
         {screen === "done" && result && (

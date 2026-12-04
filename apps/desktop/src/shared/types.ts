@@ -175,6 +175,52 @@ export interface PreviewStats {
   paused: boolean;
 }
 
+/**
+ * Everything decided on the review screen, saved with the project so reopening it brings it
+ * all back. File ids are stable (made from the path), so the edits find their files again.
+ */
+export interface ReviewSnapshot {
+  options?: { radiusMeters: number; minDwellMs: number; transit: "nearest-in-time" | "unknown" };
+  names?: Record<string, string>;
+  destination?: string;
+  template?: string;
+  writeGps?: boolean;
+  folder?: string;
+  overrides?: Record<string, string>;
+  checkOutput?: "stay" | "folder";
+  userPlaces?: Array<{ id: string; name: string; position?: { lat: number; lon: number }; radiusMeters: number }>;
+  marks?: Record<string, Marks>;
+  pastedGps?: Record<string, { lat: number; lon: number }>;
+  cameraOverrides?: Array<[string, { id: string; label: string; trusted?: boolean }]>;
+  addedCameras?: Array<{ id: string; label: string; trusted?: boolean }>;
+  cameraNames?: Record<string, string>;
+  clockFix?: Record<string, number>;
+}
+
+export interface ProjectOperator {
+  id: string;
+  name: string;
+  folders: string[];
+  reports: LoadedReport[];
+}
+
+/** A session kept on this computer, listed under Recent projects. */
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  files: number;
+  places: number;
+  /** Set once its files were moved: reopening it would find empty folders. */
+  applied?: { at: number; destination: string };
+}
+
+export interface Project extends ProjectSummary {
+  operators: ProjectOperator[];
+  review?: ReviewSnapshot;
+}
+
 /** Where looking for a new version stands. */
 export interface UpdateState {
   status: "idle" | "checking" | "latest" | "available" | "downloading" | "ready" | "error";
@@ -201,6 +247,14 @@ export interface ShootyApi {
   appInfo(): Promise<AppInfo>;
   /** Restarts the app (to apply hardware acceleration). */
   relaunch(): Promise<void>;
+  listProjects(): Promise<ProjectSummary[]>;
+  /** Saves (creates or updates) a project; folders the app wasn't given are dropped. */
+  saveProject(project: Project): Promise<void>;
+  /** Loads a project and lets the app use its folders again. */
+  openProject(id: string): Promise<Project | null>;
+  deleteProject(id: string): Promise<ProjectSummary[]>;
+  /** Forgets every earlier read of files, so the next scan reads them all. */
+  clearScanCache(): Promise<void>;
   updateState(): Promise<UpdateState>;
   checkForUpdates(): Promise<UpdateState>;
   /** Restarts into a downloaded update, or opens the download page where it can't install itself. */

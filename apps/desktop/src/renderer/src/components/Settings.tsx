@@ -133,6 +133,14 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
             >
               {t("settings.previews.clear")} ›
             </TextAction>
+            <TextAction
+              onClick={async () => {
+                await window.shooty.clearScanCache();
+                setNote(t("settings.reads.cleared"));
+              }}
+            >
+              {t("settings.reads.clear")} ›
+            </TextAction>
           </div>
           <p className="meta" role="status">
             {note}
