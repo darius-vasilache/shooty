@@ -18,9 +18,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { COLOR_LABELS, type ApplyRequest, type Marks, type ScanResult, type ScannedMedia } from "../../../shared/types";
 import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
 import { useI18n } from "../i18n";
-import { Button, ContextMenu, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
+import { Button, ContextMenu, Icon, IconButton, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
 import { assignCameras, cameraBody, type SessionCamera } from "../cameras";
 import { PlaceGrid } from "./PlaceGrid";
+import { PhotoViewer } from "./PhotoViewer";
 import { AddPlace, type NewPlace } from "./AddPlace";
 import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
 
@@ -130,6 +131,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
   const anchorId = useRef<string | null>(null);
   const [marks, setMarks] = useState<Record<string, Marks>>({});
   const [contextAt, setContextAt] = useState<{ x: number; y: number } | null>(null);
+  const [viewerId, setViewerId] = useState<string | null>(null);
   // A copied location: the place it belongs to and, if known, the exact position.
   const [clipboard, setClipboard] = useState<{ groupId: string; position?: LatLon; fileName: string } | null>(null);
   const [pastedGps, setPastedGps] = useState<Record<string, LatLon>>({});
@@ -330,6 +332,10 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
   };
   // Files in the order they appear on screen, for Shift ranges.
   const visualOrder = useMemo(() => placeFiles ?? [...checkIds, ...places.flatMap((g) => g.mediaIds)], [checkIds, places, placeFiles]);
+  const viewerIds = useMemo(() => visualOrder.filter((id) => media.get(id)?.kind === "photo"), [visualOrder, media]);
+  const openPhoto = (id: string) => {
+    if (viewerIds.includes(id)) setViewerId(id);
+  };
 
   /** Click: one file. Ctrl (⌘ on macOS): add or remove. Shift: a range from the last click. */
   const selectFrom = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string) => {
@@ -407,6 +413,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
     const flag = same(ids, (m) => (m.pick ? "pick" : m.reject ? "reject" : "none"));
     const label = same(ids, (m) => m.label ?? "none");
     return [
+      ...(one && oneFile?.kind === "photo" ? [{ label: t("desktop.photo.open"), onSelect: () => openPhoto(one) }] : []),
       {
         label: t("desktop.mark.moveTo"),
         items: [
@@ -635,9 +642,23 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
         style={i >= 0 && i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
         title={tip}
         onClick={(e) => selectFrom(e, m.id)}
+        onDoubleClick={(e) => {
+          if (m.kind === "photo" && !(e.target as HTMLElement).closest("button")) openPhoto(m.id);
+        }}
         onContextMenu={(e) => openContext(e, m.id)}
         onKeyDown={(e) => tileKeys(e, m.id)}
       >
+        {m.kind === "photo" && (
+          <IconButton
+            className="photo-open"
+            icon="expand"
+            label={`${t("desktop.photo.open")}: ${m.fileName}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              openPhoto(m.id);
+            }}
+          />
+        )}
         <span className="placeholder" aria-hidden="true">
           <Icon name={m.kind === "video" ? "film" : "camera"} size={20} />
           <span className="meta">{t("desktop.preview.none")}</span>
@@ -823,6 +844,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
             onSelect={selectFrom}
             onContext={openContext}
             onKeys={tileKeys}
+            onOpen={openPhoto}
             sectionRef={(el) => {
               if (el) sectionRefs.current.set(CHECK, el);
             }}
@@ -918,6 +940,26 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
           </div>
         )}
         <ContextMenu at={contextAt} items={selectionActions(selectedIds)} label={t("desktop.select.menu")} backLabel={t("desktop.menu.back")} onClose={() => setContextAt(null)} />
+        {viewerId && viewerIds.includes(viewerId) && (
+          <PhotoViewer
+            key={viewerId}
+            item={media.get(viewerId)!}
+            ids={viewerIds}
+            files={media}
+            index={viewerIds.indexOf(viewerId)}
+            currentPlaceId={placement.where.get(viewerId)}
+            places={places.map((place) => ({ id: place.id, name: groupName(place) }))}
+            shooter={operatorName.get(media.get(viewerId)!.operatorId)}
+            captureTime={assignments.get(viewerId)?.phoneTime ?? media.get(viewerId)!.captureTime}
+            utcOffset={utcOffset}
+            onClose={() => setViewerId(null)}
+            onNavigate={setViewerId}
+            onMove={(target) => {
+              sendTo([viewerId], target);
+              setViewerId(null);
+            }}
+          />
+        )}
       </main>
 
       <aside className="panel" aria-label={t("desktop.output")}>
@@ -1233,6 +1275,7 @@ function CheckSection({
   onSelect,
   onContext,
   onKeys,
+  onOpen,
   sectionRef,
 }: {
   ids: string[];
@@ -1256,6 +1299,7 @@ function CheckSection({
   onSelect(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string): void;
   onContext(e: { clientX: number; clientY: number; preventDefault(): void }, id: string): void;
   onKeys(e: React.KeyboardEvent<HTMLElement>, id: string): void;
+  onOpen(id: string): void;
   sectionRef(el: HTMLElement | null): void;
 }) {
   const { t, intlLocale } = useI18n();
@@ -1351,6 +1395,9 @@ function CheckSection({
                 onSelect(e, row.id);
               }}
               onContextMenu={(e) => onContext(e, row.id)}
+              onDoubleClick={(e) => {
+                if (m.kind === "photo" && !(e.target as HTMLElement).closest("button")) onOpen(m.id);
+              }}
               onKeyDown={(e) => {
                 if ((e.target as HTMLElement).closest("button")) return;
                 onKeys(e, row.id);
@@ -1386,6 +1433,17 @@ function CheckSection({
                 <Menu className="typed" label={`${t("desktop.check.choose")}: ${m.fileName}`} backLabel={t("desktop.menu.back")} trigger={<>{t("desktop.check.choose")} ›</>} items={choices([row.id])} />
               ) : (
                 <span />
+              )}
+              {m.kind === "photo" && (
+                <IconButton
+                  className="issue-open"
+                  icon="expand"
+                  label={`${t("desktop.photo.open")}: ${m.fileName}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpen(m.id);
+                  }}
+                />
               )}
               <span className="box" aria-hidden="true" />
             </li>

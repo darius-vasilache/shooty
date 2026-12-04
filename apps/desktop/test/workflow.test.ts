@@ -88,7 +88,7 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     convert(["-size", "1200x800", "xc:#333", qrPng, "-geometry", "+350+150", "-composite", syncJpg]);
 
     await photo("DSC00001.JPG", at(10, 2), {}, syncJpg);
-    await photo("DSC00002.JPG", at(10, 30));
+    await photo("DSC00002.JPG", at(10, 30), { LensModel: "50 mm f/1.8", FNumber: 1.8, ExposureTime: 0.008, ISO: 800 });
     await photo("DSC00003.ARW", at(12));
     writeFileSync(join(card, "DSC00003.xmp"), '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>');
     await photo("DSC00004.ARW", at(12, 10));
@@ -134,6 +134,7 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     expect(records[2]!.sidecars.map((s) => relative(card, s))).toEqual(["DSC00003.xmp"]);
     expect(records[4]!.hasGps).toBe(true);
     expect(records[0]).toMatchObject({ cameraLabel: "SONY ILCE-7M4 ·2345", timeBasis: "naive-local" });
+    expect(records[1]!.photo).toEqual({ lens: "50 mm f/1.8", aperture: 1.8, exposureTime: 0.008, iso: 800 });
 
     expect(out.syncs).toHaveLength(1);
     expect(out.syncs[0]).toMatchObject({ mediaId: records[0]!.id, phoneTime: at(10, 2) });

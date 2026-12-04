@@ -3,7 +3,7 @@ import type { ExifTool } from "exiftool-vendored";
 import type { Report } from "@shooty/core";
 import type { FoundSync, OperatorSetup, Progress, ScannedMedia } from "../shared/types.js";
 import { findSidecars, listFolder, mediaKind } from "./media.js";
-import { cameraIdentity, captureTime, filePosition, hasGps, isPhoneMaker, METADATA_ARGS, videoDuration, videoTransfer, type RawTags } from "./metadata.js";
+import { cameraIdentity, captureTime, filePosition, hasGps, isPhoneMaker, METADATA_ARGS, photoMetadata, videoDuration, videoTransfer, type RawTags } from "./metadata.js";
 import { mapLimit } from "./pool.js";
 import { findSyncs, type QrDecoder } from "./sync.js";
 
@@ -75,12 +75,14 @@ export async function scan(
         const time = captureTime(tags, kind);
         if (!time) throw new Error("no capture time");
         const camera = cameraIdentity(tags);
+        const photo = kind === "photo" ? photoMetadata(tags) : undefined;
         return {
           id: `m${index + 1}`,
           operatorId,
           path,
           fileName: basename(path),
           kind,
+          ...(photo ? { photo } : {}),
           clock: `${camera.key}:${kind}:${time.basis}`,
           captureTime: time.time,
           timeBasis: time.basis,

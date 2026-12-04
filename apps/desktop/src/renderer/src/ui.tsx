@@ -40,6 +40,7 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   arrow: <path d="M4 12h15M13 6l6 6-6 6" />,
+  expand: <path d="M14 4h6v6M20 4l-8 8M10 20H4v-6M4 20l8-8" />,
   // Marks: a flag for "pick", the same flag struck through for "reject", and a star.
   flag: (
     <>
@@ -531,13 +532,13 @@ export function useDialog(open: boolean, onClose: () => void) {
   return container;
 }
 
-export function Modal({ open, onClose, labelledBy, children }: { open: boolean; onClose(): void; labelledBy: string; children: ReactNode }) {
+export function Modal({ open, onClose, labelledBy, children, className = "" }: { open: boolean; onClose(): void; labelledBy: string; children: ReactNode; className?: string }) {
   const ref = useDialog(open, onClose);
   if (!open) return null;
   return (
     <div className="modal-layer">
       <div className="scrim" onClick={onClose} />
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={labelledBy} ref={ref}>
+      <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} ref={ref}>
         {children}
       </div>
     </div>

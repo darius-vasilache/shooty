@@ -97,10 +97,12 @@ function newestFirstQueue(limit: number) {
  * drawn once. Requests wait in a queue that serves the newest first: tiles the user just
  * scrolled to come before ones they've passed.
  */
-export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay: ToDisplay, cache: PreviewCache) {
+export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay: ToDisplay, cache: PreviewCache, resizeViewer: Resize = resize) {
   const pending = new Map<string, Promise<Uint8Array | null>>();
+  const viewerPending = new Map<string, Promise<Uint8Array | null>>();
   const photos = newestFirstQueue(CONCURRENCY);
   const clips = newestFirstQueue(VIDEO_CONCURRENCY);
+  const viewerPhotos = newestFirstQueue(1);
 
   const build = async (id: string, media: ThumbSource): Promise<Uint8Array | null> => {
     const key = previewKey(media);
@@ -145,6 +147,14 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
     return thumb;
   };
 
+  const buildViewer = (media: ThumbSource): Promise<Uint8Array | null> =>
+    viewerPhotos.run(async () => {
+      const source = JPEG.has(extensionOf(media.path))
+        ? await readFile(media.path)
+        : await embeddedImage(media.path, exiftool, ["PreviewImage", "JpgFromRaw", "ThumbnailImage"]);
+      return source ? resizeViewer(source) : null;
+    });
+
   return {
     get(id: string, media: ThumbSource): Promise<Uint8Array | null> {
       let p = pending.get(id);
@@ -157,10 +167,25 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
       }
       return p;
     },
+    getViewer(id: string, media: ThumbSource): Promise<Uint8Array | null> {
+      let p = viewerPending.get(id);
+      if (!p) {
+        p = buildViewer(media)
+          .catch((error: unknown) => {
+            log(`photo preview failed: ${media.path}`, error);
+            return null;
+          })
+          .finally(() => viewerPending.delete(id));
+        viewerPending.set(id, p);
+      }
+      return p;
+    },
     reset(): void {
       pending.clear();
+      viewerPending.clear();
       photos.clear();
       clips.clear();
+      viewerPhotos.clear();
     },
     setPaused(value: boolean): void {
       photos.setPaused(value);

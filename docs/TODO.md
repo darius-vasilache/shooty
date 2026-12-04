@@ -68,7 +68,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Files to check are never moved automatically. Output setting: leave in place (default) or move to `_To check` (`_De verificat`).
 - [x] Each place shows 7 tiles and a "+799 files" tile.
 - [x] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
-- [ ] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
+- [x] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
 - [ ] Clips are not played. Hovering a clip scrubs through ~10 frames with timecode.
 - [ ] **Cameras** section (named "Clocks" for a while; see feedback below):
   - filled from metadata (model, serial, shooter, file count);

@@ -1555,6 +1555,28 @@ button:disabled {
   transition: opacity 150ms var(--ease);
 }
 
+.tile .photo-open {
+  position: absolute;
+  top: 34px;
+  right: 5px;
+  z-index: 4;
+  width: 32px;
+  height: 32px;
+  color: var(--fg);
+  background: rgba(0, 0, 0, 0.72);
+  opacity: 0;
+  transition: opacity 150ms var(--ease), color 150ms var(--ease);
+}
+
+.tile:hover .photo-open,
+.tile:focus-within .photo-open {
+  opacity: 1;
+}
+
+.photo-open:hover {
+  color: var(--rec);
+}
+
 .tile:hover figcaption {
   opacity: 1;
 }
@@ -1615,7 +1637,7 @@ button:disabled {
 
 .issues li {
   display: grid;
-  grid-template-columns: 90px minmax(0, 1fr) auto 16px;
+  grid-template-columns: 90px minmax(0, 1fr) auto auto 16px;
   gap: 14px;
   align-items: center;
   padding: 10px 0;
@@ -2255,3 +2277,214 @@ button:disabled {
 .place-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .place-viewport { width: 100%; flex: 1; min-height: 120px; overflow: auto; scrollbar-gutter: stable; }
 .place-window { position: absolute; inset-inline: 0; }
+
+.issues .issue-open {
+  width: 32px;
+  height: 32px;
+}
+
+.modal.photo-viewer-modal {
+  width: min(96vw, 1800px);
+  height: min(92vh, 1200px);
+  min-height: 0;
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  animation: none;
+}
+
+.modal-layer:has(.photo-viewer-modal) .scrim {
+  inset: 0;
+  background: rgba(0, 0, 0, 0.94);
+}
+
+.photo-viewer {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  background: #000;
+}
+
+.photo-viewer-head,
+.photo-viewer-actions,
+.photo-viewer-title {
+  display: flex;
+  align-items: center;
+}
+
+.photo-viewer-head {
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.photo-viewer-title {
+  min-width: 0;
+  gap: 16px;
+}
+
+.photo-viewer-title h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-viewer-title .meta {
+  flex: none;
+}
+
+.photo-viewer-actions {
+  flex: none;
+  gap: 12px;
+}
+
+.photo-move {
+  max-width: min(40vw, 280px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.photo-canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #050505;
+}
+
+.photo-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.photo-unavailable {
+  max-width: 380px;
+  padding: 24px;
+  text-align: center;
+}
+
+.photo-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 48px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+  color: var(--fg);
+  background: rgba(0, 0, 0, 0.62);
+  font-size: 44px;
+  line-height: 1;
+  opacity: 0.72;
+}
+
+.photo-nav:hover:not(:disabled) {
+  opacity: 1;
+}
+
+.photo-nav:disabled {
+  opacity: 0.18;
+}
+
+.photo-nav.previous {
+  left: 12px;
+}
+
+.photo-nav.next {
+  right: 12px;
+}
+
+.photo-metadata {
+  display: flex;
+  align-items: center;
+  gap: 8px 22px;
+  min-width: 0;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.photo-metadata > span {
+  display: grid;
+  gap: 3px;
+  flex: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.photo-metadata small {
+  color: var(--fg-3);
+  font-size: 10px;
+}
+
+.photo-filmstrip {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+  scrollbar-gutter: stable;
+}
+
+.photo-frame {
+  width: 76px;
+  height: 50px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background: #0d0d0d;
+  opacity: 0.62;
+}
+
+.photo-frame:hover,
+.photo-frame.current {
+  border-color: var(--rec);
+  opacity: 1;
+}
+
+.photo-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 680px) {
+  .modal.photo-viewer-modal {
+    width: calc(100vw - 20px);
+    height: calc(100vh - 20px);
+  }
+
+  .photo-viewer-head {
+    padding-left: 12px;
+  }
+
+  .photo-viewer-title {
+    gap: 8px;
+  }
+
+  .photo-viewer-actions {
+    gap: 4px;
+  }
+
+  .photo-metadata {
+    gap: 8px 14px;
+    padding-inline: 12px;
+  }
+
+  .photo-frame {
+    width: 62px;
+    height: 42px;
+  }
+}

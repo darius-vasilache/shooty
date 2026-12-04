@@ -15,11 +15,19 @@ export interface LoadedReport {
 }
 
 /** A photo or clip found while scanning, as the renderer sees it. */
+export interface PhotoMetadata {
+  lens?: string;
+  aperture?: number;
+  exposureTime?: number;
+  iso?: number;
+}
+
 export interface ScannedMedia {
   id: string;
   operatorId: string;
   fileName: string;
   kind: "photo" | "video";
+  photo?: PhotoMetadata;
   clock: string;
   captureTime: number;
   timeBasis: TimeBasis;
@@ -157,6 +165,7 @@ export interface ShootyApi {
   /** Opens the project's Releases page in the default browser. */
   openReleases(): Promise<void>;
   thumbnailUrl(mediaId: string): string;
+  photoUrl(mediaId: string): string;
   /** Opens the file's folder with the file selected. */
   revealMedia(mediaId: string): Promise<void>;
   /** Known once the clip's tile has been drawn. */

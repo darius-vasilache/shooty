@@ -24,12 +24,24 @@ import { createThumbnailer } from "./thumbs.js";
 
 const THUMB_SCHEME = "shooty-thumb";
 const TILE_WIDTH = 480;
+const VIEWER_MAX_EDGE = 2560;
 
 /** Shrinks to tile size; never enlarges a small embedded thumbnail (that only makes it blurrier and bigger). */
 function resizeTile(bytes: Uint8Array): Uint8Array | null {
   const image = nativeImage.createFromBuffer(Buffer.from(bytes));
   if (image.isEmpty()) return null;
   return (image.getSize().width > TILE_WIDTH ? image.resize({ width: TILE_WIDTH, quality: "good" }) : image).toJPEG(82);
+}
+
+function resizeViewer(bytes: Uint8Array): Uint8Array | null {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  const scale = Math.min(1, VIEWER_MAX_EDGE / Math.max(width, height));
+  const display = scale < 1
+    ? image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: "best" })
+    : image;
+  return display.toJPEG(90);
 }
 
 /** Marks come from the renderer: keep only well-formed values. */
@@ -149,16 +161,19 @@ function lockDownNetwork(): void {
 
 function registerThumbnails(): void {
   protocol.handle(THUMB_SCHEME, async (request) => {
-    const id = new URL(request.url).pathname.replace(/^\//, "");
+    const url = new URL(request.url);
+    const id = url.pathname.replace(/^\//, "");
     const record = records.get(id);
     if (!record || !thumbnailer) return new Response(null, { status: 404 });
+    const viewer = url.searchParams.get("view") === "photo";
+    if (viewer && record.kind !== "photo") return new Response(null, { status: 404 });
     // Development only: SHOOTY_DEBUG_SLOW_PREVIEWS=2000 pretends previews come from a slow NAS.
     const slow = !app.isPackaged ? Number(process.env.SHOOTY_DEBUG_SLOW_PREVIEWS ?? 0) : 0;
     if (slow > 0) await new Promise((r) => setTimeout(r, slow * (0.5 + Math.random())));
-    const jpeg = await thumbnailer.get(id, record);
+    const jpeg = viewer ? await thumbnailer.getViewer(id, record) : await thumbnailer.get(id, record);
     if (!jpeg) return new Response(null, { status: 404 });
     return new Response(new Uint8Array(jpeg), {
-      headers: { "content-type": "image/jpeg", "cache-control": "max-age=3600" },
+      headers: { "content-type": "image/jpeg", "cache-control": viewer ? "no-store" : "max-age=3600" },
     });
   });
 }
@@ -278,7 +293,7 @@ function registerIpc(): void {
     for (const e of out.errors.slice(0, 50)) log("scan: could not read", e);
     records = new Map(out.records.map((r) => [r.id, r]));
     thumbnailer?.reset();
-    thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, previews!);
+    thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, previews!, resizeViewer);
     thumbnailer.setPaused(previewsPaused);
     const media: ScannedMedia[] = out.records.map(({ path: _path, sidecars: _sidecars, modified: _modified, ...rest }) => rest);
     return { media, syncs: out.syncs, errors: out.errors };

@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cameraIdentity, captureTime, filePosition, isPhoneMaker, parseExifDate } from "../src/main/metadata.js";
+import { cameraIdentity, captureTime, filePosition, isPhoneMaker, parseExifDate, photoMetadata } from "../src/main/metadata.js";
 import { safeTargetDir, uniquePath } from "../src/main/apply.js";
 import { syncCandidates } from "../src/main/sync.js";
 
@@ -59,6 +59,18 @@ describe("cameraIdentity", () => {
     expect(keys.size).toBe(1);
     expect(cameraIdentity({ Make: "Apple", Model: "iPhone 15 Pro Max 24mm" }).label).toBe("Apple iPhone 15 Pro Max");
     expect(cameraIdentity({ Make: "Canon", Model: "Canon EOS R7" }).label).toBe("Canon EOS R7");
+  });
+});
+
+describe("photoMetadata", () => {
+  it("keeps available lens and exposure details while ignoring invalid values", () => {
+    expect(photoMetadata({ LensModel: "50mm f/1.8", FNumber: 1.8, ExposureTime: 0.008, ISO: 800 })).toEqual({
+      lens: "50mm f/1.8",
+      aperture: 1.8,
+      exposureTime: 0.008,
+      iso: 800,
+    });
+    expect(photoMetadata({ FNumber: 0, ExposureTime: "unknown", ISO: -1 })).toBeUndefined();
   });
 });
 

@@ -1,4 +1,5 @@
 import type { TimeBasis } from "@shooty/core";
+import type { PhotoMetadata } from "../shared/types.js";
 
 /** Raw exiftool tags (read with `-n`, no group prefixes). */
 export type RawTags = Record<string, unknown>;
@@ -25,6 +26,11 @@ export const METADATA_ARGS = [
   "-FileModifyDate",
   "-GPSLatitude",
   "-GPSLongitude",
+  "-LensModel",
+  "-Lens",
+  "-FNumber",
+  "-ExposureTime",
+  "-ISO",
   // Clips: length and HDR curve (1 = Rec.709, 16 = PQ, 18 = HLG), read from the header.
   "-Duration",
   "-TransferCharacteristics",
@@ -96,6 +102,26 @@ const str = (value: unknown): string | undefined => {
   const s = String(value).trim();
   return s.length > 0 && s !== "0" ? s : undefined;
 };
+
+const positiveNumber = (value: unknown): number | undefined => {
+  const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(number) && number > 0 ? number : undefined;
+};
+
+/** The capture details shown with a photo; absent or invalid tags stay omitted. */
+export function photoMetadata(tags: RawTags): PhotoMetadata | undefined {
+  const lens = str(tags.LensModel) ?? str(tags.Lens);
+  const aperture = positiveNumber(tags.FNumber);
+  const exposureTime = positiveNumber(tags.ExposureTime);
+  const iso = positiveNumber(tags.ISO);
+  if (!lens && !aperture && !exposureTime && !iso) return undefined;
+  return {
+    ...(lens ? { lens } : {}),
+    ...(aperture ? { aperture } : {}),
+    ...(exposureTime ? { exposureTime } : {}),
+    ...(iso ? { iso } : {}),
+  };
+}
 
 export interface CameraIdentity {
   /** Stable key for the camera body, e.g. "SONY ILCE-7M4#4012345". */
