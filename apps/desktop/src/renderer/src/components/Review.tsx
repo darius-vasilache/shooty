@@ -97,6 +97,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   // Places added during review. With a position they catch files like a phone's place.
   const [userPlaces, setUserPlaces] = useState<Array<NewPlace & { id: string }>>([]);
   const [adding, setAdding] = useState(false);
+  const [locationTargets, setLocationTargets] = useState<string[]>([]);
   // Selection, and what the user marked. Marks are written as XMP when files move.
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const anchorId = useRef<string | null>(null);
@@ -159,7 +160,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       const m = media.get(a.mediaId)!;
       const own = overrides[a.mediaId];
       if (own) {
-        where.set(a.mediaId, own);
+        where.set(a.mediaId, plan.placeIds[own] ?? own);
         if (own === CHECK) why.set(a.mediaId, "manual");
       } else if (a.groupId === UNKNOWN_GROUP_ID) {
         where.set(a.mediaId, CHECK);
@@ -268,7 +269,15 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     ];
   };
 
-  const addPlace = (place: NewPlace) => setUserPlaces((list) => [...list, { ...place, id: `user-${crypto.randomUUID()}` }]);
+  const addPlace = (place: NewPlace) => {
+    const id = `user-${crypto.randomUUID()}`;
+    setUserPlaces((list) => [...list, { ...place, id }]);
+    if (locationTargets.length && place.position) {
+      const position = place.position;
+      sendTo(locationTargets, id);
+      setPastedGps((prev) => ({ ...prev, ...Object.fromEntries(locationTargets.map((file) => [file, position])) }));
+    }
+  };
 
   // Files in the order they appear on screen, for Shift ranges.
   const visualOrder = useMemo(() => [...checkIds, ...places.flatMap((g) => g.mediaIds)], [checkIds, places]);
@@ -388,27 +397,33 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         ],
       },
       {
-        label: t("desktop.location.copy"),
-        disabled: !one,
-        ...(one && placement.where.get(one) === CHECK && !onePosition ? { disabled: true, hint: t("desktop.location.none") } : {}),
-        onSelect: () => {
-          if (!one || !oneFile) return;
-          const groupId = placement.where.get(one)!;
-          setClipboard({ groupId, fileName: oneFile.fileName, ...(onePosition ? { position: onePosition } : {}) });
-        },
-      },
-      ...(clipboard
-        ? [
-            {
-              label: t("desktop.location.paste", { count: ids.length }),
-              hint: t("desktop.location.pasteHint", { file: clipboard.fileName }),
-              onSelect: () => {
-                sendTo(ids, clipboard.groupId);
-                if (clipboard.position) setPastedGps((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, clipboard.position!])) }));
-              },
+        label: t("desktop.location.menu"),
+        items: [
+          {
+            label: t("desktop.location.copy"),
+            disabled: !one,
+            ...(one && placement.where.get(one) === CHECK && !onePosition ? { disabled: true, hint: t("desktop.location.none") } : {}),
+            onSelect: () => {
+              if (!one || !oneFile) return;
+              const groupId = placement.where.get(one)!;
+              setClipboard({ groupId, fileName: oneFile.fileName, ...(onePosition ? { position: onePosition } : {}) });
             },
-          ]
-        : []),
+          },
+          { label: t("desktop.location.manual"), onSelect: () => setLocationTargets(ids) },
+          ...(clipboard
+            ? [
+                {
+                  label: t("desktop.location.paste", { count: ids.length }),
+                  hint: t("desktop.location.pasteHint", { file: clipboard.fileName }),
+                  onSelect: () => {
+                    sendTo(ids, clipboard.groupId);
+                    if (clipboard.position) setPastedGps((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, clipboard.position!])) }));
+                  },
+                },
+              ]
+            : []),
+        ],
+      },
       ...(one ? [{ label: t("desktop.check.reveal"), onSelect: () => void window.shooty.revealMedia(one) }] : []),
       { label: t("desktop.select.clear"), onSelect: () => setSelected(new Set()) },
     ];
@@ -967,7 +982,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         </div>
       </aside>
 
-      <AddPlace open={adding} onClose={() => setAdding(false)} onAdd={addPlace} defaultRadius={options.radiusMeters} />
+      <AddPlace locating={locationTargets.length > 0} open={adding || locationTargets.length > 0} onClose={() => { setAdding(false); setLocationTargets([]); }} onAdd={addPlace} defaultRadius={options.radiusMeters} />
 
       <Modal open={confirming} onClose={() => setConfirming(false)} labelledBy="confirm-title">
         <h2 id="confirm-title" className="display">

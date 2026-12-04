@@ -16,14 +16,14 @@ export function formatPosition({ lat, lon }: LatLon, locale: string): string {
 }
 
 /** A place added during review: a name, and optionally where it is (coordinates or a pasted map link). */
-export function AddPlace({ open, onClose, onAdd, defaultRadius }: { open: boolean; onClose(): void; onAdd(place: NewPlace): void; defaultRadius: number }) {
+export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false }: { open: boolean; onClose(): void; onAdd(place: NewPlace): void; defaultRadius: number; locating?: boolean }) {
   const { t, intlLocale } = useI18n();
   const [name, setName] = useState("");
   const [where, setWhere] = useState("");
   const [radius, setRadius] = useState(defaultRadius);
   const position = parseCoordinates(where);
   const unreadable = where.trim().length > 0 && !position;
-  const canAdd = name.trim().length > 0 && !unreadable;
+  const canAdd = name.trim().length > 0 && !unreadable && (!locating || !!position);
 
   const close = () => {
     setName("");
@@ -47,7 +47,7 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius }: { open: boolea
         }}
       >
         <h2 id="add-place-title" className="display">
-          {t("desktop.place.new")}
+          {t(locating ? "desktop.location.manual" : "desktop.place.new")}
         </h2>
         <label className="field">
           <span className="field-head">{t("desktop.place.name")}</span>
@@ -72,7 +72,7 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius }: { open: boolea
               ? t("desktop.place.notFound")
               : position
                 ? t("desktop.place.found", { position: formatPosition(position, intlLocale) })
-                : t("desktop.place.whereHint")}
+                : t(locating ? "desktop.location.whereHint" : "desktop.place.whereHint")}
           </small>
         </label>
         {position && (
@@ -88,7 +88,7 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius }: { open: boolea
         <div className="modal-actions">
           <TextAction onClick={close}>{t("desktop.cancel")}</TextAction>
           <Button variant="primary" type="submit" disabled={!canAdd}>
-            {t("desktop.place.add")}
+            {t(locating ? "desktop.location.apply" : "desktop.place.add")}
             <span className="arrow" aria-hidden="true">
               →
             </span>

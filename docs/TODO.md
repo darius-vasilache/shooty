@@ -53,6 +53,10 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Desktop tests assume POSIX paths; make them pass on Windows and macOS.
 - [ ] First run on Windows: check title bar buttons, `\` paths and font rendering.
 
+## Loading files
+
+- [ ] Add a **Cancel** button to the photo loading screen. Stop the scan and return to session setup with the selected folders preserved.
+
 ## Review screen
 
 - [x] Hero number is the total file count, formatted with `Intl.NumberFormat` (2.911 in Romanian).
