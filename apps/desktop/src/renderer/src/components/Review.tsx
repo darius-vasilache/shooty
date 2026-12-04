@@ -20,6 +20,7 @@ import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, ContextMenu, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
 import { assignCameras, cameraBody, type SessionCamera } from "../cameras";
+import { PlaceGrid } from "./PlaceGrid";
 import { AddPlace, type NewPlace } from "./AddPlace";
 import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
 
@@ -94,7 +95,9 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
     const date = Number.isFinite(first) ? formatLocalDate(first, utcOffset) : "";
     return [event?.name ?? sessionLabel(scan.media, t), date].filter(Boolean).join(" ");
   });
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const [kindFilter, setKindFilter] = useState("all");
+  const [memberFilter, setMemberFilter] = useState("all");
   const [confirming, setConfirming] = useState(false);
   // Log profiles are found while a clip's tile is drawn; ask once it has loaded.
   const [clipLogs, setClipLogs] = useState<Record<string, NonNullable<ScannedMedia["log"]>>>({});
@@ -200,7 +203,12 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
   // Places with whatever is left in them, numbered again in time order.
   const places = useMemo(() => {
     const byId = new Map<string, string[]>();
-    for (const [id, groupId] of placement.where) if (groupId !== CHECK) byId.set(groupId, [...(byId.get(groupId) ?? []), id]);
+    for (const [id, groupId] of placement.where) {
+      if (groupId === CHECK) continue;
+      const files = byId.get(groupId);
+      if (files) files.push(id);
+      else byId.set(groupId, [id]);
+    }
     const time = (id: string) => assignments.get(id)!.phoneTime;
     const withFiles = plan.groups
       .filter((g) => g.id !== UNKNOWN_GROUP_ID && byId.has(g.id))
@@ -303,8 +311,25 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
     }
   };
 
+  const openPlace = places.find((g) => g.id === placeId);
+  const placeFiles = useMemo(() => openPlace?.mediaIds.filter((id) => {
+    const file = media.get(id)!;
+    return (kindFilter === "all" || file.kind === kindFilter) && (memberFilter === "all" || file.operatorId === memberFilter);
+  }), [openPlace, media, kindFilter, memberFilter]);
+  const clearSelection = () => {
+    setSelected(new Set());
+    anchorId.current = null;
+  };
+  const showPlace = (id: string) => {
+    clearSelection();
+    setKindFilter("all");
+    setMemberFilter("all");
+    setPlaceId(id);
+    setActive(id);
+    stageRef.current?.scrollTo(0, 0);
+  };
   // Files in the order they appear on screen, for Shift ranges.
-  const visualOrder = useMemo(() => [...checkIds, ...places.flatMap((g) => g.mediaIds)], [checkIds, places]);
+  const visualOrder = useMemo(() => placeFiles ?? [...checkIds, ...places.flatMap((g) => g.mediaIds)], [checkIds, places, placeFiles]);
 
   /** Click: one file. Ctrl (⌘ on macOS): add or remove. Shift: a range from the last click. */
   const selectFrom = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string) => {
@@ -581,7 +606,72 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
 
   const jumpTo = (id: string) => {
     setActive(id);
-    sectionRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (openPlace) clearSelection();
+    setPlaceId(null);
+    requestAnimationFrame(() => sectionRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  const renderTile = (m: ScannedMedia, i: number, base: number) => {
+    const a = assignments.get(m.id)!;
+    const tip = [
+      m.fileName,
+      cameraName(m.cameraLabel),
+      clipLogs[m.id] ? t("desktop.review.logPreview", { profile: LOG_LABEL[clipLogs[m.id]!] }) : "",
+      describeReason(a.reason, { t, locale }),
+      a.positionSource === "file" ? t("desktop.review.fileGps") : "",
+      m.timeSource === "file" ? t("desktop.fileTime") : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return (
+      <figure
+        key={m.id}
+        className={`tile ${m.kind} ${i >= 0 && i < PREVIEW + 1 ? "in" : ""} ${ready.has(m.id) ? "" : "loading"} ${selected.has(m.id) ? "sel" : ""} ${labelClass(marks[m.id])}`}
+        aria-busy={!ready.has(m.id)}
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected.has(m.id)}
+        aria-label={m.fileName}
+        style={i >= 0 && i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
+        title={tip}
+        onClick={(e) => selectFrom(e, m.id)}
+        onContextMenu={(e) => openContext(e, m.id)}
+        onKeyDown={(e) => tileKeys(e, m.id)}
+      >
+        <span className="placeholder" aria-hidden="true">
+          <Icon name={m.kind === "video" ? "film" : "camera"} size={20} />
+          <span className="meta">{t("desktop.preview.none")}</span>
+        </span>
+        <img
+          src={window.shooty.thumbnailUrl(m.id)}
+          loading={i >= 0 && i < PREVIEW + 1 ? "eager" : "lazy"}
+          decoding="async"
+          alt=""
+          width={320}
+          height={213}
+          onError={(e) => {
+            e.currentTarget.classList.add("broken");
+            markReady(m.id);
+          }}
+          onLoad={() => {
+            markReady(m.id);
+            if (m.kind === "video")
+              void window.shooty.clipInfo(m.id).then(({ log }) => {
+                if (log) setClipLogs((prev) => ({ ...prev, [m.id]: log }));
+              });
+          }}
+        />
+        {m.kind === "video" && (m.durationSec !== undefined || clipLogs[m.id]) && (
+          <span className="label badge num">
+            {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", clipLogs[m.id] ? LOG_LABEL[clipLogs[m.id]!] : ""].filter(Boolean).join(" · ")}
+          </span>
+        )}
+        <span className="tint" aria-hidden="true" />
+        <MarkControls marks={marks[m.id]} onChange={(change) => markOne(m.id, change)} />
+        <span className="box" aria-hidden="true" />
+        <figcaption className="label">{m.fileName}</figcaption>
+      </figure>
+    );
   };
 
   return (
@@ -655,6 +745,25 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
       </aside>
 
       <main className="stage" ref={stageRef}>
+        {openPlace && placeFiles ? (
+          <section className="place-detail">
+            <TextAction onClick={() => jumpTo(openPlace.id)}>‹ {t("desktop.menu.back")}</TextAction>
+            <h2 className="display">{groupName(openPlace)}</h2>
+            <div className="place-filters">
+              <Select value={kindFilter} label={t("desktop.place.fileKind")} options={[
+                { value: "all", label: t("desktop.place.allFiles") },
+                { value: "photo", label: t("desktop.place.photos") },
+                { value: "video", label: t("desktop.place.clips") },
+              ]} onChange={(kind) => { clearSelection(); setKindFilter(kind); }} />
+              {multi && <Select value={memberFilter} label={t("desktop.place.member")} options={[
+                { value: "all", label: t("desktop.place.allMembers") },
+                ...operators.filter((o) => o.folders.length).map((o) => ({ value: o.id, label: operatorName.get(o.id)! })),
+              ]} onChange={(member) => { clearSelection(); setMemberFilter(member); }} />}
+              <span className="label num">{t("count.files", { count: placeFiles.length })}</span>
+            </div>
+            <PlaceGrid key={JSON.stringify([openPlace.id, kindFilter, memberFilter])} ids={placeFiles} label={groupName(openPlace)} renderTile={(id) => renderTile(media.get(id)!, -1, 0)} />
+          </section>
+        ) : <>
         <div className="hero">
           <div className="display big num" aria-label={t("count.files", { count: scan.media.length })}>
             {fmt.format(total)}
@@ -724,8 +833,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
           const items = g.mediaIds.map((id) => media.get(id)!);
           const photos = items.filter((m) => m.kind === "photo").length;
           const videos = items.length - photos;
-          const open = Boolean(expanded[g.id]);
-          const shown = open ? items : items.slice(0, items.length > PREVIEW + 1 ? PREVIEW : PREVIEW + 1);
+          const shown = items.slice(0, items.length > PREVIEW + 1 ? PREVIEW : PREVIEW + 1);
           const hidden = items.length - shown.length;
           const base = 360 + gi * 140;
           return (
@@ -782,86 +890,22 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
               </header>
               {items.length === 0 && <p className="meta empty-place">{t("desktop.place.empty")}</p>}
               <div className="tiles">
-                {shown.map((m, i) => {
-                  const a = assignments.get(m.id)!;
-                  const tip = [
-                    m.fileName,
-                    cameraName(m.cameraLabel),
-                    clipLogs[m.id] ? t("desktop.review.logPreview", { profile: LOG_LABEL[clipLogs[m.id]!] }) : "",
-                    describeReason(a.reason, { t, locale }),
-                    a.positionSource === "file" ? t("desktop.review.fileGps") : "",
-                    m.timeSource === "file" ? t("desktop.fileTime") : "",
-                  ]
-                    .filter(Boolean)
-                    .join("\n");
-                  return (
-                    <figure
-                      key={m.id}
-                      className={`tile ${m.kind} ${i < PREVIEW + 1 ? "in" : ""} ${ready.has(m.id) ? "" : "loading"} ${selected.has(m.id) ? "sel" : ""} ${labelClass(marks[m.id])}`}
-                      aria-busy={!ready.has(m.id)}
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={selected.has(m.id)}
-                      aria-label={m.fileName}
-                      style={i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
-                      title={tip}
-                      onClick={(e) => selectFrom(e, m.id)}
-                      onContextMenu={(e) => openContext(e, m.id)}
-                      onKeyDown={(e) => tileKeys(e, m.id)}
-                    >
-                      <span className="placeholder" aria-hidden="true">
-                        <Icon name={m.kind === "video" ? "film" : "camera"} size={20} />
-                        <span className="meta">{t("desktop.preview.none")}</span>
-                      </span>
-                      <img
-                        src={window.shooty.thumbnailUrl(m.id)}
-                        loading={i < PREVIEW + 1 ? "eager" : "lazy"}
-                        decoding="async"
-                        alt=""
-                        width={320}
-                        height={213}
-                        onError={(e) => {
-                          e.currentTarget.classList.add("broken");
-                          markReady(m.id);
-                        }}
-                        onLoad={() => {
-                          markReady(m.id);
-                          if (m.kind === "video")
-                            void window.shooty.clipInfo(m.id).then(({ log }) => {
-                              if (log) setClipLogs((prev) => ({ ...prev, [m.id]: log }));
-                            });
-                        }}
-                      />
-                      {m.kind === "video" && (m.durationSec !== undefined || clipLogs[m.id]) && (
-                        <span className="label badge num">
-                          {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", clipLogs[m.id] ? LOG_LABEL[clipLogs[m.id]!] : ""].filter(Boolean).join(" · ")}
-                        </span>
-                      )}
-                      <span className="tint" aria-hidden="true" />
-                      <MarkControls marks={marks[m.id]} onChange={(change) => markOne(m.id, change)} />
-                      <span className="box" aria-hidden="true" />
-                      <figcaption className="label">{m.fileName}</figcaption>
-                    </figure>
-                  );
-                })}
+                {shown.map((m, i) => renderTile(m, i, base))}
                 {hidden > 0 && (
                   <button
                     className="tile more in"
                     style={{ ["--d" as string]: `${base + 120 + PREVIEW * 35}ms` }}
-                    onClick={() => setExpanded({ ...expanded, [g.id]: true })}
+                    onClick={() => showPlace(g.id)}
                   >
                     <span className="label num">{t("desktop.review.moreTile", { count: hidden })}</span>
                   </button>
                 )}
               </div>
-              {open && items.length > PREVIEW + 1 && (
-                <TextAction className="less" onClick={() => setExpanded({ ...expanded, [g.id]: false })}>
-                  {t("desktop.review.showLess")} ›
-                </TextAction>
-              )}
             </section>
           );
         })}
+
+        </>}
 
         {selectedIds.length > 0 && (
           <div className="selbar" role="region" aria-label={t("desktop.select.menu")}>

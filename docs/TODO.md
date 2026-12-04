@@ -53,6 +53,10 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Desktop tests assume POSIX paths; make them pass on Windows and macOS.
 - [ ] First run on Windows: check title bar buttons, `\` paths and font rendering.
 
+## Recent projects
+
+- [ ] After a scan finishes, keep the session in **Recent projects** on the setup screen. Going back from review and reopening the project should restore its processed files, places and review edits immediately. Reuse completed scan results and previews for unchanged files.
+
 ## Loading files
 
 - [x] Add a **Cancel** button to the photo loading screen. Stop the scan and return to session setup with the selected folders preserved.
@@ -63,7 +67,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] **00 · To check** group, always first: files with no location (from the phone or the file), uncertain time (file date instead of camera clock), files the user sent there, and files that couldn't be read. Filter by reason; per row "Choose place ›" (closest in time listed first) or "Show in folder ›"; "Choose a place for all N ›" for the filtered set. *Still to do:* "Set time ›" for files with an uncertain time.
 - [x] Files to check are never moved automatically. Output setting: leave in place (default) or move to `_To check` (`_De verificat`).
 - [x] Each place shows 7 tiles and a "+799 files" tile.
-- [ ] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
+- [x] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
 - [ ] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
 - [ ] Clips are not played. Hovering a clip scrubs through ~10 frames with timecode.
 - [ ] **Cameras** section (named "Clocks" for a while; see feedback below):
@@ -78,7 +82,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Right click (or the menu key / Shift+F10): move to a place or To check; stars 0–5; pick / reject; colour label; copy a file's location and paste it on others (they join its place and get its GPS); show in folder.
 - [x] Marks are written as XMP when files move: xmp:Rating (reject = −1), xmp:Label, xmpDM:good (pick). Inside JPEG/HEIF/TIFF/DNG, in a .xmp sidecar for RAW and clips. Undo puts the old values back.
 - [ ] Check how each editor reads them: Lightroom Classic (rating, label), Bridge, Premiere (good), Resolve (via the plugin, later).
-- [ ] Place view with a virtualized grid for big places (thousands of tiles), with the same selection.
+- [x] Place view with a virtualized grid for big places (thousands of tiles), with the same selection.
 
 ## Previews and cache
 

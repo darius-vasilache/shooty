@@ -35,13 +35,19 @@ export function dbscan<T>(
     }
     labels[i] = cluster;
     const queue = seeds.filter((j) => j !== i);
-    while (queue.length > 0) {
-      const j = queue.shift()!;
+    const queued = new Set(seeds);
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const j = queue[cursor]!;
       if (labels[j] === NOISE) labels[j] = cluster;
       if (!Number.isNaN(labels[j]!)) continue;
       labels[j] = cluster;
       const more = neighbours(j);
-      if (more.length >= minPoints) queue.push(...more);
+      if (more.length < minPoints) continue;
+      for (const neighbour of more) {
+        if (queued.has(neighbour)) continue;
+        queued.add(neighbour);
+        queue.push(neighbour);
+      }
     }
     cluster++;
   }
