@@ -19,9 +19,10 @@ import { COLOR_LABELS, type ApplyRequest, type Marks, type ScanResult, type Scan
 import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, ContextMenu, Icon, IconButton, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
-import { assignCameras, cameraBody, type SessionCamera } from "../cameras";
+import { assignCameras, cameraBody, renameCameras, type SessionCamera } from "../cameras";
 import { PlaceGrid } from "./PlaceGrid";
 import { PhotoViewer } from "./PhotoViewer";
+import { CameraNameDialog, FixTimeDialog } from "./ReviewDialogs";
 import { AddPlace, type NewPlace } from "./AddPlace";
 import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
 
@@ -49,15 +50,20 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
   const [addedCameras, setAddedCameras] = useState<SessionCamera[]>([]);
   const [cameraTargets, setCameraTargets] = useState<string[]>([]);
   const [newCameraName, setNewCameraName] = useState("");
-  const scan = useMemo(() => assignCameras(originalScan, cameraOverrides), [originalScan, cameraOverrides]);
+  // Camera names and clock corrections typed during review, keyed by camera body.
+  const [cameraNames, setCameraNames] = useState<Record<string, string>>({});
+  const [clockFix, setClockFix] = useState<Record<string, number>>({});
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [fixingTime, setFixingTime] = useState<string | null>(null);
+  const scan = useMemo(() => renameCameras(assignCameras(originalScan, cameraOverrides), cameraNames), [originalScan, cameraOverrides, cameraNames]);
   const sessionCameras = useMemo(() => {
     const bodies = new Map<string, SessionCamera>();
     for (const file of originalScan.media) {
       const id = cameraBody(file.clock);
       if (!bodies.has(id) || file.trustedClock) bodies.set(id, { id, label: file.cameraLabel, trusted: !!file.trustedClock });
     }
-    return [...bodies.values(), ...addedCameras];
-  }, [originalScan, addedCameras]);
+    return [...bodies.values(), ...addedCameras].map((c) => (cameraNames[c.id] ? { ...c, label: cameraNames[c.id]! } : c));
+  }, [originalScan, addedCameras, cameraNames]);
   const assignCamera = (ids: string[], camera?: SessionCamera) => {
     setCameraOverrides((previous) => {
       const next = new Map(previous);
@@ -156,19 +162,29 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
 
   const media = useMemo(() => new Map(scan.media.map((m) => [m.id, m])), [scan.media]);
 
+  // A clock corrected by hand applies to every clock of that camera (photos and clips alike).
+  const clockOffsets = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const m of scan.media) {
+      const fix = clockFix[cameraBody(m.clock)];
+      if (fix !== undefined) out[m.clock] = fix;
+    }
+    return out;
+  }, [scan, clockFix]);
   const plan: Plan = useMemo(
     () =>
       organize({
         operators: operators.filter((o) => o.folders.length).map((o) => ({ id: o.id, name: o.name, reports: reports[o.id] ?? [] })),
         media: scan.media,
         syncPoints: scan.syncs,
+        clockOffsets,
         options,
         locale,
         places: userPlaces.flatMap((p) =>
           p.position ? [{ id: p.id, name: p.name, origin: "manual" as const, lat: p.position.lat, lon: p.position.lon, radiusMeters: p.radiusMeters }] : [],
         ),
       }),
-    [operators, reports, scan, options, locale, userPlaces],
+    [operators, reports, scan, clockOffsets, options, locale, userPlaces],
   );
   // A user place's group: the plan's (it may have merged with a phone's place of the same name), or its own id.
   const userGroupIds = useMemo(() => new Map(userPlaces.map((p) => [plan.placeIds[p.id] ?? p.id, p])), [userPlaces, plan]);
@@ -408,6 +424,8 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
     if (!ids.length) return [];
     const one = ids.length === 1 ? ids[0]! : null;
     const oneFile = one ? media.get(one)! : null;
+    const selectedBodies = new Set(ids.map((id) => cameraBody(media.get(id)!.clock)));
+    const oneBody = selectedBodies.size === 1 ? [...selectedBodies][0]! : null;
     const onePosition = one ? (pastedGps[one] ?? assignments.get(one)?.position) : undefined;
     const rating = same(ids, (m) => m.rating ?? 0);
     const flag = same(ids, (m) => (m.pick ? "pick" : m.reject ? "reject" : "none"));
@@ -490,6 +508,11 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
           })),
           { label: t("desktop.camera.new"), onSelect: () => { setNewCameraName(""); setCameraTargets(ids); } },
           { label: t("desktop.camera.restore"), disabled: !ids.some((id) => cameraOverrides.has(id)), onSelect: () => assignCamera(ids) },
+          ...(oneBody ? [{ label: `${t("desktop.camera.rename")}…`, onSelect: () => setRenaming(oneBody) }] : []),
+          ...(one ? [{ label: `${t("desktop.camera.fixTime")}…`, hint: t("desktop.camera.fixTimeHint"), onSelect: () => setFixingTime(one) }] : []),
+          ...(oneBody && clockFix[oneBody] !== undefined
+            ? [{ label: t("desktop.camera.unfix"), onSelect: () => setClockFix(({ [oneBody]: _drop, ...rest }) => rest) }]
+            : []),
         ],
       },
       ...(one ? [{ label: t("desktop.check.reveal"), onSelect: () => void window.shooty.revealMedia(one) }] : []),
@@ -544,9 +567,14 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
         if (!sync) synced = false;
         else drift ??= (basis === "utc" ? sync.cameraTime : sync.cameraTime - utcOffset * 60_000) - sync.phoneTime;
       }
-      return { ...c, kind: c.kinds.has("photo") ? ("photo" as const) : ("video" as const), drift: synced ? drift : null, phone: !c.untrusted };
+      const fixed = clockFix[c.clock];
+      if (fixed !== undefined) return { ...c, kind: c.kinds.has("photo") ? ("photo" as const) : ("video" as const), drift: fixed, phone: !c.untrusted, fixed: true };
+      return { ...c, kind: c.kinds.has("photo") ? ("photo" as const) : ("video" as const), drift: synced ? drift : null, phone: !c.untrusted, fixed: false };
     });
-  }, [scan, utcOffset, operatorName]);
+  }, [scan, utcOffset, operatorName, clockFix]);
+
+  /** How fast a camera's clock is now (ms), from its sync photos; 0 when it has none. */
+  const currentDrift = (body: string) => cameras.find((c) => c.clock === body)?.drift ?? 0;
 
   const warnings = [
     ...plan.warnings.map((w) =>
@@ -752,9 +780,11 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
                         ? t("desktop.sync.short.phone")
                         : c.drift === null
                         ? t("desktop.sync.short.missing")
-                        : Math.abs(c.drift) < 1500
-                          ? t("desktop.sync.short.exact")
-                          : t("desktop.sync.short.ok", { offset: formatOffset(c.drift) })}
+                        : c.fixed
+                          ? t("desktop.sync.short.fixed", { offset: formatOffset(c.drift) })
+                          : Math.abs(c.drift) < 1500
+                            ? t("desktop.sync.short.exact")
+                            : t("desktop.sync.short.ok", { offset: formatOffset(c.drift) })}
                       {shooters > 1 && who ? ` · ${who}` : ""}
                     </span>
                   </div>
@@ -1103,6 +1133,27 @@ export function Review({ operators, scan: originalScan, onBack, onApply }: Props
         </div>
       </aside>
 
+      {renaming && (
+        <CameraNameDialog
+          title={t("desktop.camera.rename")}
+          initial={sessionCameras.find((c) => c.id === renaming)?.label ?? ""}
+          submit={t("desktop.camera.renameApply")}
+          onClose={() => setRenaming(null)}
+          onSave={(name) => setCameraNames((prev) => ({ ...prev, [renaming]: name }))}
+        />
+      )}
+      {fixingTime && (
+        <FixTimeDialog
+          fileName={media.get(fixingTime)!.fileName}
+          shownTime={assignments.get(fixingTime)!.phoneTime}
+          utcOffset={utcOffset}
+          onClose={() => setFixingTime(null)}
+          onFix={(delta) => {
+            const body = cameraBody(media.get(fixingTime)!.clock);
+            setClockFix((prev) => ({ ...prev, [body]: (prev[body] ?? currentDrift(body)) + delta }));
+          }}
+        />
+      )}
       <AddPlace locating={locationTargets.length > 0} open={adding || locationTargets.length > 0} onClose={() => { setAdding(false); setLocationTargets([]); }} onAdd={addPlace} defaultRadius={options.radiusMeters} />
 
       <Modal open={cameraTargets.length > 0} onClose={() => setCameraTargets([])} labelledBy="new-camera-title">

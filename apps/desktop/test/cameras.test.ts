@@ -1,6 +1,6 @@
 import { organize, parseReport } from "@shooty/core";
 import { expect, it } from "vitest";
-import { assignCameras } from "../src/renderer/src/cameras.js";
+import { assignCameras, renameCameras } from "../src/renderer/src/cameras.js";
 import type { ScanResult, ScannedMedia } from "../src/shared/types.js";
 
 it("recomputes time and place from the assigned camera, and transfers QR syncs with their photos", () => {
@@ -30,4 +30,17 @@ it("recomputes time and place from the assigned camera, and transfers QR syncs w
   expect(result(assignCameras(scan, overrides))).toMatchObject({ phoneTime: start, position: { lat: 44, lon: 26 } });
   overrides.set("qr", { id: "new", label: "Camera 3" });
   expect(assignCameras(scan, overrides).syncs[0]).toMatchObject({ clock: "new:photo:utc", cameraLabel: "Camera 3" });
+});
+
+it("renames a camera body everywhere it appears, and leaves the others as the files say", () => {
+  const file = (id: string, clock: string, cameraLabel: string) => ({ id, clock, cameraLabel }) as ScannedMedia;
+  const scan = {
+    media: [file("a", "Canon EOS R7#1:photo:naive-local", "Canon EOS R7"), file("b", "Canon EOS R7#1:video:utc", "Canon EOS R7"), file("c", "Apple iPhone#?:photo:utc", "iPhone")],
+    syncs: [{ mediaId: "a", clock: "Canon EOS R7#1:photo:naive-local", cameraLabel: "Canon EOS R7", cameraTime: 0, phoneTime: 0 }],
+    errors: [],
+  } as unknown as ScanResult;
+  const renamed = renameCameras(scan, { "Canon EOS R7#1": "R7 · Mihai" });
+  expect(renamed.media.map((m) => m.cameraLabel)).toEqual(["R7 · Mihai", "R7 · Mihai", "iPhone"]);
+  expect(renamed.syncs[0]!.cameraLabel).toBe("R7 · Mihai");
+  expect(renameCameras(scan, {})).toBe(scan);
 });

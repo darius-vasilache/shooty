@@ -54,6 +54,11 @@ export interface OrganizeInput {
   places?: Place[];
   /** Language of generated names ("Unknown location", "Place 3"). Default: English. */
   locale?: Locale;
+  /**
+   * Clocks the user corrected by hand: how many milliseconds the camera was fast (negative:
+   * slow). A correction wins over sync photos for that clock, and the clock counts as synced.
+   */
+  clockOffsets?: Record<string, number>;
 }
 
 export type GroupKind = "manual" | "predefined" | "auto" | "unknown";
@@ -277,10 +282,14 @@ export function organize(input: OrganizeInput): Plan {
     const context = contexts.get(media.operatorId);
     if (!context) unknownOperators.set(media.operatorId, (unknownOperators.get(media.operatorId) ?? 0) + 1);
     const model = models.get(media.clock);
-    if (!model && !media.trustedClock) unsynced.set(media.clock, (unsynced.get(media.clock) ?? 0) + 1);
-    const phoneTime = model
-      ? Math.round(model(media.captureTime))
-      : unsyncedToPhoneTime(media.captureTime, media.timeBasis, context?.utcOffsetMinutes ?? 0);
+    const fix = input.clockOffsets?.[media.clock];
+    if (!model && fix === undefined && !media.trustedClock) unsynced.set(media.clock, (unsynced.get(media.clock) ?? 0) + 1);
+    const phoneTime =
+      fix !== undefined
+        ? unsyncedToPhoneTime(media.captureTime, media.timeBasis, context?.utcOffsetMinutes ?? 0) - fix
+        : model
+          ? Math.round(model(media.captureTime))
+          : unsyncedToPhoneTime(media.captureTime, media.timeBasis, context?.utcOffsetMinutes ?? 0);
     // The file's own GPS was taken at the moment of the shot; the track is interpolated.
     const tracked = context ? positionAt(context.track, phoneTime, options.maxGapMs, options.radiusMeters) : null;
     const position = media.position ?? tracked;

@@ -33,6 +33,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] **Location ›** Copy location · Set location manually (same dialog as "Add place": coordinates or a map link, later the map) · Paste location.
 - [x] **Camera ›** Assign to another camera (pick from the session's cameras: for files with no serial, or two bodies mixed up) · New camera… (name it; files get their own clock sync) · Back to the camera from the file. The choice changes which clock the files follow, so the times and places update at once. Ties in with "My cameras" later.
 - [x] Keep: Move to ›, Stars ›, Pick / Reject, Label ›, Show in folder, Deselect.
+- [x] **Camera › Rename camera…** (shown everywhere in the session) and **Fix the time…**: type when one file was really taken; the whole camera's clock moves by the difference (photos and clips), the Cameras list shows "Fixed by hand · +2 min 40 s", and it can be undone.
 
 **Batch 4: previews made once, kept, managed**
 - [x] **Never make the same preview twice.** Previews used to go to a temporary folder deleted at every scan. They now stay in a lasting cache keyed by file name + size + modified time (+ preview version), not the folder, so a folder opened again, or the sorted folder after a move, loads its tiles straight away, even from the NAS. The log profile found while drawing is kept with them.

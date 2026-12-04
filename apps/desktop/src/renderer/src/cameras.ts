@@ -27,3 +27,14 @@ export function assignCameras(scan: ScanResult, overrides: ReadonlyMap<string, S
   });
   return { ...scan, media, syncs };
 }
+
+/** Names the user gave cameras during review, by camera body; the files' own labels otherwise. */
+export function renameCameras(scan: ScanResult, names: Readonly<Record<string, string>>): ScanResult {
+  if (!Object.keys(names).length) return scan;
+  const label = (clock: string, fallback: string) => names[cameraBody(clock)]?.trim() || fallback;
+  return {
+    ...scan,
+    media: scan.media.map((file) => ({ ...file, cameraLabel: label(file.clock, file.cameraLabel) })),
+    syncs: scan.syncs.map((point) => ({ ...point, cameraLabel: label(point.clock, point.cameraLabel) })),
+  };
+}
