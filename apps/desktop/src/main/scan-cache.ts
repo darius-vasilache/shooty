@@ -13,7 +13,7 @@ import { log } from "./log.js";
  */
 
 /** Bump when a scan reads files differently (new tags, new rules), so everything is read again. */
-export const SCAN_CACHE_VERSION = 1;
+export const SCAN_CACHE_VERSION = 2;
 
 export interface FileStamp {
   size: number;

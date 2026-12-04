@@ -134,7 +134,7 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     ]);
     expect(records[2]!.sidecars.map((s) => relative(card, s))).toEqual(["DSC00003.xmp"]);
     expect(records[4]!.hasGps).toBe(true);
-    expect(records[0]).toMatchObject({ cameraLabel: "SONY ILCE-7M4 ·2345", timeBasis: "naive-local" });
+    expect(records[0]).toMatchObject({ cameraLabel: "Sony α7 IV ·2345", timeBasis: "naive-local" });
     expect(records[1]!.photo).toEqual({ lens: "50 mm f/1.8", aperture: 1.8, exposureTime: 0.008, iso: 800 });
 
     expect(out.syncs).toHaveLength(1);

@@ -142,6 +142,55 @@ export function normalizeModel(model: string): string {
     .trim();
 }
 
+const ROMAN = ["", "", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+
+/** The brand as people write it: "NIKON CORPORATION" → "Nikon", "SONY" → "Sony". */
+export function friendlyMake(make: string): string {
+  const m = make.trim().toLowerCase();
+  const known: Array<[RegExp, string]> = [
+    [/^sony/, "Sony"],
+    [/^nikon/, "Nikon"],
+    [/^canon/, "Canon"],
+    [/^fujifilm|^fuji/, "Fujifilm"],
+    [/^olympus|^om digital/, "OM System"],
+    [/^panasonic/, "Panasonic"],
+    [/^leica/, "Leica"],
+    [/^ricoh|^pentax/, "Ricoh"],
+    [/^samsung/, "Samsung"],
+    [/^google/, "Google"],
+    [/^apple/, "Apple"],
+    [/^gopro/, "GoPro"],
+    [/^dji/, "DJI"],
+    [/^blackmagic/, "Blackmagic"],
+    [/^insta360|^arashi/, "Insta360"],
+  ];
+  return known.find(([re]) => re.test(m))?.[1] ?? make.trim();
+}
+
+/**
+ * The model as it's sold, where the file says a code: Sony "ILCE-7M4" → "α7 IV",
+ * "ILME-FX3" → "FX3", "DSC-RX100M7" → "RX100 VII"; Nikon "Z 6_2" → "Z6 II". Others as written.
+ */
+export function friendlyModel(make: string, model: string): string {
+  const brand = friendlyMake(make);
+  let m = model.trim();
+  // Drop the brand when the model repeats it ("NIKON Z 6_2", "Canon EOS R7" keeps "Canon" below).
+  if (brand !== "Canon") m = m.replace(new RegExp(`^${make.trim().split(" ")[0]}\\s+`, "i"), "");
+  if (brand === "Sony") {
+    const alpha = /^ILCE-(\d+)([A-Z]*?)(?:M(\d))?(A)?$/i.exec(m);
+    if (alpha) return `α${alpha[1]}${alpha[2] ?? ""}${alpha[3] ? ` ${ROMAN[Number(alpha[3])] ?? alpha[3]}` : ""}`;
+    const cinema = /^ILME-(FX\d+)$/i.exec(m);
+    if (cinema) return cinema[1]!.toUpperCase();
+    const rx = /^DSC-(RX\d+)(?:M(\d))?$/i.exec(m);
+    if (rx) return `${rx[1]}${rx[2] ? ` ${ROMAN[Number(rx[2])] ?? rx[2]}` : ""}`;
+  }
+  if (brand === "Nikon") {
+    const z = /^Z\s*(\d+|f|fc|50|30)(?:_(\d))?$/i.exec(m);
+    if (z) return `Z${z[1]}${z[2] ? ` ${ROMAN[Number(z[2])] ?? z[2]}` : ""}`;
+  }
+  return m;
+}
+
 export function cameraIdentity(tags: RawTags): CameraIdentity {
   const make = str(tags.Make);
   const rawModel = str(tags.Model) ?? str(tags.DeviceModelName);
@@ -153,7 +202,10 @@ export function cameraIdentity(tags: RawTags): CameraIdentity {
     str(tags.CameraSerialNumber) ??
     str(tags.DeviceSerialNo);
   // Empty when the file says nothing about the camera; the UI shows a translated "Unknown camera".
-  const name = model ? (make && !model.toLowerCase().startsWith(make.toLowerCase().split(" ")[0]!) ? `${make} ${model}` : model) : (make ?? "");
+  // Shown as people say it ("Sony α7 IV"); the key keeps the codes, so nothing else changes.
+  const shown = model && make ? friendlyModel(make, model) : model;
+  const brand = make ? friendlyMake(make) : undefined;
+  const name = shown ? (brand && !shown.toLowerCase().startsWith(brand.toLowerCase()) ? `${brand} ${shown}` : shown) : (brand ?? "");
   return {
     key: `${make ?? ""} ${model ?? ""}#${serial ?? "?"}`.trim(),
     label: serial && name ? `${name} ·${serial.slice(-4)}` : name,

@@ -75,7 +75,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Clips are not played. Hovering a clip scrubs through 10 frames with timecode (made on first hover, kept in the preview cache, log clips shown in Rec.709).
 - [ ] **Cameras** section (named "Clocks" for a while; see feedback below):
   - filled from metadata (model, serial, shooter, file count);
-  - friendly model names (ILCE-7M4 → α7 IV, Canon codes, Nikon codes);
+  - [x] friendly model names (ILCE-7M4 → α7 IV, FX3, RX100 VII; Nikon Z 6_2 → Z6 II; "NIKON CORPORATION" → Nikon);
   - "Fix time ›" on unsynced cameras: type an offset, or pick a photo whose real time you know;
   - collapses to one line when every camera is synced.
 

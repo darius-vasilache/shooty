@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cameraIdentity, captureTime, filePosition, isPhoneMaker, parseExifDate, photoMetadata } from "../src/main/metadata.js";
+import { cameraIdentity, captureTime, filePosition, friendlyMake, friendlyModel, isPhoneMaker, parseExifDate, photoMetadata } from "../src/main/metadata.js";
 import { safeTargetDir, uniquePath } from "../src/main/apply.js";
 import { syncCandidates } from "../src/main/sync.js";
 
@@ -47,7 +47,7 @@ describe("cameraIdentity", () => {
   it("builds a stable key and a short label", () => {
     expect(cameraIdentity({ Make: "SONY", Model: "ILCE-7M4", SerialNumber: 4012345 })).toEqual({
       key: "SONY ILCE-7M4#4012345",
-      label: "SONY ILCE-7M4 ·2345",
+      label: "Sony α7 IV ·2345",
     });
     expect(cameraIdentity({ Make: "Canon", Model: "Canon EOS R6", InternalSerialNumber: "XYZ" }).label).toBe("Canon EOS R6 ·XYZ");
     expect(cameraIdentity({})).toEqual({ key: "#?", label: "" });
@@ -140,5 +140,23 @@ describe("file GPS and phone clocks", () => {
     expect(isPhoneMaker("samsung")).toBe(true);
     expect(isPhoneMaker("Canon")).toBe(false);
     expect(isPhoneMaker(undefined)).toBe(false);
+  });
+});
+
+describe("camera names as people say them", () => {
+  it("turns maker codes into the names on the box", () => {
+    expect(friendlyModel("SONY", "ILCE-7M4")).toBe("α7 IV");
+    expect(friendlyModel("SONY", "ILCE-7RM5")).toBe("α7R V");
+    expect(friendlyModel("SONY", "ILCE-7SM3")).toBe("α7S III");
+    expect(friendlyModel("SONY", "ILCE-6700")).toBe("α6700");
+    expect(friendlyModel("SONY", "ILME-FX3")).toBe("FX3");
+    expect(friendlyModel("SONY", "DSC-RX100M7")).toBe("RX100 VII");
+    expect(friendlyModel("NIKON CORPORATION", "NIKON Z 6_2")).toBe("Z6 II");
+    expect(friendlyModel("NIKON CORPORATION", "NIKON Z 8")).toBe("Z8");
+    expect(friendlyModel("Canon", "Canon EOS R7")).toBe("Canon EOS R7");
+    expect(friendlyMake("NIKON CORPORATION")).toBe("Nikon");
+    expect(cameraIdentity({ Make: "SONY", Model: "ILCE-7M4", SerialNumber: "4012345" }).label).toBe("Sony α7 IV ·2345");
+    expect(cameraIdentity({ Make: "Canon", Model: "Canon EOS R7" }).label).toBe("Canon EOS R7");
+    expect(cameraIdentity({ Make: "Apple", Model: "iPhone 15 Pro Max" }).label).toBe("Apple iPhone 15 Pro Max");
   });
 });
