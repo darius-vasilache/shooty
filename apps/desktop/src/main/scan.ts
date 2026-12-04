@@ -1,10 +1,8 @@
-import { existsSync } from "node:fs";
-import { stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname } from "node:path";
 import type { ExifTool } from "exiftool-vendored";
 import type { Report } from "@shooty/core";
 import type { FoundSync, OperatorSetup, Progress, ScannedMedia } from "../shared/types.js";
-import { listMedia, mediaKind, sidecarCandidates } from "./media.js";
+import { findSidecars, listFolder, mediaKind } from "./media.js";
 import { cameraIdentity, captureTime, hasGps, METADATA_ARGS, type RawTags } from "./metadata.js";
 import { mapLimit } from "./pool.js";
 import { findSyncs, type QrDecoder } from "./sync.js";
@@ -27,6 +25,9 @@ export interface ScanDeps {
   onProgress?: (progress: Progress) => void;
 }
 
+/** Files read at once. Enough to keep every ExifTool process busy while others wait on the network. */
+const METADATA_CONCURRENCY = 24;
+
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export async function scan(
@@ -38,15 +39,20 @@ export async function scan(
 
   onProgress?.({ phase: "listing", done: 0, total: operators.length });
   const files: Array<{ operatorId: string; path: string }> = [];
-  for (const operator of operators) {
-    for (const folder of operator.folders) {
+  const names = new Map<string, Set<string>>();
+  const listings = operators.flatMap((operator) => operator.folders.map((folder) => ({ operator, folder })));
+  await Promise.all(
+    listings.map(async ({ operator, folder }) => {
       try {
-        for (const path of await listMedia(folder)) files.push({ operatorId: operator.id, path });
+        const listing = await listFolder(folder);
+        for (const path of listing.media) files.push({ operatorId: operator.id, path });
+        for (const [dir, set] of listing.names) names.set(dir, set);
       } catch (error) {
         errors.push({ path: folder, message: message(error) });
       }
-    }
-  }
+    }),
+  );
+  files.sort((a, b) => a.path.localeCompare(b.path));
   // The same folder added twice (or nested folders) must not produce duplicates.
   const unique = [...new Map(files.map((f) => [f.path, f])).values()];
 
@@ -54,14 +60,11 @@ export async function scan(
   onProgress?.({ phase: "metadata", done: 0, total });
   const scanned = await mapLimit(
     unique,
-    16,
+    METADATA_CONCURRENCY,
     async ({ operatorId, path }, index): Promise<MediaRecord | null> => {
       const kind = mediaKind(path)!;
       try {
-        const [tags, info] = await Promise.all([
-          exiftool.readRaw(path, METADATA_ARGS) as Promise<RawTags>,
-          stat(path),
-        ]);
+        const tags = (await exiftool.readRaw(path, METADATA_ARGS)) as RawTags;
         const time = captureTime(tags, kind);
         if (!time) throw new Error("no capture time");
         const camera = cameraIdentity(tags);
@@ -77,10 +80,8 @@ export async function scan(
           timeSource: time.source,
           cameraLabel: camera.label,
           hasGps: hasGps(tags),
-          sizeBytes: info.size,
-          sidecars: sidecarCandidates(path)
-            .map((name) => join(dirname(path), name))
-            .filter((p) => existsSync(p)),
+          sizeBytes: typeof tags.FileSize === "number" ? tags.FileSize : 0,
+          sidecars: findSidecars(path, names.get(dirname(path))),
         };
       } catch (error) {
         errors.push({ path, message: message(error) });
@@ -90,8 +91,6 @@ export async function scan(
     (done) => onProgress?.({ phase: "metadata", done, total }),
   );
   const records = scanned.filter((r): r is MediaRecord => r !== null);
-  // Case-insensitive file systems can list the same sidecar twice.
-  for (const r of records) r.sidecars = [...new Map(r.sidecars.map((s) => [s.toLowerCase(), s])).values()];
 
   const syncs = await findSyncs(records, reports, {
     exiftool,

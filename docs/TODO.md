@@ -52,6 +52,16 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
   - "Delete a shoot's previews after its files are moved" switch;
   - **Clear cache** button.
 
+## Network shares (NAS, SMB, NFS)
+
+- [x] Scan without per-file disk requests: one directory read per folder (sibling folders in parallel), sidecars looked up in that listing, file size from ExifTool instead of a separate `stat`. 57 files: 497 → 212 file system calls.
+- [x] More ExifTool processes (4–8 instead of a quarter of the cores) and 24 files in flight, so network waits overlap.
+- [x] `-fast`: don't read JPEGs to the end looking for trailers.
+- [x] Grid tiles: the embedded thumbnail for camera JPEGs (no full-file read), the embedded preview for RAW/HEIF, read straight into memory; at most 6 at once, newest request first.
+- [ ] Measure on a real TrueNAS share (Windows, SMB) and see what's still slow: listing, metadata or tiles.
+- [ ] JPEG tiles from the 160 px embedded thumbnail are a bit soft on high-DPI screens: upgrade them in the background once the scan is done.
+- [ ] Optionally copy from a network share to a local folder first ("Import to this computer"), then sort locally.
+
 ## Settings panel
 
 - [x] Opens from the gear in the title bar; slides in from the right; Esc closes it.

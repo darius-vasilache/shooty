@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
@@ -29,7 +29,9 @@ protocol.registerSchemesAsPrivileged([
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
-const exiftool = new ExifTool({ taskTimeoutMillis: 60_000 });
+// Reading metadata waits on the disk (or the network, for a NAS) far more than on the CPU,
+// so run more ExifTool processes than the library's default of a quarter of the cores.
+const exiftool = new ExifTool({ taskTimeoutMillis: 60_000, maxProcs: Math.min(8, Math.max(4, availableParallelism())) });
 const decodeQr = createQrDecoder();
 
 /**

@@ -5,6 +5,9 @@ export type RawTags = Record<string, unknown>;
 
 export const METADATA_ARGS = [
   "-n",
+  // Don't scan to the end of JPEGs for trailers: on a network share that means reading the whole file.
+  "-fast",
+  "-FileSize",
   "-Make",
   "-Model",
   "-DeviceModelName",
