@@ -95,6 +95,7 @@ export const ro = {
   "desktop.setup.analyze": "Analizează fișierele",
   "desktop.setup.needFolder": "Adaugă cel puțin un folder ca să continui.",
   "desktop.privacy": "Totul rămâne pe acest calculator. Nimic nu e urcat online.",
+  "desktop.scan.cancel": "Anulează",
   "desktop.scan.title": "Citim fișierele",
   "desktop.scan.listing": "Căutăm poze și clipuri…",
   "desktop.scan.metadata": "Citim orele și camerele…",

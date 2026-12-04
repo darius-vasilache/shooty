@@ -1,5 +1,5 @@
 import type { Report } from "@shooty/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApplyRequest, ApplyResult, Progress, ScanResult, UndoResult } from "../../shared/types";
 import { Crash } from "./components/Crash";
 import { Done } from "./components/Done";
@@ -43,23 +43,36 @@ export function App() {
     }
   };
 
-  const analyze = () =>
-    run(
-      "scanning",
-      async () => {
-        const reports: Record<string, Report[]> = {};
-        for (const o of operators) reports[o.id] = o.reports.flatMap((r) => (r.report ? [r.report] : []));
-        const out = await window.shooty.scan({
-          operators: operators
-            .map((o, i) => ({ id: o.id, name: operatorLabel(o, i, t, activeShooters(operators).length <= 1), folders: o.folders }))
-            .filter((o) => o.folders.length),
-          reports,
-        });
-        setScan(out);
-        setScreen("review");
-      },
-      "setup",
-    );
+  const scanGeneration = useRef(0);
+  const cancelScan = () => {
+    scanGeneration.current++;
+    window.shooty.cancelScan();
+    setScreen("setup");
+  };
+
+  const analyze = async () => {
+    const generation = ++scanGeneration.current;
+    setError(null);
+    setProgress(null);
+    setScreen("scanning");
+    try {
+      const reports: Record<string, Report[]> = {};
+      for (const o of operators) reports[o.id] = o.reports.flatMap((r) => (r.report ? [r.report] : []));
+      const out = await window.shooty.scan({
+        operators: operators
+          .map((o, i) => ({ id: o.id, name: operatorLabel(o, i, t, activeShooters(operators).length <= 1), folders: o.folders }))
+          .filter((o) => o.folders.length),
+        reports,
+      });
+      if (generation !== scanGeneration.current) return;
+      setScan(out);
+      setScreen("review");
+    } catch (error) {
+      if (generation !== scanGeneration.current) return;
+      setError(message(error));
+      setScreen("setup");
+    }
+  };
 
   const apply = (request: ApplyRequest, groups: number) =>
     run(
@@ -111,7 +124,7 @@ export function App() {
       >
       <div className="screen">
         {screen === "setup" && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} />}
-        {screen === "scanning" && <Working progress={progress} title={t("desktop.scan.title")} />}
+        {screen === "scanning" && <Working progress={progress} onCancel={cancelScan} title={t("desktop.scan.title")} />}
         {screen === "review" && scan && (
           <Review operators={operators} scan={scan} onBack={() => setScreen("setup")} onApply={(r, g) => void apply(r, g)} />
         )}

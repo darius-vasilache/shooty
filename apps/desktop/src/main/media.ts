@@ -30,10 +30,11 @@ export interface FolderListing {
  * One directory read per folder and nothing per file: on a network share (SMB, NFS)
  * every extra request costs milliseconds, times thousands of files.
  */
-export async function listFolder(root: string): Promise<FolderListing> {
+export async function listFolder(root: string, signal?: AbortSignal): Promise<FolderListing> {
   const media: string[] = [];
   const names = new Map<string, Set<string>>();
   const walk = async (dir: string): Promise<void> => {
+    signal?.throwIfAborted();
     const entries = await readdir(dir, { withFileTypes: true });
     const here = new Set<string>();
     const subfolders: string[] = [];

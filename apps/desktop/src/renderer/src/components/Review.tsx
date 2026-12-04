@@ -1193,7 +1193,7 @@ function CheckSection({
         </div>
         <div className="gmeta">
           <span className="label kind kind-unknown">{output === "folder" ? t("desktop.check.goesToFolder", { folder: folderName }) : t("desktop.check.stays")}</span>
-          <span className="label num">{t("count.files", { count: ids.length + errors.length })}</span>
+          {(ids.length !== media.size || errors.length > 0) && <span className="label num">{t("count.files", { count: ids.length + errors.length })}</span>}
         </div>
       </header>
 

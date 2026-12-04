@@ -102,6 +102,21 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     rmSync(root, { recursive: true, force: true });
   });
 
+  it("cancels a scan during metadata reads before QR matching", async () => {
+    const controller = new AbortController();
+    const phases: string[] = [];
+    await expect(scan([{ id: "op1", name: "Ana", folders: [card] }], { op1: [report] }, {
+      exiftool,
+      decodeQr: async () => [],
+      signal: controller.signal,
+      onProgress: ({ phase, done }) => {
+        phases.push(phase);
+        if (phase === "metadata" && done === 1) controller.abort();
+      },
+    })).rejects.toMatchObject({ name: "AbortError" });
+    expect(phases).not.toContain("sync");
+  });
+
   it("scans media and finds the QR sync", async () => {
     const out = await scan([{ id: "op1", name: "Ana", folders: [join(root, "card")] }], { op1: [report] }, {
       exiftool,

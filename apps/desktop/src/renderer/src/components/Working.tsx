@@ -1,7 +1,7 @@
 import type { MessageKey } from "@shooty/core";
 import type { Progress } from "../../../shared/types";
 import { useI18n } from "../i18n";
-import { ProgressLine, Reveal } from "../ui";
+import { Button, ProgressLine, Reveal } from "../ui";
 
 const LABELS: Record<Progress["phase"], MessageKey> = {
   listing: "desktop.scan.listing",
@@ -11,7 +11,7 @@ const LABELS: Record<Progress["phase"], MessageKey> = {
   undoing: "desktop.undoing",
 };
 
-export function Working({ progress, title }: { progress: Progress | null; title: string }) {
+export function Working({ progress, title, onCancel }: { progress: Progress | null; title: string; onCancel?: () => void }) {
   const { t, intlLocale } = useI18n();
   const value = progress && progress.total > 0 ? progress.done / progress.total : null;
   const fmt = new Intl.NumberFormat(intlLocale);
@@ -24,6 +24,7 @@ export function Working({ progress, title }: { progress: Progress | null; title:
       </div>
       <ProgressLine value={value} />
       <p className="meta">{progress ? t(LABELS[progress.phase]) : "…"}</p>
+      {onCancel && <Button onClick={onCancel}>{t("desktop.scan.cancel")}</Button>}
     </div>
   );
 }

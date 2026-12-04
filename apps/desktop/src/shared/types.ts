@@ -149,6 +149,7 @@ export interface ShootyApi {
   pickFolders(): Promise<string[]>;
   pickDestination(): Promise<string | null>;
   pickReports(): Promise<LoadedReport[]>;
+  cancelScan(): void;
   scan(request: ScanRequest): Promise<ScanResult>;
   apply(request: ApplyRequest): Promise<ApplyResult>;
   undo(journalPath: string): Promise<UndoResult>;

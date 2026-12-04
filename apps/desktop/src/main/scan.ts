@@ -26,6 +26,7 @@ export interface ScanOutput {
 export interface ScanDeps {
   exiftool: ExifTool;
   decodeQr: QrDecoder;
+  signal?: AbortSignal;
   onProgress?: (progress: Progress) => void;
 }
 
@@ -37,7 +38,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 export async function scan(
   operators: readonly OperatorSetup[],
   reports: Record<string, Report[]>,
-  { exiftool, decodeQr, onProgress }: ScanDeps,
+  { exiftool, decodeQr, onProgress, signal }: ScanDeps,
 ): Promise<ScanOutput> {
   const errors: ScanOutput["errors"] = [];
 
@@ -48,7 +49,7 @@ export async function scan(
   await Promise.all(
     listings.map(async ({ operator, folder }) => {
       try {
-        const listing = await listFolder(folder);
+        const listing = await listFolder(folder, signal);
         for (const path of listing.media) files.push({ operatorId: operator.id, path });
         for (const [dir, set] of listing.names) names.set(dir, set);
       } catch (error) {
@@ -56,6 +57,7 @@ export async function scan(
       }
     }),
   );
+  signal?.throwIfAborted();
   files.sort((a, b) => a.path.localeCompare(b.path));
   // The same folder added twice (or nested folders) must not produce duplicates.
   const unique = [...new Map(files.map((f) => [f.path, f])).values()];
@@ -66,6 +68,7 @@ export async function scan(
     unique,
     METADATA_CONCURRENCY,
     async ({ operatorId, path }, index): Promise<MediaRecord | null> => {
+      signal?.throwIfAborted();
       const kind = mediaKind(path)!;
       try {
         const tags = (await exiftool.readRaw(path, METADATA_ARGS)) as RawTags;
@@ -99,11 +102,13 @@ export async function scan(
     },
     (done) => onProgress?.({ phase: "metadata", done, total }),
   );
+  signal?.throwIfAborted();
   const records = scanned.filter((r): r is MediaRecord => r !== null);
 
   const syncs = await findSyncs(records, reports, {
     exiftool,
     decodeQr,
+    signal,
     onProgress: (done, totalCandidates) => onProgress?.({ phase: "sync", done, total: totalCandidates }),
   });
 

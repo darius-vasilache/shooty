@@ -246,6 +246,8 @@ function registerIpc(): void {
     );
   });
 
+  let activeScan: AbortController | undefined;
+  ipcMain.on("cancel-scan", () => activeScan?.abort());
   ipcMain.handle("scan", async (_e, request: ScanRequest) => {
     for (const operator of request.operators) {
       for (const folder of operator.folders) if (!isAllowed(folder)) throw new Error(`Folder not allowed: ${folder}`);
@@ -257,15 +259,21 @@ function registerIpc(): void {
     const started = Date.now();
     log("scan: start", { folders: request.operators.flatMap((o) => o.folders) });
     let lastPhase = "";
+    activeScan?.abort();
+    const controller = new AbortController();
+    activeScan = controller;
     const out = await scan(request.operators, reports, {
       exiftool,
       decodeQr,
+      signal: controller.signal,
       onProgress: (p) => {
+        if (controller.signal.aborted) return;
         if (p.phase !== lastPhase) log(`scan: ${p.phase} (${Date.now() - started} ms, ${p.total} to do)`);
         lastPhase = p.phase;
         sendProgress(p);
       },
     });
+    controller.signal.throwIfAborted();
     log(`scan: done in ${Date.now() - started} ms`, { files: out.records.length, syncs: out.syncs.length, errors: out.errors.length });
     for (const e of out.errors.slice(0, 50)) log("scan: could not read", e);
     records = new Map(out.records.map((r) => [r.id, r]));

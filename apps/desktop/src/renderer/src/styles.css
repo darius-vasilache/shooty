@@ -1073,6 +1073,10 @@ button:disabled {
   padding: 0 max(var(--pad), 12vw);
 }
 
+.working > button {
+  justify-self: start;
+}
+
 .working h1 {
   font-size: 40px;
 }

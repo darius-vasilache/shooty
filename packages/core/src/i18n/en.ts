@@ -87,6 +87,7 @@ export const en = {
   "desktop.setup.analyze": "Analyze files",
   "desktop.setup.needFolder": "Add at least one card folder to continue.",
   "desktop.privacy": "Everything stays on this computer. Nothing is uploaded.",
+  "desktop.scan.cancel": "Cancel",
   "desktop.scan.title": "Reading your files",
   "desktop.scan.listing": "Looking for photos and clips…",
   "desktop.scan.metadata": "Reading capture times and cameras…",

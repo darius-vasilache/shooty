@@ -55,7 +55,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 
 ## Loading files
 
-- [ ] Add a **Cancel** button to the photo loading screen. Stop the scan and return to session setup with the selected folders preserved.
+- [x] Add a **Cancel** button to the photo loading screen. Stop the scan and return to session setup with the selected folders preserved.
 
 ## Review screen
 

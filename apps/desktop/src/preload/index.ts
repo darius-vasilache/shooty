@@ -10,6 +10,7 @@ const api: ShootyApi = {
   pickFolders: () => ipcRenderer.invoke("dialog:folders"),
   pickDestination: () => ipcRenderer.invoke("dialog:destination"),
   pickReports: () => ipcRenderer.invoke("dialog:reports"),
+  cancelScan: () => ipcRenderer.send("cancel-scan"),
   scan: (request) => ipcRenderer.invoke("scan", request),
   apply: (request) => ipcRenderer.invoke("apply", request),
   undo: (journalPath) => ipcRenderer.invoke("undo", journalPath),

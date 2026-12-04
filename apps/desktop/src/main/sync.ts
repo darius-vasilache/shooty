@@ -49,6 +49,7 @@ export function syncCandidates<T extends Candidate>(media: readonly T[], reports
 interface FindSyncsDeps {
   exiftool: ExifTool;
   decodeQr: QrDecoder;
+  signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -80,7 +81,7 @@ export async function readDecodableImage(path: string, exiftool: ExifTool): Prom
 export async function findSyncs<T extends Candidate & { path: string; cameraLabel: string }>(
   media: readonly T[],
   reports: Record<string, Report[]>,
-  { exiftool, decodeQr, onProgress }: FindSyncsDeps,
+  { exiftool, decodeQr, onProgress, signal }: FindSyncsDeps,
 ): Promise<FoundSync[]> {
   const candidates = syncCandidates(media, reports);
   const syncs: FoundSync[] = [];
@@ -89,10 +90,11 @@ export async function findSyncs<T extends Candidate & { path: string; cameraLabe
     candidates,
     4,
     async (m) => {
+      signal?.throwIfAborted();
       const sessions = new Set((reports[m.operatorId] ?? []).map((r) => r.sessionId));
       try {
         const image = await readDecodableImage(m.path, exiftool);
-        if (!image) return;
+        if (signal?.aborted || !image) return;
         for (const text of await decodeQr(image)) {
           const payload = decodeSyncPayload(text);
           if (payload && sessions.has(payload.sessionId)) {
