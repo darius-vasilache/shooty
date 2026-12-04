@@ -1,9 +1,18 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { MapDownloadProgress, Progress, ShootyApi } from "../shared/types.js";
+import type { MapDownloadProgress, Progress, ShootyApi, UpdateState } from "../shared/types.js";
 
 const api: ShootyApi = {
   platform: process.platform,
   appInfo: () => ipcRenderer.invoke("app:info"),
+  relaunch: () => ipcRenderer.invoke("app:relaunch"),
+  updateState: () => ipcRenderer.invoke("updates:state"),
+  checkForUpdates: () => ipcRenderer.invoke("updates:check"),
+  installUpdate: () => ipcRenderer.invoke("updates:install"),
+  onUpdateState: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: UpdateState) => listener(state);
+    ipcRenderer.on("updates:state", handler);
+    return () => ipcRenderer.removeListener("updates:state", handler);
+  },
   getSettings: () => ipcRenderer.invoke("settings:get"),
   setSettings: (settings) => ipcRenderer.invoke("settings:set", settings),
   systemLanguages: () => ipcRenderer.invoke("system:languages"),

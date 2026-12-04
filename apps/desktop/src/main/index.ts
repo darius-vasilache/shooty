@@ -18,9 +18,10 @@ import type {
 import { applyMoves, undoJournal, type PlannedMove } from "./apply.js";
 import { createQrDecoder } from "./qr.js";
 import { scan, type MediaRecord } from "./scan.js";
-import { loadSettings, sanitize, saveSettings } from "./settings.js";
+import { loadSettings, loadSettingsSync, sanitize, saveSettings } from "./settings.js";
 import { log, logFolder } from "./log.js";
 import { createMapStore, REGIONS } from "./maps.js";
+import { createUpdater } from "./updates.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer } from "./thumbs.js";
 
@@ -94,6 +95,16 @@ protocol.registerSchemesAsPrivileged([
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
+// Graphics, decided before the app is ready.
+// - The map needs WebGL2. Where the graphics card (or driver) can't give it, or hardware
+//   acceleration is off, Chromium may draw WebGL in software with SwiftShader, but only when
+//   asked to. Its risk is untrusted web content; Shooty only shows its own local pages and
+//   blocks the network for them.
+// - Hardware acceleration can be turned off in Settings, for drivers that misbehave.
+app.commandLine.appendSwitch("enable-unsafe-swiftshader");
+const startupSettings = loadSettingsSync(join(app.getPath("userData"), "settings.json"));
+if (!startupSettings.hardwareAcceleration) app.disableHardwareAcceleration();
+
 // Reading metadata waits on the disk (or the network, for a NAS) far more than on the CPU,
 // so run more ExifTool processes than the library's default of a quarter of the cores.
 process.on("unhandledRejection", (reason) => log("unhandled rejection", reason));
@@ -111,6 +122,7 @@ const journals = new Set<string>();
 let records = new Map<string, MediaRecord>();
 let previews: PreviewCache | undefined;
 let maps: ReturnType<typeof createMapStore> | undefined;
+let updates: ReturnType<typeof createUpdater> | undefined;
 /** The bundled world map, read once: land, borders and cities. */
 let baseMap: Promise<Record<string, unknown>> | undefined;
 /** The bundled world map and fonts: next to the app when packaged, in the project in development. */
@@ -229,7 +241,14 @@ const reportError = (error: unknown): string =>
       : String(error);
 
 function registerIpc(): void {
-  ipcMain.handle("app:info", () => ({ version: app.getVersion() }));
+  ipcMain.handle("app:info", () => ({ version: app.getVersion(), hardwareAcceleration: startupSettings.hardwareAcceleration }));
+  ipcMain.handle("updates:state", () => updates?.state);
+  ipcMain.handle("updates:check", () => updates?.check());
+  ipcMain.handle("updates:install", () => updates?.install());
+  ipcMain.handle("app:relaunch", () => {
+    app.relaunch();
+    app.exit(0);
+  });
   ipcMain.handle("media:clip", (_e, id: string) => {
     const record = records.get(String(id));
     return record?.log ? { log: record.log } : {};
@@ -410,6 +429,9 @@ void app.whenReady().then(async () => {
   lockDownNetwork();
   registerThumbnails();
   maps = createMapStore(join(app.getPath("userData"), "maps"));
+  updates = createUpdater((state) => window?.webContents.send("updates:state", state));
+  // A quiet look for a new version a little after startup, unless turned off in Settings.
+  if (settings.checkForUpdates) setTimeout(() => void updates?.check(), 8_000);
   registerMaps();
   registerIpc();
   createWindow();

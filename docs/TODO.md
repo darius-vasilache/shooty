@@ -196,3 +196,12 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [ ] Editor plugins: DaVinci Resolve, Premiere Pro, Lightroom Classic.
 - [ ] Offline place names (bundled geocoder) so places aren't "Place 1".
 - [ ] Code signing: Apple Developer ID; SignPath (free for open source) on Windows.
+
+## Graphics and updates
+
+- [x] WebGL2 everywhere: Chromium may draw WebGL in software (SwiftShader) when the graphics card can't, so the map works on old drivers and with acceleration off.
+- [x] Settings › Performance: hardware acceleration on / off, applied after a restart ("Restart now").
+- [x] Settings › Updates: check on demand, and automatically at startup (on by default, can be turned off). Windows downloads and installs itself (electron-updater, from GitHub Releases); macOS opens the download page until the app is signed with a Developer ID. A quiet notice appears when a version is ready.
+- [x] Installer in the app's look: Windows sidebar and header artwork, a disk image background on macOS; one Windows installer for x64 and ARM.
+- [ ] Test the Windows update end to end with two real releases (e.g. v0.1.0-alpha.1 → alpha.2).
+- [ ] macOS: Developer ID + notarization, then a `zip` target so the Mac app updates itself too.

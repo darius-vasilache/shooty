@@ -6,8 +6,7 @@
 |---|---|
 | 🍎 **Mac with Apple chip** (M1 and newer) | `Shooty-{{VERSION}}-mac-arm64.dmg` |
 | 🍎 **Mac with Intel chip** | `Shooty-{{VERSION}}-mac-x64.dmg` |
-| 🪟 **Windows** (most PCs) | `Shooty-{{VERSION}}-win-x64.exe` |
-| 🪟 **Windows on ARM** | `Shooty-{{VERSION}}-win-arm64.exe` |
+| 🪟 **Windows** (x64 and ARM) | `Shooty-{{VERSION}}-win-setup.exe` |
 
 Not sure which Mac you have? Apple menu → **About This Mac** → *Chip*.
 
@@ -28,8 +27,7 @@ To check a download, compare it with `SHA256SUMS.txt`.
 |---|---|
 | 🍎 **Mac cu cip Apple** (M1 și mai noi) | `Shooty-{{VERSION}}-mac-arm64.dmg` |
 | 🍎 **Mac cu procesor Intel** | `Shooty-{{VERSION}}-mac-x64.dmg` |
-| 🪟 **Windows** (majoritatea PC-urilor) | `Shooty-{{VERSION}}-win-x64.exe` |
-| 🪟 **Windows pe ARM** | `Shooty-{{VERSION}}-win-arm64.exe` |
+| 🪟 **Windows** (x64 și ARM) | `Shooty-{{VERSION}}-win-setup.exe` |
 
 **Prima pornire:** pe Mac, după avertisment mergi în **Setări sistem → Confidențialitate și securitate → Deschide oricum**. Pe Windows, apasă **Mai multe informații → Rulează oricum**.
 

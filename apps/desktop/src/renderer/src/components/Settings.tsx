@@ -1,10 +1,11 @@
 import { LOCALE_NAMES, LOCALES, type LocalePreference } from "@shooty/core";
 import { useEffect, useState } from "react";
-import { PREVIEW_LIMITS_GB, type AppSettings, type PreviewStats } from "../../../shared/types";
+import { PREVIEW_LIMITS_GB, type AppInfo, type AppSettings, type PreviewStats } from "../../../shared/types";
 import { formatBytes, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { usePrefs } from "../prefs";
 import { MapSettings } from "./MapSettings";
+import { PerformanceSettings, UpdateSettings } from "./SystemSettings";
 import { IconButton, Reveal, Segmented, TextAction, Toggle, useDialog } from "../ui";
 
 /** The settings sheet: slides in from the right, Esc or the scrim closes it. */
@@ -13,9 +14,13 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
   const { motion, setMotion } = usePrefs();
   const ref = useDialog(open, onClose);
   const [version, setVersion] = useState("");
+  const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
-    void window.shooty.appInfo().then((info) => setVersion(info.version));
+    void window.shooty.appInfo().then((i) => {
+      setVersion(i.version);
+      setInfo(i);
+    });
   }, []);
 
   // Previews: how much they take and where, read again each time the sheet opens.
@@ -135,6 +140,10 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
         </section>
 
         <MapSettings open={open} />
+
+        <PerformanceSettings stored={stored} info={info} onChange={(patch) => void change(patch)} />
+
+        <UpdateSettings stored={stored} onChange={(patch) => void change(patch)} />
 
         <section className="about">
           <h3 className="label">{t("settings.about")}</h3>

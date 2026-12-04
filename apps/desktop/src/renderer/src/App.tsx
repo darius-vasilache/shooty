@@ -9,7 +9,9 @@ import { activeShooters, operatorLabel, Setup, type OperatorDraft } from "./comp
 import { TitleBar } from "./components/TitleBar";
 import { Working } from "./components/Working";
 import { useI18n } from "./i18n";
-import { IconButton } from "./ui";
+import { IconButton, TextAction } from "./ui";
+import { updateLine } from "./components/SystemSettings";
+import type { UpdateState } from "../../shared/types";
 
 type Screen = "setup" | "scanning" | "review" | "applying" | "done";
 
@@ -24,6 +26,11 @@ export function App() {
   const [result, setResult] = useState<{ apply: ApplyResult; groups: number } | null>(null);
   const [undo, setUndo] = useState<UndoResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A new version, announced once per version (it stays in Settings › Updates).
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState("");
+  useEffect(() => window.shooty.onUpdateState(setUpdateState), []);
+  const update = updateState && updateState.latest !== updateDismissed ? updateState : null;
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => window.shooty.onProgress(setProgress), []);
@@ -109,6 +116,16 @@ export function App() {
     <div className="app">
       <TitleBar step={step} onSettings={() => setSettingsOpen(true)} />
       <div className="toast-region" aria-live="polite">
+        {update && (update.status === "ready" || update.status === "available") && (
+          <div className="toast update" role="status">
+            <span className="rec" aria-hidden="true" />
+            <span>{updateLine(update, t)}</span>
+            <TextAction onClick={() => void window.shooty.installUpdate()}>
+              {update.status === "ready" ? t("settings.updates.install") : t("settings.updates.download")} ›
+            </TextAction>
+            <IconButton icon="x" size={13} label={t("desktop.error.dismiss")} onClick={() => setUpdateDismissed(update.latest ?? "")} />
+          </div>
+        )}
         {error && (
           <div className="toast" role="alert">
             <span className="rec" aria-hidden="true" />

@@ -19,11 +19,23 @@ Releases are built by GitHub Actions ([`.github/workflows/release.yml`](../.gith
    |---|---|
    | `Shooty-0.2.0-mac-arm64.dmg` | Macs with Apple chips |
    | `Shooty-0.2.0-mac-x64.dmg` | Intel Macs |
-   | `Shooty-0.2.0-win-x64.exe` | Windows installer (English / Romanian) |
-   | `Shooty-0.2.0-win-arm64.exe` | Windows on ARM |
+   | `Shooty-0.2.0-win-setup.exe` | Windows installer (English / Romanian), x64 and ARM in one |
+   | `Shooty-0.2.0-win-setup.exe.blockmap`, `latest.yml` | read by the app's updater, not by people |
    | `SHA256SUMS.txt` | checksums |
 
-4. Open **Releases** on GitHub. You'll find a **draft** with the files attached and download instructions in English and Romanian ([template](../.github/release-notes.md)). Write what changed at the top, then press **Publish release**.
+4. Open **Releases** on GitHub. You'll find a **draft** with the files attached and download instructions in English and Romanian ([template](../.github/release-notes.md)). Write what changed at the top, then press **Publish release**. Only published releases reach the app's updater: until then, nobody is offered the new version.
+
+## Updates
+
+The app looks for a new version a few seconds after it starts (Settings › Updates can turn that off, or check by hand). It asks GitHub only for the release list; nothing about the user is sent.
+
+- **Windows**: electron-updater reads `latest.yml` from the newest release, downloads the installer in the background (only the changed blocks, thanks to the `.blockmap`), and installs it on restart. Keep the file names as the workflow makes them.
+- **macOS**: macOS won't let an app replace itself unless it's signed with a Developer ID, so the app only says a version is out and opens its release page. With a certificate (see below), add a `zip` target to `mac` and let electron-updater install there too.
+- Pre-releases (`v0.3.0-beta.1`) are only offered to people already running a pre-release.
+
+## Installer artwork
+
+`apps/desktop/build/installer-sidebar.bmp`, `installer-header.bmp` and `dmg-background.png` (+ `@2x`) are drawn in the app's look by `node apps/desktop/scripts/make-installer-art.cjs` (needs Playwright and Pillow).
 
 The tag must match the version in `package.json`, otherwise the build stops before doing anything.
 

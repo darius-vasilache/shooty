@@ -131,6 +131,10 @@ export interface AppSettings {
   previewLimitGb: number | null;
   /** Remove the previews of files once they've been moved. */
   previewCleanAfterMove: boolean;
+  /** Draw with the graphics card. Off helps with broken drivers; takes effect after a restart. */
+  hardwareAcceleration: boolean;
+  /** Look for a new version on GitHub when the app starts. */
+  checkForUpdates: boolean;
 }
 
 export const PREVIEW_LIMITS_GB = [1, 5, 20] as const;
@@ -171,14 +175,37 @@ export interface PreviewStats {
   paused: boolean;
 }
 
+/** Where looking for a new version stands. */
+export interface UpdateState {
+  status: "idle" | "checking" | "latest" | "available" | "downloading" | "ready" | "error";
+  /** This app's version. */
+  version: string;
+  /** The newer version, once found. */
+  latest?: string;
+  /** Download progress, 0–100. */
+  percent?: number;
+  /** The release page (where the update can't install itself). */
+  url?: string;
+  message?: string;
+}
+
 export interface AppInfo {
   version: string;
+  /** Whether this run uses the graphics card (the setting may have changed since it started). */
+  hardwareAcceleration: boolean;
 }
 
 /** The API the preload script exposes on `window.shooty`. */
 export interface ShootyApi {
   platform: NodeJS.Platform;
   appInfo(): Promise<AppInfo>;
+  /** Restarts the app (to apply hardware acceleration). */
+  relaunch(): Promise<void>;
+  updateState(): Promise<UpdateState>;
+  checkForUpdates(): Promise<UpdateState>;
+  /** Restarts into a downloaded update, or opens the download page where it can't install itself. */
+  installUpdate(): Promise<void>;
+  onUpdateState(listener: (state: UpdateState) => void): () => void;
   getSettings(): Promise<AppSettings>;
   setSettings(settings: Partial<AppSettings>): Promise<AppSettings>;
   systemLanguages(): Promise<string[]>;
