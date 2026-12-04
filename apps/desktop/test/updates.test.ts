@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: { getVersion: () => "0.1.0", isPackaged: false }, shell: {} }));
-const { compareVersions, newestRelease } = await import("../src/main/updates.js");
+const { compareVersions, networkProblem, newestRelease } = await import("../src/main/updates.js");
 
 describe("versions", () => {
   it("orders releases and pre-releases", () => {
@@ -22,5 +22,14 @@ describe("versions", () => {
     expect(newestRelease(releases, "0.1.0")?.tag_name).toBe("v0.2.0");
     expect(newestRelease(releases, "0.1.0-alpha.1")?.tag_name).toBe("v0.3.0-beta.1");
     expect(newestRelease([], "0.1.0")).toBeNull();
+  });
+});
+
+describe("network problems", () => {
+  it("names what the user can fix", () => {
+    expect(networkProblem(new Error("net::ERR_INTERNET_DISCONNECTED"))).toBe("offline");
+    expect(networkProblem(Object.assign(new TypeError("fetch failed"), { cause: new Error("self-signed certificate in certificate chain") }))).toBe("certificate");
+    expect(networkProblem(new Error("net::ERR_PROXY_CONNECTION_FAILED"))).toBe("connection");
+    expect(networkProblem(new Error("HTTP 500 for a range"))).toBe("HTTP 500 for a range");
   });
 });

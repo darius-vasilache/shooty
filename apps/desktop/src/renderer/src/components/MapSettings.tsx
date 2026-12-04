@@ -38,7 +38,8 @@ export function MapSettings({ open }: { open: boolean }) {
 
   const failed = (error: unknown) => {
     const message = error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(error);
-    setStep(/abort/i.test(message) ? { kind: "idle" } : { kind: "error", message });
+    const known: Record<string, string> = { offline: t("network.offline"), certificate: t("network.certificate"), connection: t("network.connection") };
+    setStep(/abort/i.test(message) ? { kind: "idle" } : { kind: "error", message: known[message] ?? message });
   };
   const estimate = async () => {
     setStep({ kind: "estimating" });

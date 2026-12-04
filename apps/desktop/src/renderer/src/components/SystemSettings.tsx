@@ -40,7 +40,15 @@ export function updateLine(state: UpdateState, t: ReturnType<typeof useI18n>["t"
     case "ready":
       return t("settings.updates.ready", { version: state.latest ?? "" });
     case "error":
-      return state.message === "rate-limit" ? t("settings.updates.rateLimit") : t("settings.updates.error", { message: state.message ?? "" });
+      return state.message === "rate-limit"
+        ? t("settings.updates.rateLimit")
+        : state.message === "offline"
+          ? t("network.offline")
+          : state.message === "certificate"
+            ? t("network.certificate")
+            : state.message === "connection"
+              ? t("network.connection")
+              : t("settings.updates.error", { message: state.message ?? "" });
     default:
       return t("settings.updates.current", { version: state.version });
   }

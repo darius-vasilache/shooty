@@ -21,7 +21,7 @@ import { scan, type MediaRecord } from "./scan.js";
 import { loadSettings, loadSettingsSync, sanitize, saveSettings } from "./settings.js";
 import { log, logFolder } from "./log.js";
 import { createMapStore, REGIONS } from "./maps.js";
-import { createUpdater } from "./updates.js";
+import { createUpdater, networkProblem } from "./updates.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer } from "./thumbs.js";
 
@@ -298,9 +298,16 @@ function registerIpc(): void {
   });
   ipcMain.handle("maps:regions", () => REGIONS.map(({ id, name }) => ({ id, name })));
   ipcMain.handle("maps:packs", () => maps?.list() ?? []);
-  ipcMain.handle("maps:estimate", (_e, regionId: string, detail: MapDetail) => maps!.estimate(String(regionId), detail));
+  // Network failures reach the window as a short reason it can explain ("offline", "certificate"…).
+  const explained = <T,>(work: Promise<T>) =>
+    work.catch((error: unknown) => {
+      if (error instanceof Error && /abort/i.test(`${error.name} ${error.message}`)) throw error;
+      log("maps: failed", error);
+      throw new Error(networkProblem(error));
+    });
+  ipcMain.handle("maps:estimate", (_e, regionId: string, detail: MapDetail) => explained(maps!.estimate(String(regionId), detail)));
   ipcMain.handle("maps:download", (_e, regionId: string, detail: MapDetail) =>
-    maps!.download(String(regionId), detail, (p) => window?.webContents.send("maps:progress", p)),
+    explained(maps!.download(String(regionId), detail, (p) => window?.webContents.send("maps:progress", p))),
   );
   ipcMain.on("maps:cancel", () => maps?.cancel());
   ipcMain.handle("maps:delete", async (_e, id: string) => {
@@ -433,8 +440,12 @@ void app.whenReady().then(async () => {
   log("previews:", previews.stats());
   lockDownNetwork();
   registerThumbnails();
-  maps = createMapStore(join(app.getPath("userData"), "maps"));
-  updates = createUpdater((state) => window?.webContents.send("updates:state", state));
+  // The app's own trips to the internet (map downloads, update checks) use a session of their
+  // own: Chromium's network stack, so the system proxy and certificates apply (Node's fetch
+  // ignores them, and fails behind antivirus HTTPS scanning), and the window's lockdown stays as it is.
+  const network = session.fromPartition("shooty-network", { cache: false });
+  maps = createMapStore(join(app.getPath("userData"), "maps"), (input, init) => network.fetch(input as string, init));
+  updates = createUpdater((state) => window?.webContents.send("updates:state", state), network);
   // A quiet look for a new version a little after startup, unless turned off in Settings.
   if (settings.checkForUpdates) setTimeout(() => void updates?.check(), 8_000);
   registerMaps();

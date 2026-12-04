@@ -1,4 +1,4 @@
-import { app, shell } from "electron";
+import { app, shell, type Session } from "electron";
 import type { UpdateState } from "../shared/types.js";
 import { log } from "./log.js";
 
@@ -58,7 +58,16 @@ export function newestRelease(releases: readonly GithubRelease[], current: strin
   );
 }
 
-export function createUpdater(send: (state: UpdateState) => void) {
+/** Why a request failed, in words a person can act on ("fetch failed" says nothing). */
+export function networkProblem(error: unknown): string {
+  const text = error instanceof Error ? `${error.message} ${(error.cause as Error | undefined)?.message ?? ""}` : String(error);
+  if (/ERR_INTERNET_DISCONNECTED|ENOTFOUND|ERR_NAME_NOT_RESOLVED|EAI_AGAIN/i.test(text)) return "offline";
+  if (/CERT|SSL|self.signed/i.test(text)) return "certificate";
+  if (/PROXY|ECONNREFUSED|ERR_CONNECTION|ETIMEDOUT|ERR_TIMED_OUT|ECONNRESET/i.test(text)) return "connection";
+  return text.trim();
+}
+
+export function createUpdater(send: (state: UpdateState) => void, network: Session) {
   let state: UpdateState = { status: "idle", version: app.getVersion() };
   const set = (next: Partial<UpdateState>) => {
     state = { ...state, ...next };
@@ -85,7 +94,7 @@ export function createUpdater(send: (state: UpdateState) => void) {
 
   /** Everywhere else: ask GitHub for the release list and compare versions. */
   const checkByHand = async () => {
-    const response = await fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}/releases?per_page=20`, {
+    const response = await network.fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}/releases?per_page=20`, {
       headers: { accept: "application/vnd.github+json", "user-agent": "Shooty" },
     });
     // 60 checks an hour per network without an account: a shared office network can run out.
@@ -108,7 +117,7 @@ export function createUpdater(send: (state: UpdateState) => void) {
         else await checkByHand();
       } catch (error) {
         log("updates: check failed", error);
-        set({ status: "error", message: error instanceof Error ? error.message : String(error) });
+        set({ status: "error", message: error instanceof Error && error.message === "rate-limit" ? "rate-limit" : networkProblem(error) });
       }
       return state;
     },

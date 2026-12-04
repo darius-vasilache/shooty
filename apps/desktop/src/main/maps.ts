@@ -76,8 +76,9 @@ export interface MapProgress {
 // ------------------------------------------------------------------ reading over HTTP
 
 type RangeReader = (offset: number, length: number) => Promise<Uint8Array>;
+export type Fetch = typeof fetch;
 
-function httpRanges(url: string, signal: AbortSignal): RangeReader {
+function httpRanges(fetch: Fetch, url: string, signal: AbortSignal): RangeReader {
   return async (offset, length) => {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -307,7 +308,11 @@ interface OpenPack {
   leaves: Map<number, Entry[]>;
 }
 
-export function createMapStore(folder: string) {
+/**
+ * `fetch` is the app's own network session (Chromium's: the system proxy and certificates),
+ * plain Node fetch in tests.
+ */
+export function createMapStore(folder: string, fetch: Fetch = globalThis.fetch) {
   const opened = new Map<string, Promise<OpenPack>>();
   let active: AbortController | null = null;
 
@@ -411,7 +416,7 @@ export function createMapStore(folder: string) {
       const controller = start();
       try {
         const build = await latestBuild(controller.signal);
-        const plan = await planRegion(httpRanges(BUILD_BASE + build, controller.signal), region.bbox, MAP_DETAILS[detail], () => {}, controller.signal);
+        const plan = await planRegion(httpRanges(fetch, BUILD_BASE + build, controller.signal), region.bbox, MAP_DETAILS[detail], () => {}, controller.signal);
         return plan.total;
       } finally {
         if (active === controller) active = null;
@@ -429,7 +434,7 @@ export function createMapStore(folder: string) {
         log(`maps: downloading ${regionId} (${detail}) from ${build}`);
         const started = Date.now();
         const result = await extractRegion(
-          httpRanges(BUILD_BASE + build, controller.signal),
+          httpRanges(fetch, BUILD_BASE + build, controller.signal),
           region.bbox,
           MAP_DETAILS[detail],
           partial,
