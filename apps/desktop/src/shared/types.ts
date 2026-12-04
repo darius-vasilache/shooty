@@ -310,6 +310,8 @@ export interface ShootyApi {
   downloadMap(regionId: string, detail: MapDetail): Promise<MapPack>;
   cancelMapDownload(): void;
   deleteMap(id: string): Promise<MapPack[]>;
+  /** Offline names for spots (a venue, neighbourhood or town nearby), null where none is known. */
+  placeNames(spots: Array<{ lat: number; lon: number }>, radiusMeters: number, locale: string): Promise<Array<string | null>>;
   onMapProgress(listener: (progress: MapDownloadProgress) => void): () => void;
   /** Writes a renderer error to main.log. */
   logError(text: string): void;

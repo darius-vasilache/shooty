@@ -36,10 +36,22 @@ function slim(collection, props = () => ({})) {
 const land = slim(await get(`${NE}/ne_50m_land.geojson`));
 const borders = slim(await get(`${NE}/ne_50m_admin_0_boundary_lines_land.geojson`));
 const places = await get(`${NE}/ne_50m_populated_places_simple.geojson`);
+// Natural Earth has no Romanian names; its own names already carry diacritics for Romanian
+// towns ("Galați"), so only the exonyms Romanians say differently need a word here.
+const RO = {
+  Bucharest: "București", Chisinau: "Chișinău", Vienna: "Viena", Rome: "Roma", Athens: "Atena", Warsaw: "Varșovia",
+  Prague: "Praga", Moscow: "Moscova", Belgrade: "Belgrad", Kyiv: "Kiev", Kiev: "Kiev", London: "Londra", Brussels: "Bruxelles",
+  Lisbon: "Lisabona", Copenhagen: "Copenhaga", Venice: "Veneția", Milan: "Milano", Naples: "Napoli", Florence: "Florența",
+  Munich: "München", Cologne: "Köln", Geneva: "Geneva", Thessaloniki: "Salonic", Odessa: "Odesa", Edinburgh: "Edinburgh",
+  "The Hague": "Haga", Hamburg: "Hamburg", Turin: "Torino", Genoa: "Genova", Seville: "Sevilla", Saragossa: "Zaragoza",
+  Nicosia: "Nicosia", Valletta: "La Valletta", Bratislava: "Bratislava", Ljubljana: "Ljubljana", Zagreb: "Zagreb",
+  Skopje: "Skopje", Tirana: "Tirana", Podgorica: "Podgorica", Sarajevo: "Sarajevo", Vilnius: "Vilnius", Riga: "Riga",
+  Tallinn: "Tallinn", Helsinki: "Helsinki", Stockholm: "Stockholm", Oslo: "Oslo", Reykjavik: "Reykjavík", Dublin: "Dublin",
+  Minsk: "Minsk", Istanbul: "Istanbul", Ankara: "Ankara", Lviv: "Liov", Cernauti: "Cernăuți", Chernivtsi: "Cernăuți",
+};
 const cities = slim(places, (p) => ({
   name: p.name,
-  // Romanian names where Natural Earth has them ("București"), local otherwise.
-  name_ro: p.name_ro ?? undefined,
+  name_ro: RO[p.name] ?? undefined,
   rank: p.scalerank,
   capital: p.adm0cap === 1 ? 1 : 0,
 }));

@@ -196,7 +196,7 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [ ] Mobile app (React Native + Expo + Reanimated + Skia), same design language.
 - [ ] Framer landing page and web docs.
 - [ ] Editor plugins: DaVinci Resolve, Premiere Pro, Lightroom Classic.
-- [ ] Offline place names (bundled geocoder) so places aren't "Place 1".
+- [x] Offline place names so places aren't "Place 1": the nearest named venue (church, restaurant, park, hotel…) from the downloaded region, else the neighbourhood or town, else the nearest town on the world map. The user's own name always wins.
 - [ ] Code signing: Apple Developer ID; SignPath (free for open source) on Windows.
 
 ## Graphics and updates

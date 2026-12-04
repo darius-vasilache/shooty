@@ -46,6 +46,7 @@ const api: ShootyApi = {
   downloadMap: (regionId, detail) => ipcRenderer.invoke("maps:download", regionId, detail),
   cancelMapDownload: () => ipcRenderer.send("maps:cancel"),
   deleteMap: (id) => ipcRenderer.invoke("maps:delete", id),
+  placeNames: (spots, radius, locale) => ipcRenderer.invoke("maps:place-names", spots, radius, locale),
   onMapProgress: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, progress: MapDownloadProgress) => listener(progress);
     ipcRenderer.on("maps:progress", handler);

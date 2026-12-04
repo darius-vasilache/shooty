@@ -203,7 +203,34 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   // A user place's group: the plan's (it may have merged with a phone's place of the same name), or its own id.
   const userGroupIds = useMemo(() => new Map(userPlaces.map((p) => [plan.placeIds[p.id] ?? p.id, p])), [userPlaces, plan]);
   const assignments = useMemo(() => new Map(plan.assignments.map((a) => [a.mediaId, a])), [plan]);
-  const groupName = (g: PlanGroup) => names[g.id]?.trim() || g.name;
+  // Places found from the track or files are named after what's there ("Biserica Sf. Nicolae"),
+  // offline, from the downloaded region or the world map; the user's own name always wins.
+  const [autoNames, setAutoNames] = useState<Record<string, string>>({});
+  const autoSpots = useMemo(() => plan.groups.filter((g) => g.kind === "auto" && g.center), [plan]);
+  const spotsKey = autoSpots.map((g) => `${g.id}@${g.center!.lat.toFixed(4)},${g.center!.lon.toFixed(4)}`).join("|");
+  useEffect(() => {
+    if (!autoSpots.length) return;
+    let live = true;
+    void window.shooty.placeNames(autoSpots.map((g) => g.center!), options.radiusMeters, locale).then((found) => {
+      if (!live) return;
+      const next: Record<string, string> = {};
+      const used = new Map<string, number>();
+      autoSpots.forEach((g, i) => {
+        const name = found[i];
+        if (!name) return;
+        // Two places by the same church: "Biserica…" and "Biserica… 2".
+        const n = (used.get(name) ?? 0) + 1;
+        used.set(name, n);
+        next[g.id] = n > 1 ? `${name} ${n}` : name;
+      });
+      setAutoNames(next);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spotsKey, locale]);
+  const groupName = (g: PlanGroup) => names[g.id]?.trim() || autoNames[g.id] || g.name;
   const cameraName = (label: string | undefined) => label || t("desktop.camera.unknown");
 
   const operatorName = useMemo(() => {
@@ -332,7 +359,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
     ],
     // groupName depends on names
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [places, checkIds, checkOutput, checkFolder, template, fileTemplate, eventName, names, media, assignments, operatorName, utcOffset, marks, pastedGps],
+    [places, checkIds, checkOutput, checkFolder, template, fileTemplate, eventName, names, autoNames, media, assignments, operatorName, utcOffset, marks, pastedGps],
   );
 
   const placeActions = (g: (typeof places)[number]): MenuItem[] => {
@@ -979,7 +1006,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
                     className="gname display rise"
                     style={{ ["--d" as string]: `${base}ms` }}
                     rows={1}
-                    value={names[g.id] ?? g.name}
+                    value={names[g.id] ?? autoNames[g.id] ?? g.name}
                     title={t("desktop.review.rename")}
                     aria-label={t("desktop.review.rename")}
                     name={`place-${g.seq}`}

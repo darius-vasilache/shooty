@@ -22,6 +22,7 @@ import { scan, type MediaRecord } from "./scan.js";
 import { loadSettings, loadSettingsSync, sanitize, saveSettings } from "./settings.js";
 import { log, logFolder } from "./log.js";
 import { createMapStore, REGIONS } from "./maps.js";
+import { createPlaceNamer } from "./place-names.js";
 import { createUpdater, networkProblem } from "./updates.js";
 import { createProjectStore } from "./projects.js";
 import { openScanCache, type ScanCache } from "./scan-cache.js";
@@ -128,6 +129,7 @@ const journals = new Set<string>();
 let records = new Map<string, MediaRecord>();
 let previews: PreviewCache | undefined;
 let maps: ReturnType<typeof createMapStore> | undefined;
+let placeNamer: ReturnType<typeof createPlaceNamer> | undefined;
 let updates: ReturnType<typeof createUpdater> | undefined;
 let projects: ReturnType<typeof createProjectStore> | undefined;
 let scanCache: ScanCache<FileFacts> | undefined;
@@ -337,6 +339,20 @@ function registerIpc(): void {
     explained(maps!.download(String(regionId), detail, (p) => window?.webContents.send("maps:progress", p))),
   );
   ipcMain.on("maps:cancel", () => maps?.cancel());
+  ipcMain.handle("maps:place-names", (_e, spots: Array<{ lat: number; lon: number }>, radius: number, locale: string) =>
+    placeNamer
+      ? placeNamer
+          .names(
+            (Array.isArray(spots) ? spots : []).slice(0, 500).filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)),
+            Number(radius) || 200,
+            locale === "ro" ? "ro" : "en",
+          )
+          .catch((error: unknown) => {
+            log("maps: naming places failed", error);
+            return [];
+          })
+      : [],
+  );
   ipcMain.handle("maps:delete", async (_e, id: string) => {
     await maps?.remove(String(id));
     return maps?.list() ?? [];
@@ -476,6 +492,7 @@ void app.whenReady().then(async () => {
   projects = createProjectStore(join(app.getPath("userData"), "projects"));
   scanCache = openScanCache<FileFacts>(join(app.getPath("userData"), "scan-cache"));
   maps = createMapStore(join(app.getPath("userData"), "maps"), (input, init) => network.fetch(input as string, init));
+  placeNamer = createPlaceNamer({ packs: () => maps!.list(), tile: (id, z, x, y) => maps!.tile(id, z, x, y), citiesFile: join(mapResources(), "base.json") });
   updates = createUpdater((state) => window?.webContents.send("updates:state", state), network);
   // A quiet look for a new version a little after startup, unless turned off in Settings.
   if (settings.checkForUpdates) setTimeout(() => void updates?.check(), 8_000);
