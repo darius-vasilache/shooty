@@ -40,7 +40,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Default location: the app's data folder. **Settings › Previews:** location (move it to another drive; existing previews move with it), current size and count, size limit (least recently used removed first), "Delete previews of files I've moved" switch, **Clear cache**.
 - [x] Pause / resume generating, with progress (see "Previews and cache" below).
 
-**Still open after these:** choosing a place on the offline map; the place view for big places; the photo viewer.
+**Still open after these:** ~~choosing a place on the offline map~~ (done, see "Choosing places"); the place view and the photo viewer came with the review-updates branches.
 
 ## Bugs
 
@@ -152,7 +152,12 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 
 - [ ] **Phone, on site:** "This place" saves the current GPS fix. The main way; works offline.
 - [x] **Add a place during review:** name, plus coordinates or a pasted Google Maps / Apple Maps / OpenStreetMap link (read offline), radius; or no position at all, to send files to by hand. Remove a place: its files go to To check.
-- [ ] **Drop a pin** on an offline map (MapLibre + a downloaded OpenStreetMap region pack), then drag the circle to set the radius. Phone and desktop.
+- [x] **Drop a pin** on an offline map (desktop): "Pick on the map" in the place dialog (and in Location › Set manually). Click or drag the pin; the red circle is the radius.
+  - Built in: a 1.6 MB world map from Natural Earth (land, borders, cities) plus Noto Sans label glyphs (OFL), served from disk over `shooty-map://`.
+  - Region packs, Settings › Maps: 24 European countries, detail Roads (z12) / Streets (z13) / Buildings (z14). "Check the size" reads only the index (~2 MB, ~2 s), then "Download N MB". Cut from the daily Protomaps planet build with HTTP range requests (only that region's directories and tiles) and saved as a normal `.pmtiles` file. Romania: ~205 / 365 / 650 MB; Moldova roads: 49 MB in ~8 s.
+  - This is the only network use in the app, only on that click, and the panel says so. Map data © OpenStreetMap (ODbL), credited on the map.
+  - No WebGL2: a message, and coordinates still work.
+  - *Still to do:* phone app; set a place's real position from the place ⋯ menu; drag the circle edge to set the radius (the slider does it now); a pack for "the area around a point" for shoots abroad outside the list.
 - [x] **Paste coordinates or a map link** (Google Maps, Apple Maps, OpenStreetMap): read the latitude and longitude from the link locally. Short links (`maps.app.goo.gl`) would need the internet, so they're not supported.
 - [ ] **Search by name** in a small offline index of places from OpenStreetMap (churches, restaurants, venues, parks, towns), downloaded with the map region. Full street-address search offline is too big for now.
 - [ ] Show the matched place name (and street, when the index has it) as the label under the pin.

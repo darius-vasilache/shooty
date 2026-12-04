@@ -135,6 +135,34 @@ export interface AppSettings {
 
 export const PREVIEW_LIMITS_GB = [1, 5, 20] as const;
 
+/** How much a region pack keeps: roads (zoom 12), streets (13) or buildings too (14). */
+export type MapDetail = "roads" | "streets" | "buildings";
+export const MAP_DETAIL_LEVELS: readonly MapDetail[] = ["roads", "streets", "buildings"];
+
+/** A country whose map can be downloaded. */
+export interface MapRegion {
+  id: string;
+  name: { en: string; ro: string };
+}
+
+/** A downloaded region of the map. */
+export interface MapPack extends MapRegion {
+  /** [west, south, east, north] */
+  bbox: [number, number, number, number];
+  detail: MapDetail;
+  bytes: number;
+  /** The Protomaps build it was cut from (YYYYMMDD). */
+  build: string;
+  createdAt: number;
+}
+
+export interface MapDownloadProgress {
+  regionId: string;
+  phase: "index" | "tiles" | "saving";
+  done: number;
+  total: number;
+}
+
 export interface PreviewStats {
   folder: string;
   bytes: number;
@@ -177,6 +205,15 @@ export interface ShootyApi {
   /** Asks for a folder and moves the previews there; null when the user cancels. */
   movePreviews(): Promise<PreviewStats | null>;
   pausePreviews(paused: boolean): Promise<void>;
+  mapRegions(): Promise<MapRegion[]>;
+  mapPacks(): Promise<MapPack[]>;
+  /** Downloads a region (the only use of the internet), reporting progress until it's saved. */
+  /** Size in bytes of a region at this detail, read from the map's index (needs the internet). */
+  estimateMap(regionId: string, detail: MapDetail): Promise<number>;
+  downloadMap(regionId: string, detail: MapDetail): Promise<MapPack>;
+  cancelMapDownload(): void;
+  deleteMap(id: string): Promise<MapPack[]>;
+  onMapProgress(listener: (progress: MapDownloadProgress) => void): () => void;
   /** Writes a renderer error to main.log. */
   logError(text: string): void;
   onProgress(listener: (progress: Progress) => void): () => void;

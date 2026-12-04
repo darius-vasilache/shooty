@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { Progress, ShootyApi } from "../shared/types.js";
+import type { MapDownloadProgress, Progress, ShootyApi } from "../shared/types.js";
 
 const api: ShootyApi = {
   platform: process.platform,
@@ -26,6 +26,17 @@ const api: ShootyApi = {
   movePreviews: () => ipcRenderer.invoke("previews:move"),
   pausePreviews: (paused) => ipcRenderer.invoke("previews:pause", paused),
   logError: (text) => ipcRenderer.send("log:error", text),
+  mapRegions: () => ipcRenderer.invoke("maps:regions"),
+  mapPacks: () => ipcRenderer.invoke("maps:packs"),
+  estimateMap: (regionId, detail) => ipcRenderer.invoke("maps:estimate", regionId, detail),
+  downloadMap: (regionId, detail) => ipcRenderer.invoke("maps:download", regionId, detail),
+  cancelMapDownload: () => ipcRenderer.send("maps:cancel"),
+  deleteMap: (id) => ipcRenderer.invoke("maps:delete", id),
+  onMapProgress: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, progress: MapDownloadProgress) => listener(progress);
+    ipcRenderer.on("maps:progress", handler);
+    return () => ipcRenderer.removeListener("maps:progress", handler);
+  },
   onProgress: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, progress: Progress) => listener(progress);
     ipcRenderer.on("progress", handler);

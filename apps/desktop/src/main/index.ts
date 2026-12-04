@@ -9,6 +9,7 @@ import { COLOR_LABELS, type Marks } from "../shared/types.js";
 import type {
   ApplyRequest,
   AppSettings,
+  MapDetail,
   LoadedReport,
   Progress,
   ScanRequest,
@@ -19,6 +20,7 @@ import { createQrDecoder } from "./qr.js";
 import { scan, type MediaRecord } from "./scan.js";
 import { loadSettings, sanitize, saveSettings } from "./settings.js";
 import { log, logFolder } from "./log.js";
+import { createMapStore, REGIONS } from "./maps.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer } from "./thumbs.js";
 
@@ -82,8 +84,12 @@ function logTile(bytes: Uint8Array, profile: LogProfile): Uint8Array | null {
 const devServer = process.env.ELECTRON_RENDERER_URL;
 const here = fileURLToPath(new URL(".", import.meta.url));
 
+const MAP_SCHEME = "shooty-map";
+
 protocol.registerSchemesAsPrivileged([
   { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // The map: the bundled world map, label fonts and downloaded region tiles, all from disk.
+  { scheme: MAP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -104,6 +110,11 @@ const allowedFolders = new Set<string>();
 const journals = new Set<string>();
 let records = new Map<string, MediaRecord>();
 let previews: PreviewCache | undefined;
+let maps: ReturnType<typeof createMapStore> | undefined;
+/** The bundled world map, read once: land, borders and cities. */
+let baseMap: Promise<Record<string, unknown>> | undefined;
+/** The bundled world map and fonts: next to the app when packaged, in the project in development. */
+const mapResources = () => (app.isPackaged ? join(process.resourcesPath, "maps") : join(app.getAppPath(), "resources", "maps"));
 let previewsPaused = false;
 let thumbnailer: ReturnType<typeof createThumbnailer> | undefined;
 let settingsPath = "";
@@ -157,6 +168,38 @@ function lockDownNetwork(): void {
     },
   );
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+}
+
+function registerMaps(): void {
+  protocol.handle(MAP_SCHEME, async (request) => {
+    const url = new URL(request.url);
+    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    const headers = { "access-control-allow-origin": "*" };
+    try {
+      if (url.host === "tiles" && maps && parts.length === 4) {
+        const [id, z, x, y] = [parts[0]!, Number(parts[1]), Number(parts[2]), Number(parts[3]!.replace(/\.\w+$/, ""))];
+        if (![z, x, y].every(Number.isInteger)) return new Response(null, { status: 400 });
+        const tile = await maps.tile(id, z, x, y);
+        // No tile is an empty tile, not an error: the map just draws nothing there.
+        return new Response(tile ? new Uint8Array(tile) : null, { status: tile ? 200 : 204, headers: { ...headers, "content-type": "application/x-protobuf" } });
+      }
+      const layer = url.host === "base" ? /^(land|borders|cities)\.json$/.exec(parts.join("/"))?.[1] : undefined;
+      if (layer) {
+        baseMap ??= readFile(join(mapResources(), "base.json"), "utf8").then((text) => JSON.parse(text) as Record<string, unknown>);
+        return new Response(JSON.stringify((await baseMap)[layer]), { headers: { ...headers, "content-type": "application/json" } });
+      }
+      if (url.host === "fonts" && parts.length === 2 && /^Noto Sans [A-Za-z]+(,Noto Sans [A-Za-z]+)*$/.test(parts[0]!) && /^\d+-\d+\.pbf$/.test(parts[1]!)) {
+        // A font stack may list several faces ("Noto Sans Regular,Noto Sans Medium"): the first is enough.
+        const face = parts[0]!.split(",")[0]!;
+        const file = join(mapResources(), "fonts", face, parts[1]!);
+        return new Response(await readFile(file).catch(() => new Uint8Array(0)), { headers: { ...headers, "content-type": "application/x-protobuf" } });
+      }
+    } catch (error) {
+      log("maps: could not serve", request.url, error);
+      return new Response(null, { status: 500, headers });
+    }
+    return new Response(null, { status: 404, headers });
+  });
 }
 
 function registerThumbnails(): void {
@@ -228,6 +271,17 @@ function registerIpc(): void {
     await previews.moveTo(resolve(target));
     await saveSettings(settingsPath, { ...(await loadSettings(settingsPath)), previewFolder: previews.folder });
     return previewStats();
+  });
+  ipcMain.handle("maps:regions", () => REGIONS.map(({ id, name }) => ({ id, name })));
+  ipcMain.handle("maps:packs", () => maps?.list() ?? []);
+  ipcMain.handle("maps:estimate", (_e, regionId: string, detail: MapDetail) => maps!.estimate(String(regionId), detail));
+  ipcMain.handle("maps:download", (_e, regionId: string, detail: MapDetail) =>
+    maps!.download(String(regionId), detail, (p) => window?.webContents.send("maps:progress", p)),
+  );
+  ipcMain.on("maps:cancel", () => maps?.cancel());
+  ipcMain.handle("maps:delete", async (_e, id: string) => {
+    await maps?.remove(String(id));
+    return maps?.list() ?? [];
   });
   ipcMain.handle("previews:pause", (_e, paused: boolean) => {
     previewsPaused = paused === true;
@@ -355,6 +409,8 @@ void app.whenReady().then(async () => {
   log("previews:", previews.stats());
   lockDownNetwork();
   registerThumbnails();
+  maps = createMapStore(join(app.getPath("userData"), "maps"));
+  registerMaps();
   registerIpc();
   createWindow();
   app.on("activate", () => {

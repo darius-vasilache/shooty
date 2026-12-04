@@ -1,7 +1,8 @@
 import { parseCoordinates, type LatLon } from "@shooty/core";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "../i18n";
 import { Button, Modal, Slider, TextAction } from "../ui";
+import { MapPicker } from "./MapPicker";
 
 export interface NewPlace {
   name: string;
@@ -21,7 +22,8 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false
   const [name, setName] = useState("");
   const [where, setWhere] = useState("");
   const [radius, setRadius] = useState(defaultRadius);
-  const position = parseCoordinates(where);
+  const position = useMemo(() => parseCoordinates(where), [where]);
+  const [showMap, setShowMap] = useState(false);
   const unreadable = where.trim().length > 0 && !position;
   const canAdd = name.trim().length > 0 && !unreadable && (!locating || !!position);
 
@@ -29,6 +31,7 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false
     setName("");
     setWhere("");
     setRadius(defaultRadius);
+    setShowMap(false);
     onClose();
   };
   const add = () => {
@@ -40,7 +43,7 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false
   return (
     <Modal open={open} onClose={close} labelledBy="add-place-title">
       <form
-        className="add-place"
+        className={`add-place ${showMap ? "with-map" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           add();
@@ -84,7 +87,13 @@ export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false
             <Slider label={t("desktop.options.radius")} min={50} max={1000} step={25} value={radius} minLabel="50 m" maxLabel="1 km" onChange={setRadius} />
           </div>
         )}
-        <p className="meta">{t("desktop.place.mapSoon")}</p>
+        {showMap ? (
+          <MapPicker position={position} radiusMeters={radius} onPick={(p) => setWhere(`${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`)} />
+        ) : (
+          <TextAction className="map-toggle" onClick={() => setShowMap(true)}>
+            {t("map.pick")} ›
+          </TextAction>
+        )}
         <div className="modal-actions">
           <TextAction onClick={close}>{t("desktop.cancel")}</TextAction>
           <Button variant="primary" type="submit" disabled={!canAdd}>

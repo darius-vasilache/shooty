@@ -4,6 +4,7 @@ import { PREVIEW_LIMITS_GB, type AppSettings, type PreviewStats } from "../../..
 import { formatBytes, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { usePrefs } from "../prefs";
+import { MapSettings } from "./MapSettings";
 import { IconButton, Reveal, Segmented, TextAction, Toggle, useDialog } from "../ui";
 
 /** The settings sheet: slides in from the right, Esc or the scrim closes it. */
@@ -132,6 +133,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
             {note}
           </p>
         </section>
+
+        <MapSettings open={open} />
 
         <section className="about">
           <h3 className="label">{t("settings.about")}</h3>

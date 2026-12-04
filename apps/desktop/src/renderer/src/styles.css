@@ -852,6 +852,62 @@ button:disabled {
   gap: 8px 28px;
 }
 
+.maps-hint,
+.maps-note {
+  color: var(--fg-3);
+  margin-bottom: 12px;
+}
+
+.maps-note {
+  margin: 14px 0 0;
+}
+
+.map-packs {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.map-packs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--fg);
+}
+
+.map-packs li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  margin-top: 10px;
+}
+
+.map-download {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.map-download-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.maps .bad {
+  color: var(--rec);
+  margin-top: 8px;
+}
+
 .about {
   color: var(--fg-3);
 }
@@ -1155,6 +1211,74 @@ button:disabled {
 .add-place {
   display: grid;
   gap: 16px;
+}
+
+/* The map widens the place dialog. */
+.modal:has(.add-place.with-map) {
+  width: min(820px, calc(100vw - 64px));
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+}
+
+.map-toggle {
+  justify-self: start;
+}
+
+.map-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.map-canvas {
+  height: min(320px, 36vh);
+  border: 1px solid var(--line-strong);
+  background: #2b2b2b;
+  cursor: crosshair;
+}
+
+.map-canvas .maplibregl-canvas-container.maplibregl-interactive {
+  cursor: crosshair;
+}
+
+.map-canvas .maplibregl-ctrl-attrib {
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--fg-3);
+  font-size: 10px;
+}
+
+.map-canvas .maplibregl-ctrl-attrib a {
+  color: var(--fg-2);
+}
+
+.map-hint {
+  color: var(--fg-3);
+}
+
+/* The pin: a red drop with a black dot, its tip on the spot. MapLibre positions the outer element. */
+.map-pin {
+  width: 22px;
+  height: 30px;
+  cursor: grab;
+}
+
+.map-pin span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  background: var(--rec);
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.map-pin span::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: #000;
 }
 
 .field-hint.bad {
