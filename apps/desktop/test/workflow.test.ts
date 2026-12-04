@@ -32,6 +32,7 @@ const MIN = 60_000;
 const at = (h: number, m = 0) => Date.UTC(2026, 5, 14, h - 3, m);
 const HOME = { lat: 44.4268, lon: 26.1025 };
 const CHURCH = { lat: 44.4396, lon: 26.0963 };
+const OWN_GPS = { lat: 44.4401, lon: 26.0963 };
 /** The camera's clock: local time, 2 minutes 30 seconds fast. */
 const cameraClock = (phoneTime: number) => phoneTime + 180 * MIN + 150_000;
 const exifDate = (t: number) => new Date(t).toISOString().slice(0, 19).replace("T", " ").replace(/-/g, ":");
@@ -91,7 +92,8 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     await photo("DSC00003.ARW", at(12));
     writeFileSync(join(card, "DSC00003.xmp"), '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>');
     await photo("DSC00004.ARW", at(12, 10));
-    await photo("DSC00005.JPG", at(12, 15), { GPSLatitude: 1, GPSLatitudeRef: "N", GPSLongitude: 1, GPSLongitudeRef: "E" });
+    // This camera had GPS of its own, ~55 m from the church: it's used for placing, and never overwritten.
+    await photo("DSC00005.JPG", at(12, 15), { GPSLatitude: OWN_GPS.lat, GPSLatitudeRef: "N", GPSLongitude: OWN_GPS.lon, GPSLongitudeRef: "E" });
     writeFileSync(join(card, "notes.txt"), "not media");
   });
 
@@ -179,7 +181,7 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     expect(sidecarGps.GPSLongitude).toBeCloseTo(CHURCH.lon, 4);
     // Existing GPS is never replaced.
     const kept = await exiftool.readRaw(join(destination, "02 - Place 2", "DSC00005.JPG"), ["-n", "-GPSLatitude"]);
-    expect(kept.GPSLatitude).toBe(1);
+    expect(kept.GPSLatitude).toBeCloseTo(OWN_GPS.lat, 6);
 
     const undo = await undoJournal(result.journalPath, { exiftool });
     expect(undo.failed).toEqual([]);
