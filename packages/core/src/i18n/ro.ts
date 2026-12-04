@@ -134,6 +134,7 @@ export const ro = {
   "desktop.review.inPlaces": "în {places}",
   "desktop.review.moreTile": { one: "+1 fișier", few: "+{count} fișiere", other: "+{count} de fișiere" },
   "desktop.review.showLess": "Arată mai puține",
+  "desktop.review.logPreview": "Filmat în {profile}; afișat aici în Rec.709 (fișierul rămâne neschimbat)",
   "desktop.session.photos": "Ședință foto",
   "desktop.session.videos": "Filmare",
   "desktop.session.mixed": "Sesiune",

@@ -41,8 +41,8 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 ## Previews and cache
 
 - [ ] Photos: use the JPEG preview embedded in RAW files, never decode RAW.
-- [ ] Videos: bundle ffmpeg (offline). One cover frame plus a filmstrip of ~10 frames in a single sprite image.
-- [ ] Log footage: detect Canon Log 3 and Apple Log from metadata and show a Rec.709 preview inside Shooty only; files are never changed. Hover shows a log / 709 split. Test with the owner's Canon Log 3 and Apple Log clips.
+- [x] Videos: ffmpeg bundled (ffmpeg-static, GPL-3 build, unpacked from the asar). One cover frame a tenth into the clip, taken by seeking. *Still to do:* the ~10-frame filmstrip for hover scrubbing.
+- [x] Log footage: Canon Log 3 and Apple Log are recognised (10-bit, not HLG/PQ, from Canon or Apple: those bodies only record 10-bit in log or HDR) and tiles show a Rec.709 preview from the published curves, plus a saturation lift instead of a gamut matrix. Files are never changed. *Still to do:* test with the owner's real Canon Log 3 and Apple Log clips; the log / 709 split on hover.
 - [ ] Generate previews in the background, visible tiles first, with progress ("Previews 1.252 / 2.911").
 - [ ] Keep the cache small: ~320 px WebP thumbnails (~15 KB each), one sprite per clip.
 - [ ] **Settings › Previews:**
@@ -129,6 +129,9 @@ A place is stored as name + latitude + longitude + radius. An address is only an
   - Remind shooters to set "Owner name" in the camera; the phone app can show this tip when a team session starts.
 
 ## Cameras and sources
+
+- [x] One phone is one camera: the lens written into the model ("iPhone 15 Pro Max 120mm") is dropped, and the Cameras list shows one row per body (photos and clips together).
+- [ ] iPhone clocks are exact and their files carry GPS: don't show them as "Not synced", and place their files by their own GPS when there's no phone report.
 
 - [ ] The owner shoots Canon, not Sony: get real Canon Log 3 clips and CR3 files to test with.
 - [ ] iPhone footage (Apple Log): iPhone files already have GPS and an accurate clock. Use them directly, and as a sync reference for the other cameras.

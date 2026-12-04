@@ -1,4 +1,4 @@
-import type { LatLon, LocalePreference, Report, SyncPoint, TimeBasis } from "@shooty/core";
+import type { LatLon, LocalePreference, LogProfile, Report, SyncPoint, TimeBasis } from "@shooty/core";
 
 /** One person on the shoot, as set up on the first screen. */
 export interface OperatorSetup {
@@ -28,6 +28,10 @@ export interface ScannedMedia {
   cameraLabel: string;
   hasGps: boolean;
   sizeBytes: number;
+  /** Clips only. */
+  durationSec?: number;
+  /** Clips shot in a log profile; their previews are shown in Rec.709. */
+  log?: LogProfile;
 }
 
 export interface FoundSync extends SyncPoint {

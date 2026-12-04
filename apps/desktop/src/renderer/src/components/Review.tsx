@@ -140,21 +140,33 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     return [...counts.entries()];
   }, [moves]);
 
+  // One row per camera body. Its photos and clips can keep separate clocks (and syncs) inside,
+  // but people think in cameras, not clocks.
   const cameras = useMemo(() => {
-    const byClock = new Map<
+    const body = (clock: string) => clock.split(":").slice(0, -2).join(":");
+    const byBody = new Map<
       string,
-      { label: string; kind: ScannedMedia["kind"]; count: number; basis: ScannedMedia["timeBasis"]; operators: Set<string> }
+      { clock: string; label: string; kinds: Set<ScannedMedia["kind"]>; count: number; operators: Set<string>; clocks: Map<string, ScannedMedia["timeBasis"]> }
     >();
     for (const m of scan.media) {
-      const entry = byClock.get(m.clock) ?? { label: m.cameraLabel, kind: m.kind, count: 0, basis: m.timeBasis, operators: new Set<string>() };
+      const key = body(m.clock);
+      const entry = byBody.get(key) ?? { clock: key, label: m.cameraLabel, kinds: new Set(), count: 0, operators: new Set<string>(), clocks: new Map() };
       entry.count++;
+      entry.kinds.add(m.kind);
       entry.operators.add(operatorName.get(m.operatorId) ?? "");
-      byClock.set(m.clock, entry);
+      entry.clocks.set(m.clock, m.timeBasis);
+      byBody.set(key, entry);
     }
-    return [...byClock.entries()].map(([clock, c]) => {
-      const sync = scan.syncs.find((s) => s.clock === clock);
-      const drift = sync ? (c.basis === "utc" ? sync.cameraTime : sync.cameraTime - utcOffset * 60_000) - sync.phoneTime : null;
-      return { clock, ...c, drift };
+    return [...byBody.values()].map((c) => {
+      // Synced only when every clock of the body is; the offset shown is the first sync found.
+      let drift: number | null = null;
+      let synced = true;
+      for (const [clock, basis] of c.clocks) {
+        const sync = scan.syncs.find((s) => s.clock === clock);
+        if (!sync) synced = false;
+        else drift ??= (basis === "utc" ? sync.cameraTime : sync.cameraTime - utcOffset * 60_000) - sync.phoneTime;
+      }
+      return { ...c, kind: c.kinds.has("photo") ? ("photo" as const) : ("video" as const), drift: synced ? drift : null };
     });
   }, [scan, utcOffset, operatorName]);
 
@@ -354,7 +366,13 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
               <div className="tiles">
                 {shown.map((m, i) => {
                   const a = assignments.get(m.id)!;
-                  const tip = [m.fileName, cameraName(m.cameraLabel), describeReason(a.reason, { t, locale }), m.timeSource === "file" ? t("desktop.fileTime") : ""]
+                  const tip = [
+                    m.fileName,
+                    cameraName(m.cameraLabel),
+                    m.log ? t("desktop.review.logPreview", { profile: LOG_LABEL[m.log] }) : "",
+                    describeReason(a.reason, { t, locale }),
+                    m.timeSource === "file" ? t("desktop.fileTime") : "",
+                  ]
                     .filter(Boolean)
                     .join("\n");
                   return (
@@ -364,19 +382,23 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                       style={i < PREVIEW + 1 ? { ["--d" as string]: `${base + 120 + i * 35}ms` } : undefined}
                       title={tip}
                     >
-                      {m.kind === "photo" ? (
-                        <img
-                          src={window.shooty.thumbnailUrl(m.id)}
-                          loading="lazy"
-                          decoding="async"
-                          alt=""
-                          width={320}
-                          height={213}
-                          onError={(e) => e.currentTarget.classList.add("broken")}
-                        />
-                      ) : (
-                        <span className="clip">
+                      {m.kind === "video" && (
+                        <span className="clip" aria-hidden="true">
                           <Icon name="film" size={20} />
+                        </span>
+                      )}
+                      <img
+                        src={window.shooty.thumbnailUrl(m.id)}
+                        loading="lazy"
+                        decoding="async"
+                        alt=""
+                        width={320}
+                        height={213}
+                        onError={(e) => e.currentTarget.classList.add("broken")}
+                      />
+                      {m.kind === "video" && (m.durationSec !== undefined || m.log) && (
+                        <span className="label badge num">
+                          {[m.durationSec !== undefined ? `▶ ${formatDuration(m.durationSec)}` : "", m.log ? LOG_LABEL[m.log] : ""].filter(Boolean).join(" · ")}
                         </span>
                       )}
                       <figcaption className="label">{m.fileName}</figcaption>
@@ -567,6 +589,17 @@ function parentFolder(path: string): string {
 function joinPath(folder: string, name: string): string {
   const sep = separator(folder);
   return folder.endsWith(sep) ? `${folder}${name}` : `${folder}${sep}${name}`;
+}
+
+const LOG_LABEL: Record<NonNullable<ScannedMedia["log"]>, string> = { "canon-log3": "C-Log3", "apple-log": "Apple Log" };
+
+/** 0:42, 12:05, 1:02:10 */
+function formatDuration(sec: number): string {
+  const s = Math.round(sec);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
 }
 
 /** Words shown for template tokens in the folder layout menu. */

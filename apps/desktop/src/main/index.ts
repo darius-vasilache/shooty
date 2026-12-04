@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
-import { parseReport, parseReportJson, ReportError, sanitizeSegment, type Report } from "@shooty/core";
+import { logToDisplayLut, parseReport, parseReportJson, ReportError, sanitizeSegment, type LogProfile, type Report } from "@shooty/core";
 import type {
   ApplyRequest,
   AppSettings,
@@ -20,6 +20,39 @@ import { loadSettings, sanitize, saveSettings } from "./settings.js";
 import { createThumbnailer } from "./thumbs.js";
 
 const THUMB_SCHEME = "shooty-thumb";
+const TILE_WIDTH = 480;
+
+/** Shrinks to tile size; never enlarges a small embedded thumbnail (that only makes it blurrier and bigger). */
+function resizeTile(bytes: Uint8Array): Uint8Array | null {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (image.isEmpty()) return null;
+  return (image.getSize().width > TILE_WIDTH ? image.resize({ width: TILE_WIDTH, quality: "good" }) : image).toJPEG(82);
+}
+
+const LUTS = new Map<LogProfile, Uint8Array>();
+
+/** A log frame as a normal-looking picture: transfer curve per channel, then a saturation lift. */
+function logTile(bytes: Uint8Array, profile: LogProfile): Uint8Array | null {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (image.isEmpty()) return null;
+  const small = image.getSize().width > TILE_WIDTH ? image.resize({ width: TILE_WIDTH, quality: "good" }) : image;
+  const { width, height } = small.getSize();
+  const pixels = Buffer.from(small.toBitmap());
+  let lut = LUTS.get(profile);
+  if (!lut) LUTS.set(profile, (lut = logToDisplayLut(profile)));
+  const saturation = 1.35;
+  // toBitmap is BGRA on every platform Electron runs on.
+  for (let i = 0; i < pixels.length; i += 4) {
+    const b = lut[pixels[i]!]!;
+    const g = lut[pixels[i + 1]!]!;
+    const r = lut[pixels[i + 2]!]!;
+    const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    pixels[i] = Math.max(0, Math.min(255, luma + (b - luma) * saturation));
+    pixels[i + 1] = Math.max(0, Math.min(255, luma + (g - luma) * saturation));
+    pixels[i + 2] = Math.max(0, Math.min(255, luma + (r - luma) * saturation));
+  }
+  return nativeImage.createFromBitmap(pixels, { width, height }).toJPEG(82);
+}
 const devServer = process.env.ELECTRON_RENDERER_URL;
 const here = fileURLToPath(new URL(".", import.meta.url));
 
@@ -100,8 +133,8 @@ function registerThumbnails(): void {
   protocol.handle(THUMB_SCHEME, async (request) => {
     const id = new URL(request.url).pathname.replace(/^\//, "");
     const record = records.get(id);
-    if (!record || record.kind !== "photo" || !thumbnailer) return new Response(null, { status: 404 });
-    const jpeg = await thumbnailer.get(id, record.path);
+    if (!record || !thumbnailer) return new Response(null, { status: 404 });
+    const jpeg = await thumbnailer.get(id, record);
     if (!jpeg) return new Response(null, { status: 404 });
     return new Response(new Uint8Array(jpeg), {
       headers: { "content-type": "image/jpeg", "cache-control": "max-age=3600" },
@@ -166,15 +199,7 @@ function registerIpc(): void {
     records = new Map(out.records.map((r) => [r.id, r]));
     if (thumbCache) await rm(thumbCache, { recursive: true, force: true });
     thumbCache = await mkdtemp(join(tmpdir(), "shooty-thumbs-"));
-    thumbnailer = createThumbnailer(
-      exiftool,
-      (jpeg) => {
-        const image = nativeImage.createFromBuffer(Buffer.from(jpeg));
-        if (image.isEmpty()) return null;
-        return image.resize({ width: 480, quality: "good" }).toJPEG(82);
-      },
-      thumbCache,
-    );
+    thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, thumbCache);
     const media: ScannedMedia[] = out.records.map(({ path: _path, sidecars: _sidecars, ...rest }) => rest);
     return { media, syncs: out.syncs, errors: out.errors };
   });

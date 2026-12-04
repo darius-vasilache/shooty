@@ -2,9 +2,21 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ExifTool } from "exiftool-vendored";
+import type { LogProfile } from "@shooty/core";
 import { extensionOf } from "./media.js";
+import { coverTime, ffmpegPath, videoFrame } from "./video.js";
 
-export type Resize = (jpeg: Uint8Array) => Uint8Array | null;
+/** Image bytes (JPEG or PNG) → a JPEG no wider than a tile needs. */
+export type Resize = (image: Uint8Array) => Uint8Array | null;
+/** Image bytes → JPEG with a log profile turned into Rec.709 for viewing. */
+export type ToDisplay = (image: Uint8Array, profile: LogProfile) => Uint8Array | null;
+
+export interface ThumbSource {
+  path: string;
+  kind: "photo" | "video";
+  durationSec?: number;
+  log?: LogProfile;
+}
 
 const JPEG = new Set(["jpg", "jpeg"]);
 
@@ -33,7 +45,7 @@ async function tileSource(path: string, exiftool: ExifTool): Promise<Uint8Array 
  * Small JPEG previews for the review grid, cached on disk. Requests wait in a queue that
  * serves the newest first: tiles the user just scrolled to come before ones they've passed.
  */
-export function createThumbnailer(exiftool: ExifTool, resize: Resize, cacheDir: string) {
+export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay: ToDisplay, cacheDir: string) {
   const pending = new Map<string, Promise<Uint8Array | null>>();
   const queue: Array<() => void> = [];
   let running = 0;
@@ -58,12 +70,20 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, cacheDir: 
       next();
     });
 
-  const build = async (id: string, path: string): Promise<Uint8Array | null> => {
+  const build = async (id: string, media: ThumbSource): Promise<Uint8Array | null> => {
     const cached = join(cacheDir, `${id}.jpg`);
     if (existsSync(cached)) return readFile(cached);
-    const source = await schedule(() => tileSource(path, exiftool));
-    if (!source) return null;
-    const thumb = resize(source);
+    let thumb: Uint8Array | null;
+    if (media.kind === "video") {
+      if (!ffmpegPath()) return null;
+      const frame = await schedule(() => videoFrame(media.path, coverTime(media.durationSec ?? null)));
+      if (!frame) return null;
+      thumb = media.log ? toDisplay(frame, media.log) : resize(frame);
+    } else {
+      const source = await schedule(() => tileSource(media.path, exiftool));
+      if (!source) return null;
+      thumb = resize(source);
+    }
     if (!thumb) return null;
     await mkdir(cacheDir, { recursive: true });
     await writeFile(cached, thumb);
@@ -71,10 +91,10 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, cacheDir: 
   };
 
   return {
-    get(id: string, path: string): Promise<Uint8Array | null> {
+    get(id: string, media: ThumbSource): Promise<Uint8Array | null> {
       let p = pending.get(id);
       if (!p) {
-        p = build(id, path).catch(() => null);
+        p = build(id, media).catch(() => null);
         pending.set(id, p);
       }
       return p;

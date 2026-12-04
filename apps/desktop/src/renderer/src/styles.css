@@ -263,15 +263,17 @@ button:disabled {
 
 /* ------------------------------------------------------------ frame */
 
+/* minmax(0, 1fr): the screen row never grows past the window; panels scroll inside it. */
 .app {
   display: grid;
-  grid-template-rows: var(--titlebar) 1fr;
+  grid-template-rows: var(--titlebar) minmax(0, 1fr);
   height: 100%;
 }
 
 .screen {
   min-height: 0;
   position: relative;
+  overflow: hidden;
 }
 
 .titlebar {
@@ -879,7 +881,7 @@ button:disabled {
 .setup {
   height: 100%;
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .setup-scroll {
@@ -1072,7 +1074,9 @@ button:disabled {
 
 .review {
   height: 100%;
+  min-height: 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: 260px minmax(0, 1fr) 340px;
 }
 
@@ -1367,6 +1371,33 @@ button:disabled {
   border: 1px solid var(--line);
 }
 
+.tile img {
+  position: relative;
+}
+
+.tile .badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  background: rgba(0, 0, 0, 0.72);
+  padding: 3px 5px 2px;
+}
+
+/* A clip's name stays hidden like a photo's until hover, once its frame has loaded. */
+.tile.video figcaption {
+  opacity: 0;
+}
+
+.tile.video:hover figcaption,
+.tile.video:has(img.broken) figcaption {
+  opacity: 1;
+}
+
 .tile figcaption {
   position: absolute;
   left: 6px;
@@ -1382,8 +1413,7 @@ button:disabled {
   transition: opacity 150ms var(--ease);
 }
 
-.tile:hover figcaption,
-.tile.video figcaption {
+.tile:hover figcaption {
   opacity: 1;
 }
 

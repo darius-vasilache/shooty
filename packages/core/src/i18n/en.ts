@@ -126,6 +126,7 @@ export const en = {
   "desktop.review.inPlaces": "in {places}",
   "desktop.review.moreTile": { one: "+{count} file", other: "+{count} files" },
   "desktop.review.showLess": "Show less",
+  "desktop.review.logPreview": "Shot in {profile}; shown here in Rec.709 (the file is unchanged)",
   "desktop.session.photos": "Photo session",
   "desktop.session.videos": "Shoot",
   "desktop.session.mixed": "Session",

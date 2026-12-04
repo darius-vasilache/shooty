@@ -101,9 +101,22 @@ export interface CameraIdentity {
   label: string;
 }
 
+/**
+ * One body, one name. Phones (and some camera apps) write the lens into the model:
+ * "iPhone 15 Pro Max 120mm", "iPhone 15 Pro Max back triple camera 6.765mm f/1.78".
+ * Those are the same camera and the same clock.
+ */
+export function normalizeModel(model: string): string {
+  return model
+    .replace(/\s+(back|front|rear)\b.*$/i, "")
+    .replace(/\s+\d+(?:\.\d+)?\s*mm\b.*$/i, "")
+    .trim();
+}
+
 export function cameraIdentity(tags: RawTags): CameraIdentity {
   const make = str(tags.Make);
-  const model = str(tags.Model) ?? str(tags.DeviceModelName);
+  const rawModel = str(tags.Model) ?? str(tags.DeviceModelName);
+  const model = rawModel ? normalizeModel(rawModel) || rawModel : undefined;
   const serial =
     str(tags.SerialNumber) ??
     str(tags.BodySerialNumber) ??

@@ -7,4 +7,5 @@ packages:
 # binary on first use instead (see "electron:ensure" in apps/desktop).
 onlyBuiltDependencies:
   - electron
+  - ffmpeg-static
   - esbuild

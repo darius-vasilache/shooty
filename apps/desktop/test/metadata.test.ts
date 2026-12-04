@@ -52,6 +52,14 @@ describe("cameraIdentity", () => {
     expect(cameraIdentity({ Make: "Canon", Model: "Canon EOS R6", InternalSerialNumber: "XYZ" }).label).toBe("Canon EOS R6 ·XYZ");
     expect(cameraIdentity({})).toEqual({ key: "#?", label: "" });
   });
+
+  it("treats every lens of a phone as the same camera", () => {
+    const models = ["iPhone 15 Pro Max", "iPhone 15 Pro Max 120mm", "iPhone 15 Pro Max 13mm", "iPhone 15 Pro Max back triple camera 6.765mm f/1.78"];
+    const keys = new Set(models.map((Model) => cameraIdentity({ Make: "Apple", Model }).key));
+    expect(keys.size).toBe(1);
+    expect(cameraIdentity({ Make: "Apple", Model: "iPhone 15 Pro Max 24mm" }).label).toBe("Apple iPhone 15 Pro Max");
+    expect(cameraIdentity({ Make: "Canon", Model: "Canon EOS R7" }).label).toBe("Canon EOS R7");
+  });
 });
 
 // Paths are built with node:path so these hold on Windows ("C:\\d\\x") as on macOS and Linux ("/d/x").
