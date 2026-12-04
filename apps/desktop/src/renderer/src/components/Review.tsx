@@ -12,7 +12,7 @@ import {
   type PlanGroup,
   type Report,
 } from "@shooty/core";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApplyRequest, ScanResult, ScannedMedia } from "../../../shared/types";
 import { formatOffset, formatTimeRange, shortPath } from "../format";
 import { useI18n } from "../i18n";
@@ -26,8 +26,9 @@ const KIND_LABEL: Record<GroupKind, MessageKey> = {
   unknown: "desktop.kind.unknown",
 };
 
-/** Tiles shown per place before "+N files". */
-const PREVIEW = 7;
+/** Smallest tile width and the gap between tiles, as in styles.css. */
+const TILE_MIN = 150;
+const TILE_GAP = 3;
 
 interface Props {
   operators: OperatorDraft[];
@@ -51,7 +52,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     transit: firstReport?.settings.transit ?? "nearest-in-time",
   });
   const [names, setNames] = useState<Record<string, string>>({});
-  const [destination, setDestination] = useState(operators.find((o) => o.folders.length)?.folders[0] ?? "");
+  const [destination, setDestination] = useState(() => parentFolder(operators.find((o) => o.folders.length)?.folders[0] ?? ""));
   const multi = operators.filter((o) => o.folders.length).length > 1;
   const event = firstReport?.event;
   const eventTemplate = event?.output?.template && isValidTemplate(event.output.template) ? event.output.template : undefined;
@@ -61,10 +62,31 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       : (eventTemplate ?? (multi ? "{seq} - {place}/{operator}" : "{seq} - {place}")),
   );
   const [writeGps, setWriteGps] = useState(event?.output?.writeGps ?? true);
+  const [folder, setFolder] = useState(() => {
+    const first = scan.media.reduce((min, m) => Math.min(min, m.captureTime), Number.POSITIVE_INFINITY);
+    const date = Number.isFinite(first) ? formatLocalDate(first, utcOffset) : "";
+    return [event?.name ?? sessionLabel(scan.media, t), date].filter(Boolean).join(" ");
+  });
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [confirming, setConfirming] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const stageRef = useRef<HTMLElement>(null);
+  // Two full rows of tiles per place, whatever the window width: the last slot is "+N files".
+  const [columns, setColumns] = useState(4);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const measure = () => {
+      const style = getComputedStyle(stage);
+      const width = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setColumns(Math.max(2, Math.floor((width + TILE_GAP) / (TILE_MIN + TILE_GAP))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+  const PREVIEW = columns * 2 - 1;
   const sectionRefs = useRef(new Map<string, HTMLElement>());
 
   const media = useMemo(() => new Map(scan.media.map((m) => [m.id, m])), [scan.media]);
@@ -72,7 +94,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   const plan: Plan = useMemo(
     () =>
       organize({
-        operators: operators.map((o) => ({ id: o.id, name: o.name, reports: reports[o.id] ?? [] })),
+        operators: operators.filter((o) => o.folders.length).map((o) => ({ id: o.id, name: o.name, reports: reports[o.id] ?? [] })),
         media: scan.media,
         syncPoints: scan.syncs,
         options,
@@ -138,7 +160,14 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
 
   const warnings = [
     ...plan.warnings.map((w) =>
-      describeWarning(w.code === "clock-not-synced" ? { ...w, clock: cameraName(scan.media.find((m) => m.clock === w.clock)?.cameraLabel) } : w, { t, locale }),
+      describeWarning(
+        w,
+        { t, locale },
+        {
+          operator: (id) => operatorName.get(id) ?? t("desktop.operator.default", { n: 1 }),
+          clock: (key) => cameraName(scan.media.find((m) => m.clock === key)?.cameraLabel),
+        },
+      ),
     ),
     ...(scan.errors.length ? [t("desktop.scan.errors", { count: scan.errors.length })] : []),
   ];
@@ -165,11 +194,13 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
 
   const apply = () => {
     setConfirming(false);
-    onApply({ destination, writeGps, moves }, plan.groups.length);
+    onApply({ destination, folder, writeGps, moves }, plan.groups.length);
   };
+  const finalPath = folder.trim() ? joinPath(destination, folder.trim()) : destination;
 
   const fmt = new Intl.NumberFormat(intlLocale);
   const total = useCountUp(scan.media.length);
+  const sessionName = sessionLabel(scan.media, t);
   const shooters = operators.filter((o) => o.folders.length).length;
   const span = plan.groups.length
     ? formatTimeRange(Math.min(...plan.groups.map((g) => g.firstTime)), Math.max(...plan.groups.map((g) => g.lastTime)), intlLocale, utcOffset)
@@ -195,12 +226,10 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         <TextAction className="back" onClick={onBack}>
           ‹ {t("desktop.back")}
         </TextAction>
-        {event && (
-          <div className="event">
-            <span className="label">{t("desktop.event")}</span>
-            <Reveal as="h2" className="display" text={event.name} delay={60} />
-          </div>
-        )}
+        <div className="event">
+          <span className="label">{event ? `${t("desktop.event")} · ${sessionName}` : sessionName}</span>
+          {event && <Reveal as="h2" className="display" text={event.name} delay={60} />}
+        </div>
 
         <section className="block rise" style={{ ["--d" as string]: "200ms" }}>
           <h3 className="label">{t("desktop.review.places")}</h3>
@@ -218,7 +247,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         </section>
 
         <section className="block rise" style={{ ["--d" as string]: "300ms" }}>
-          <h3 className="label">{t("desktop.clocks")}</h3>
+          <h3 className="label">{t("desktop.cameras")}</h3>
           <ul className="clocks">
             {cameras.map((c) => {
               const who = [...c.operators].filter(Boolean).join(", ");
@@ -231,7 +260,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                   </div>
                   <div className="status" title={c.drift === null ? t("desktop.sync.missing") : undefined}>
                     <span className="tick" aria-hidden="true" />
-                    <span className="label num">
+                    <span className="meta num">
                       {c.drift === null
                         ? t("desktop.sync.short.missing")
                         : Math.abs(c.drift) < 1500
@@ -254,7 +283,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
           </div>
           <div className="side rise" style={{ ["--d" as string]: "200ms" }}>
             <span className="label unit">{t("desktop.review.unit", { count: scan.media.length })}</span>
-            <span className="label">
+            <span className="meta">
               {t("desktop.review.inPlaces", { places: t("count.places", { count: plan.groups.length }) })}
               {shooters > 1 ? ` · ${t("desktop.shooters", { count: shooters })}` : ""}
             </span>
@@ -440,6 +469,21 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
               </div>
             </div>
             <div className="field">
+              <label className="field-head" htmlFor="session-folder">
+                <span>{t("desktop.output.folder")}</span>
+              </label>
+              <input
+                id="session-folder"
+                className="text-input"
+                name="session-folder"
+                autoComplete="off"
+                spellCheck={false}
+                value={folder}
+                onChange={(e) => setFolder(e.target.value)}
+              />
+              <small className="meta field-hint">{t("desktop.output.folderHint")}</small>
+            </div>
+            <div className="field">
               <div className="field-head">
                 <span>{t("desktop.output.layout")}</span>
               </div>
@@ -480,7 +524,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
               →
             </span>
           </Button>
-          <span className="label note">{t("desktop.apply.note")}</span>
+          <span className="meta note">{t("desktop.apply.note")}</span>
         </div>
       </aside>
 
@@ -488,7 +532,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         <h2 id="confirm-title" className="display">
           {t("desktop.confirm.title")}
         </h2>
-        <p>{t("desktop.confirm.body", { destination })}</p>
+        <p>{t("desktop.confirm.body", { destination: finalPath })}</p>
         <div className="modal-actions">
           <TextAction onClick={() => setConfirming(false)}>{t("desktop.cancel")}</TextAction>
           <Button variant="primary" data-autofocus onClick={apply}>
@@ -501,6 +545,28 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       </Modal>
     </div>
   );
+}
+
+/** "Ședință foto" for photos only, "Filmare" for clips only, "Sesiune" for both. */
+function sessionLabel(media: ScannedMedia[], t: (key: MessageKey) => string): string {
+  const photos = media.some((m) => m.kind === "photo");
+  const videos = media.some((m) => m.kind === "video");
+  return t(photos && videos ? "desktop.session.mixed" : videos ? "desktop.session.videos" : "desktop.session.photos");
+}
+
+const separator = (path: string) => (path.includes("\\") && !path.includes("/") ? "\\" : "/");
+
+/** The folder that holds `path`; a drive root stays a drive root. */
+function parentFolder(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  if (cut <= 0) return path;
+  const parent = path.slice(0, cut);
+  return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
+}
+
+function joinPath(folder: string, name: string): string {
+  const sep = separator(folder);
+  return folder.endsWith(sep) ? `${folder}${name}` : `${folder}${sep}${name}`;
 }
 
 /** Words shown for template tokens in the folder layout menu. */

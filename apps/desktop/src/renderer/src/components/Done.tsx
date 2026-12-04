@@ -34,7 +34,7 @@ export function Done({
           </div>
         </dl>
       )}
-      {!undo && result.gpsWritten > 0 && <p className="label rise">{t("desktop.done.gps", { count: result.gpsWritten })}</p>}
+      {!undo && result.gpsWritten > 0 && <p className="meta rise">{t("desktop.done.gps", { count: result.gpsWritten })}</p>}
       {result.failed.length > 0 && !undo && (
         <details className="failures">
           <summary>

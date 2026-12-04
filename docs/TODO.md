@@ -20,7 +20,7 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 - [x] `transition: all` in `styles.css` (3 places): list the animated properties.
 - [x] `outline: none` on inputs: use `:focus-visible` with a visible replacement.
 - [x] Confirm dialog: close on Esc, trap focus, `overscroll-behavior: contain`.
-- [ ] Desktop tests assume POSIX paths; make them pass on Windows and macOS.
+- [x] Desktop tests assume POSIX paths; make them pass on Windows and macOS.
 - [ ] First run on Windows: check title bar buttons, `\` paths and font rendering.
 
 ## Review screen
@@ -32,7 +32,7 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 - [ ] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
 - [ ] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
 - [ ] Clips are not played. Hovering a clip scrubs through ~10 frames with timecode.
-- [ ] **Clocks** section replaces "Cameras":
+- [ ] **Cameras** section (named "Clocks" for a while; see feedback below):
   - filled from metadata (model, serial, shooter, file count);
   - friendly model names (ILCE-7M4 → α7 IV, Canon codes, Nikon codes);
   - "Fix time ›" on unsynced cameras: type an offset, or pick a photo whose real time you know;
@@ -71,15 +71,15 @@ Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD
 
 ## Feedback from the first real test (Canon EOS R, 132 photos, Windows)
 
-- [ ] **Bug:** a warning showed an internal id (`409bb909-5cf0-…`) instead of the shooter's name ("no phone report for …"). Use the shooter's label, and "Shooter 1" when unnamed.
-- [ ] **Bug:** the folder layout example lost the last letter's diacritic ("Locație necunoscuta"). Check Unicode normalisation (NFC) of path segments and Tiny5 glyph coverage.
-- [ ] **Legibility:** the face choice is right but small Tiny5 labels are hard to read. Make labels bigger (13–14 px), keep Tiny5 for short labels and numbers only, and use Inter for anything longer than two or three words (sync status, warnings, hints).
-- [ ] **Setup footer mixes two faces** in one block (Inter sentence + Tiny5 "Made in Romania"). One face per block.
-- [ ] **Keep proportions on resize:** check every screen from the 1080 px minimum width to 4K; hero number, titles and the three review columns scale instead of breaking.
-- [ ] **Say what was shot:** don't call everything "filmarea". Photos only: "ședința foto" / "photo session"; clips only: "filmarea" / "shoot"; mixed: "sesiunea" / "session". The scan title, empty state and done screen use it.
-- [ ] **"Clocks" then camera names is confusing** for tired people. Call the section "Cameras" again and show the clock status under each camera.
+- [x] **Bug:** a warning showed an internal id (`409bb909-5cf0-…`) instead of the shooter's name ("no phone report for …"). Use the shooter's label, and "Shooter 1" when unnamed.
+- [x] **Bug:** the folder layout example lost the last letter's diacritic ("Locație necunoscuta"). The path was right; the label's line height plus `overflow: hidden` cut the breve off Ă. Labels now have room above capitals.
+- [x] **Legibility:** the face choice is right but small Tiny5 labels are hard to read. Make labels bigger (13–14 px), keep Tiny5 for short labels and numbers only, and use Inter for anything longer than two or three words (sync status, warnings, hints).
+- [x] **Setup footer mixes two faces** in one block (Inter sentence + Tiny5 "Made in Romania"). One face per block.
+- [x] **Keep proportions on resize:** checked at 1080×680, 1440×900 and 2560×1440. Big screens zoom the whole interface (1.15× from 1800 px up to 2× from 3400 px); each place shows exactly two full rows of tiles at any width.
+- [x] **Say what was shot:** before the scan the wording is neutral ("Analyze files", "Reading your files"); after it, the review names the session "Photo session", "Shoot" or "Session" from what was found.
+- [x] **"Clocks" then camera names is confusing** for tired people. Call the section "Cameras" again and show the clock status under each camera.
 - [ ] **Place menu (⋯)** on every place, in the review list and in the rail: rename, merge with another place, move all to "To check", remove (files go to "To check"), set the real place on a map.
-- [ ] **Default destination:** never the import folder itself. Default to a new folder named after the session, e.g. `Nunta Ioana & Andrei 2026-12-02`, next to the cards' folder or in a root folder chosen in Settings.
+- [x] **Default destination:** a new folder named after the session (event name or session kind + date, e.g. `Nunta Ioana & Andrei 2026-06-14`), created next to the first card folder; the name is editable, and empty sorts straight into the destination. *Still to do:* a default root folder in Settings.
 - [ ] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
 - [ ] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
 - [ ] **Pause / resume** preview generation, with progress, so a slow laptop isn't busy while you work.

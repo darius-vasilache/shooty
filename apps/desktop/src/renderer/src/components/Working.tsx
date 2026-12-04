@@ -23,7 +23,7 @@ export function Working({ progress, title }: { progress: Progress | null; title:
         {progress && progress.total > 0 && <span className="of"> / {fmt.format(progress.total)}</span>}
       </div>
       <ProgressLine value={value} />
-      <p className="label">{progress ? t(LABELS[progress.phase]) : "…"}</p>
+      <p className="meta">{progress ? t(LABELS[progress.phase]) : "…"}</p>
     </div>
   );
 }

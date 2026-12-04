@@ -6,13 +6,22 @@ export function describeReason(reason: AssignmentReason, { t }: Translator): str
   return t(`reason.${reason}`);
 }
 
-export function describeWarning(warning: PlanWarning, { t }: Translator): string {
+/** How to show ids inside warnings; ids themselves never reach the user. */
+export interface WarningLabels {
+  operator?(operatorId: string): string;
+  clock?(clockKey: string): string;
+}
+
+export function describeWarning(warning: PlanWarning, { t }: Translator, labels: WarningLabels = {}): string {
   switch (warning.code) {
     case "clock-not-synced":
-      return t("warning.clock-not-synced", { count: warning.mediaCount, clock: warning.clock });
+      return t("warning.clock-not-synced", { count: warning.mediaCount, clock: labels.clock?.(warning.clock) ?? warning.clock });
     case "operator-without-report":
-      return t("warning.operator-without-report", { operator: warning.operatorId });
+      return t("warning.operator-without-report", { operator: labels.operator?.(warning.operatorId) ?? warning.operatorId });
     case "unknown-operator":
-      return t("warning.unknown-operator", { count: warning.mediaCount, operator: warning.operatorId });
+      return t("warning.unknown-operator", {
+        count: warning.mediaCount,
+        operator: labels.operator?.(warning.operatorId) ?? warning.operatorId,
+      });
   }
 }

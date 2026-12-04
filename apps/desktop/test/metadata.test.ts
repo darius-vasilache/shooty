@@ -1,3 +1,4 @@
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cameraIdentity, captureTime, parseExifDate } from "../src/main/metadata.js";
 import { safeTargetDir, uniquePath } from "../src/main/apply.js";
@@ -53,18 +54,22 @@ describe("cameraIdentity", () => {
   });
 });
 
+// Paths are built with node:path so these hold on Windows ("C:\\d\\x") as on macOS and Linux ("/d/x").
+const d = resolve("/d");
+
 describe("safeTargetDir", () => {
   it("keeps targets inside the destination", () => {
-    expect(safeTargetDir("/d", ["01 - Home"])).toBe("/d/01 - Home");
-    expect(safeTargetDir("/d", ["..", "x"])).toBe("/d/x");
-    expect(safeTargetDir("/d", ["../../etc"])).toBe("/d/..-..-etc");
+    expect(safeTargetDir(d, ["01 - Home"])).toBe(join(d, "01 - Home"));
+    expect(safeTargetDir(d, ["..", "x"])).toBe(join(d, "x"));
+    expect(safeTargetDir(d, ["../../etc"])).toBe(join(d, "..-..-etc"));
+    expect(safeTargetDir(d, ["..\\..\\Windows"])).toBe(join(d, "..-..-Windows"));
   });
 });
 
 describe("uniquePath", () => {
   it("adds a counter while the name is taken", () => {
-    const taken = new Set(["/d/IMG.CR3", "/d/IMG (2).CR3"]);
-    expect(uniquePath("/d", "IMG.CR3", (p) => taken.has(p))).toBe("/d/IMG (3).CR3");
+    const taken = new Set([join(d, "IMG.CR3"), join(d, "IMG (2).CR3")]);
+    expect(uniquePath(d, "IMG.CR3", (p) => taken.has(p))).toBe(join(d, "IMG (3).CR3"));
   });
 });
 

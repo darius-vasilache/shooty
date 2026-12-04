@@ -115,3 +115,12 @@ describe("number formatting", () => {
     expect(createTranslator("ro").t("count.files", { count: 12 })).toBe("12 fișiere");
   });
 });
+
+describe("warning labels", () => {
+  it("shows the shooter's name, never the internal id", () => {
+    const ro = createTranslator("ro");
+    const text = describeWarning({ code: "operator-without-report", operatorId: "409bb909-5cf0-4246" }, ro, { operator: () => "Darius" });
+    expect(text).toBe("Nu există niciun raport de pe telefon pentru „Darius”.");
+    expect(text).not.toContain("409bb909");
+  });
+});

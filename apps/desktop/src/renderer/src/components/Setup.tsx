@@ -116,7 +116,7 @@ export function Setup({
       <footer className="setup-foot">
         <div className="foot-text">
           <p>{t("desktop.privacy")}</p>
-          <p className="label">{t("app.madeIn").replace(/\s*🇷🇴/u, "")}</p>
+          <p className="made-in">{t("app.madeIn").replace(/\s*🇷🇴/u, "")}</p>
         </div>
         <div className="foot-action">
           {!canAnalyze && <span className="hint">{t("desktop.setup.needFolder")}</span>}

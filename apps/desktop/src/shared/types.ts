@@ -64,7 +64,10 @@ export interface MoveInstruction {
 }
 
 export interface ApplyRequest {
+  /** A folder the user picked, or the folder that holds one of their card folders. */
   destination: string;
+  /** A new folder to create inside `destination` for this session; empty sorts straight into it. */
+  folder?: string;
   writeGps: boolean;
   moves: MoveInstruction[];
 }

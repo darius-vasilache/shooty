@@ -1,10 +1,10 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
-import { parseReport, parseReportJson, ReportError, type Report } from "@shooty/core";
+import { parseReport, parseReportJson, ReportError, sanitizeSegment, type Report } from "@shooty/core";
 import type {
   ApplyRequest,
   AppSettings,
@@ -48,6 +48,8 @@ let window: BrowserWindow | undefined;
 const sendProgress = (progress: Progress) => window?.webContents.send("progress", progress);
 const allow = (paths: string[]) => paths.forEach((p) => allowedFolders.add(resolve(p)));
 const isAllowed = (path: string) => allowedFolders.has(resolve(path));
+/** A picked folder, or the folder that directly holds one (so a session folder can sit next to the cards). */
+const isAllowedRoot = (path: string) => isAllowed(path) || [...allowedFolders].some((folder) => dirname(folder) === resolve(path));
 
 function createWindow(): void {
   const isMac = process.platform === "darwin";
@@ -176,7 +178,11 @@ function registerIpc(): void {
   });
 
   ipcMain.handle("apply", async (_e, request: ApplyRequest) => {
-    if (!isAllowed(request.destination)) throw new Error("Destination not allowed");
+    if (!isAllowedRoot(request.destination)) throw new Error("Destination not allowed");
+    const folder = request.folder?.trim() ? sanitizeSegment(request.folder) : "";
+    const destination = folder ? join(resolve(request.destination), folder) : resolve(request.destination);
+    await mkdir(destination, { recursive: true });
+    allow([destination]);
     const moves: PlannedMove[] = request.moves.map((m) => {
       const record = records.get(m.mediaId);
       if (!record) throw new Error(`Unknown media ${m.mediaId}`);
@@ -186,7 +192,7 @@ function registerIpc(): void {
           : undefined;
       return { source: record.path, sidecars: record.sidecars, segments: m.segments, ...(gps ? { gps } : {}) };
     });
-    const result = await applyMoves(request.destination, moves, { exiftool, onProgress: sendProgress });
+    const result = await applyMoves(destination, moves, { exiftool, onProgress: sendProgress });
     journals.add(result.journalPath);
     return result;
   });

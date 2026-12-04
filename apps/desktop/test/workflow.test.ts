@@ -10,14 +10,22 @@ import { applyMoves, readJournal, undoJournal } from "../src/main/apply.js";
 import { createQrDecoder } from "../src/main/qr.js";
 import { scan, type MediaRecord } from "../src/main/scan.js";
 
-const hasImageMagick = (() => {
-  try {
-    execFileSync("convert", ["-version"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
+/**
+ * ImageMagick 7 is `magick`; version 6 is `convert`. On Windows, `convert` is also a
+ * system disk tool, so only trust it when it answers like ImageMagick.
+ */
+const imageMagick = (() => {
+  for (const cmd of ["magick", "convert"]) {
+    try {
+      if (execFileSync(cmd, ["-version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).includes("ImageMagick")) return cmd;
+    } catch {
+      // not this one
+    }
   }
+  return null;
 })();
+const hasImageMagick = imageMagick !== null;
+const convert = (args: string[]) => execFileSync(imageMagick!, args);
 
 const MIN = 60_000;
 // 2026-06-14, Romania (UTC+3). Phone times are real instants.
@@ -47,7 +55,7 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     const isTiffRaw = name.endsWith(".ARW");
     const tmp = join(root, `src-${name}${isTiffRaw ? ".tif" : ".jpg"}`);
     if (image) execFileSync("cp", [image, tmp]);
-    else execFileSync("convert", ["-size", "96x64", "xc:#556677", tmp]);
+    else convert(["-size", "96x64", "xc:#556677", tmp]);
     await exiftool.write(
       tmp,
       { Make: "SONY", Model: "ILCE-7M4", SerialNumber: "4012345", DateTimeOriginal: exifDate(cameraClock(phoneTime)), ...extra },
@@ -76,7 +84,7 @@ describe.skipIf(!hasImageMagick)("desktop workflow: scan → sync → organize �
     const qrPng = join(root, "qr.png");
     await QRCode.toFile(qrPng, encodeSyncPayload({ sessionId: "wedding-0614", phoneTime: at(10, 2) }), { width: 500 });
     const syncJpg = join(root, "sync.jpg");
-    execFileSync("convert", ["-size", "1200x800", "xc:#333", qrPng, "-geometry", "+350+150", "-composite", syncJpg]);
+    convert(["-size", "1200x800", "xc:#333", qrPng, "-geometry", "+350+150", "-composite", syncJpg]);
 
     await photo("DSC00001.JPG", at(10, 2), {}, syncJpg);
     await photo("DSC00002.JPG", at(10, 30));

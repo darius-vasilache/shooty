@@ -282,10 +282,13 @@ export function Select<T extends string>({
     const left = Math.max(margin, rect.left - 12);
     const width = Math.min(rect.width + 24, window.innerWidth - left - margin);
     setPlacement(above ? "above" : "below");
+    // Rects are in screen pixels, but a fixed box on a zoomed page is zoomed again: undo that.
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const z = (n: number) => n / zoom;
     setBox(
       above
-        ? { left, width, bottom: window.innerHeight - rect.top + 6, maxHeight: Math.min(360, spaceAbove) }
-        : { left, width, top: rect.bottom + 6, maxHeight: Math.min(360, spaceBelow) },
+        ? { left: z(left), width: z(width), bottom: z(window.innerHeight - rect.top + 6), maxHeight: z(Math.min(360 * zoom, spaceAbove)) }
+        : { left: z(left), width: z(width), top: z(rect.bottom + 6), maxHeight: z(Math.min(360 * zoom, spaceBelow)) },
     );
   }, [open, options.length]);
 
@@ -375,7 +378,7 @@ export function Select<T extends string>({
             >
               <div className="option-text">
                 <span>{o.label}</span>
-                {o.hint && <span className="label">{o.hint}</span>}
+                {o.hint && <span className="meta hint-path">{o.hint}</span>}
               </div>
               <Icon name="check" size={14} />
             </div>
