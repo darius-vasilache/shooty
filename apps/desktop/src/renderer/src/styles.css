@@ -2360,6 +2360,10 @@ button:disabled {
 }
 
 .photo-image {
+  /* Pinned to the canvas: a percentage height in a grid cell would follow the image instead,
+     and a 3:2 photo in a wide window would run off the bottom. */
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
