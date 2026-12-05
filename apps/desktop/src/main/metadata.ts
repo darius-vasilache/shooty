@@ -17,6 +17,9 @@ export const METADATA_ARGS = [
   "-BodySerialNumber",
   "-CameraSerialNumber",
   "-DeviceSerialNo",
+  // "Owner name" / "Copyright" set in the camera's menu: tells two identical bodies apart when files carry no serial.
+  "-OwnerName",
+  "-Artist",
   "-SubSecDateTimeOriginal",
   "-DateTimeOriginal",
   "-OffsetTimeOriginal",
@@ -201,14 +204,15 @@ export function cameraIdentity(tags: RawTags): CameraIdentity {
     str(tags.InternalSerialNumber) ??
     str(tags.CameraSerialNumber) ??
     str(tags.DeviceSerialNo);
+  const owner = serial ? undefined : (str(tags.OwnerName) ?? str(tags.Artist))?.replace(/[:#]/g, " ").trim() || undefined;
   // Empty when the file says nothing about the camera; the UI shows a translated "Unknown camera".
   // Shown as people say it ("Sony α7 IV"); the key keeps the codes, so nothing else changes.
   const shown = model && make ? friendlyModel(make, model) : model;
   const brand = make ? friendlyMake(make) : undefined;
   const name = shown ? (brand && !shown.toLowerCase().startsWith(brand.toLowerCase()) ? `${brand} ${shown}` : shown) : (brand ?? "");
   return {
-    key: `${make ?? ""} ${model ?? ""}#${serial ?? "?"}`.trim(),
-    label: serial && name ? `${name} ·${serial.slice(-4)}` : name,
+    key: `${make ?? ""} ${model ?? ""}#${serial ?? (owner ? `owner ${owner}` : "?")}`.trim(),
+    label: serial && name ? `${name} ·${serial.slice(-4)}` : owner && name ? `${name} · ${owner}` : name,
   };
 }
 

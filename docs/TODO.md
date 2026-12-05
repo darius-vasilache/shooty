@@ -55,6 +55,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Setup › your name: adding a second member changes the hint smoothly, no jump.
 - [ ] Settings › Sessions: rename a saved place, give a camera a nickname and an owner; the review shows them, and Sync carries them to the other device.
 - [ ] Event types: duplicate Wedding, add a place with coordinates, pick it on the first screen; the review starts with its name and places. Export it and import it on the other computer.
+- [ ] Team with two identical cameras (e.g. two R6, clips without serial): each member's files get their own camera row and clock; with "Owner name" set in the camera, it shows "Canon EOS R6 · Ana". The read cache is rebuilt once after this update (first scan a bit slower).
 
 ## Decided
 
@@ -227,13 +228,13 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [ ] **How you work: Alone / Team**, per event type, chosen again in step 1 (Session).
   - Alone: one folder list and one report, no "Shooter" level in the folder layout, no shooter labels in the UI.
   - Team: one block per shooter (folders + report), "Shooter" level available in the layout, shooter shown on clocks and in the photo viewer.
-- [ ] Two shooters with the **same camera model**: never tell cameras apart by model.
+- [x] Two shooters with the **same camera model**: never tell cameras apart by model.
   1. Body serial number from metadata (already part of the camera key; Canon also writes an internal serial).
-  2. If a file has no serial (some video files): the shooter whose folder it came from.
-  3. "Owner name" / Artist set in the camera menu, if present.
-  4. Still ambiguous (both shooters' cards copied into one folder): ask once, showing the two cameras with sample photos and file number ranges.
-  - Show the shooter next to each camera in Clocks so two "Canon EOS R6" rows read "Canon EOS R6 · Ana" and "Canon EOS R6 · Mihai".
-  - Remind shooters to set "Owner name" in the camera; the phone app can show this tip when a team session starts.
+  2. [x] No serial: "Owner name" / Artist set in the camera menu ("Canon EOS R6 · Ana").
+  3. [x] Neither, and the same model in more than one member's folders: the member whose folder it came from (`#member Ana`). Alone, nothing changes.
+  4. [ ] Still ambiguous (both shooters' cards copied into one folder): ask once, showing the two cameras with sample photos and file number ranges.
+  - [x] "My cameras" owner from the team: a camera with an owner and no nickname reads "Canon EOS R6 · Mihai".
+  - [ ] Remind shooters to set "Owner name" in the camera; the phone app can show this tip when a team session starts.
 
 ## Cameras and sources
 

@@ -116,7 +116,10 @@ export async function scan(
     (done) => onProgress?.({ phase: "metadata", done, total }),
   );
   signal?.throwIfAborted();
-  const records = scanned.filter((r): r is MediaRecord => r !== null);
+  const records = separateSameModels(
+    scanned.filter((r): r is MediaRecord => r !== null),
+    new Map(operators.map((o) => [o.id, o.name])),
+  );
 
   const syncs = await findSyncs(records, reports, {
     exiftool,
@@ -146,6 +149,28 @@ export async function scan(
 }
 
 /**
+ * Two team members with the same model, and files that don't say which body took them (no
+ * serial, no owner name; some clips): one camera key would mix two clocks. Such a key, met in
+ * more than one member's folders, gets the member's name, so each keeps their own camera.
+ * Alone, or when only one member has that model, nothing changes.
+ */
+export function separateSameModels<T extends { clock: string; operatorId: string; cameraLabel: string }>(records: T[], names: ReadonlyMap<string, string>): T[] {
+  const body = (clock: string) => clock.split(":").slice(0, -2).join(":");
+  const owners = new Map<string, Set<string>>();
+  for (const r of records) {
+    const key = body(r.clock);
+    if (!key.endsWith("#?")) continue;
+    (owners.get(key) ?? owners.set(key, new Set()).get(key)!).add(r.operatorId);
+  }
+  return records.map((r) => {
+    const key = body(r.clock);
+    if ((owners.get(key)?.size ?? 0) < 2) return r;
+    const who = (names.get(r.operatorId) ?? r.operatorId).replace(/[:#]/g, " ").trim();
+    return { ...r, clock: `${key.slice(0, -1)}member ${who}${r.clock.slice(key.length)}`, cameraLabel: r.cameraLabel ? `${r.cameraLabel} · ${who}` : r.cameraLabel };
+  });
+}
+
+/**
  * The camera bodies in a folder (first-start setup: "read my cameras from a card"), from a
  * sample of up to 200 files spread through it: enough to meet every body, quick even on a NAS.
  */
@@ -157,7 +182,7 @@ export async function probeCameras(folder: string, exiftool: ExifTool): Promise<
   const bodies = new Map<string, { id: string; label: string; files: number }>();
   await mapLimit(sample, METADATA_CONCURRENCY, async (path) => {
     try {
-      const camera = cameraIdentity((await exiftool.readRaw(path, ["-fast", "-n", "-Make", "-Model", "-DeviceModelName", "-SerialNumber", "-InternalSerialNumber", "-BodySerialNumber", "-CameraSerialNumber", "-DeviceSerialNo"])) as RawTags);
+      const camera = cameraIdentity((await exiftool.readRaw(path, ["-fast", "-n", "-Make", "-Model", "-DeviceModelName", "-SerialNumber", "-InternalSerialNumber", "-BodySerialNumber", "-CameraSerialNumber", "-DeviceSerialNo", "-OwnerName", "-Artist"])) as RawTags);
       if (!camera.label) return;
       const known = bodies.get(camera.key);
       bodies.set(camera.key, { id: camera.key, label: camera.label, files: (known?.files ?? 0) + 1 });

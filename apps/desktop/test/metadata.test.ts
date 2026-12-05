@@ -53,6 +53,15 @@ describe("cameraIdentity", () => {
     expect(cameraIdentity({})).toEqual({ key: "#?", label: "" });
   });
 
+  it("tells identical bodies apart by the owner name set in the camera when there's no serial", () => {
+    const ana = cameraIdentity({ Make: "Canon", Model: "Canon EOS R6", OwnerName: "Ana" });
+    const mihai = cameraIdentity({ Make: "Canon", Model: "Canon EOS R6", Artist: "Mihai" });
+    expect(ana.key).not.toBe(mihai.key);
+    expect(ana.label).toBe("Canon EOS R6 · Ana");
+    // A serial wins: the owner name can change, the body can't.
+    expect(cameraIdentity({ Make: "Canon", Model: "Canon EOS R6", SerialNumber: "123", OwnerName: "Ana" }).key).toBe("Canon Canon EOS R6#123");
+  });
+
   it("treats every lens of a phone as the same camera", () => {
     const models = ["iPhone 15 Pro Max", "iPhone 15 Pro Max 120mm", "iPhone 15 Pro Max 13mm", "iPhone 15 Pro Max back triple camera 6.765mm f/1.78"];
     const keys = new Set(models.map((Model) => cameraIdentity({ Make: "Apple", Model }).key));

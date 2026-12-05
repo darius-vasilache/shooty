@@ -1,5 +1,5 @@
 import { organize, parseReport } from "@shooty/core";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { assignCameras, renameCameras } from "../src/renderer/src/cameras.js";
 import type { ScanResult, ScannedMedia } from "../src/shared/types.js";
 
@@ -51,4 +51,27 @@ it("names a session after the folder the user brought, not the card's own folder
   expect(rootFolderName("/Volumes/Nunta Ioana/Ana/DCIM/100MSDCF")).toBe("Ana");
   expect(rootFolderName("E:\\DCIM")).toBe("");
   expect(rootFolderName("/Users/a/Shoots/Botez 2026")).toBe("Botez 2026");
+});
+
+describe("same model in a team", () => {
+  it("gives each member their own camera when files say nothing about the body", async () => {
+    const { separateSameModels } = await import("../src/main/scan.js");
+    const names = new Map([
+      ["a", "Ana"],
+      ["m", "Mihai"],
+    ]);
+    const clip = (operatorId: string) => ({ operatorId, clock: "Canon Canon EOS R6#?:video:local", cameraLabel: "Canon EOS R6" });
+    const out = separateSameModels([clip("a"), clip("m"), clip("a")], names);
+    expect(new Set(out.map((r) => r.clock)).size).toBe(2);
+    expect(out[0]!.clock).toBe("Canon Canon EOS R6#member Ana:video:local");
+    expect(out[1]!.cameraLabel).toBe("Canon EOS R6 · Mihai");
+    // One member with that model: unchanged.
+    expect(separateSameModels([clip("a"), clip("a")], names)[0]!.clock).toBe("Canon Canon EOS R6#?:video:local");
+  });
+
+  it("leaves bodies with a serial alone", async () => {
+    const { separateSameModels } = await import("../src/main/scan.js");
+    const r = (operatorId: string) => ({ operatorId, clock: "Canon Canon EOS R6#123:photo:local", cameraLabel: "Canon EOS R6 ·123" });
+    expect(separateSameModels([r("a"), r("m")], new Map()).map((x) => x.clock)).toEqual(["Canon Canon EOS R6#123:photo:local", "Canon Canon EOS R6#123:photo:local"]);
+  });
 });
