@@ -37,6 +37,7 @@ const DEFAULTS: AppSettings = {
   hardwareAcceleration: true,
   checkForUpdates: true,
   defaults: DEFAULT_SESSION,
+  folders: {},
 };
 
 /** Read before the app is ready, for what must be decided at startup (hardware acceleration). */
@@ -66,7 +67,24 @@ export function sanitize(settings: Partial<AppSettings>): AppSettings {
   const previewCleanAfterMove = settings.previewCleanAfterMove === true;
   const hardwareAcceleration = settings.hardwareAcceleration !== false;
   const checkForUpdates = settings.checkForUpdates !== false;
-  return { locale, motion, previewFolder, previewLimitGb, previewCleanAfterMove, hardwareAcceleration, checkForUpdates, defaults: sanitizeDefaults(settings.defaults) };
+  const folders: AppSettings["folders"] = {};
+  for (const name of ["projects", "previews", "maps", "index", "logs"] as const) {
+    const path = settings.folders?.[name];
+    if (typeof path === "string" && isAbsolute(path)) folders[name] = path;
+  }
+  // Earlier versions kept only the previews' folder, under its own key.
+  if (!folders.previews && previewFolder) folders.previews = previewFolder;
+  return {
+    locale,
+    motion,
+    previewFolder: "",
+    previewLimitGb,
+    previewCleanAfterMove,
+    hardwareAcceleration,
+    checkForUpdates,
+    defaults: sanitizeDefaults(settings.defaults),
+    folders,
+  };
 }
 
 export async function saveSettings(path: string, settings: AppSettings): Promise<void> {

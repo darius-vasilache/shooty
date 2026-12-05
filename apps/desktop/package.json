@@ -154,7 +154,8 @@
         "provider": "github",
         "owner": "darius-vasilache",
         "repo": "shooty",
-        "releaseType": "release"
+        "releaseType": "release",
+        "updaterCacheDirName": "shooty-updater"
       }
     ],
     "extraResources": [

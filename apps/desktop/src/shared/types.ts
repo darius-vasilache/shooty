@@ -139,6 +139,18 @@ export interface AppSettings {
   checkForUpdates: boolean;
   /** How a new session starts, unless its event type says otherwise. */
   defaults: SessionDefaults;
+  /** Data folders moved out of the app's own folder (Settings › Advanced); absent = default. */
+  folders: Partial<Record<StorageName, string>>;
+}
+
+/** The kinds of data Shooty keeps, each in a folder of its own. */
+export type StorageName = "projects" | "previews" | "maps" | "index" | "logs";
+
+export interface StorageFolder {
+  name: StorageName;
+  path: string;
+  bytes: number;
+  isDefault: boolean;
 }
 
 export interface SessionDefaults {
@@ -269,6 +281,15 @@ export interface ShootyApi {
   /** Loads a project and lets the app use its folders again. */
   openProject(id: string): Promise<Project | null>;
   deleteProject(id: string): Promise<ProjectSummary[]>;
+  /** Where each kind of data is kept, with its size. */
+  storageFolders(): Promise<{ appFolder: string; folders: StorageFolder[] }>;
+  /** Asks for a folder and moves that data there; null when the user cancels. */
+  moveStorage(name: StorageName): Promise<StorageFolder[] | null>;
+  /** Moves that data back into the app's own folder. */
+  resetStorage(name: StorageName): Promise<StorageFolder[]>;
+  /** Asks for a folder and moves all the data into "<it>/Shooty". */
+  moveAllStorage(): Promise<StorageFolder[] | null>;
+  openStorage(name: StorageName | "app"): Promise<void>;
   /** Forgets every earlier read of files, so the next scan reads them all. */
   clearScanCache(): Promise<void>;
   updateState(): Promise<UpdateState>;

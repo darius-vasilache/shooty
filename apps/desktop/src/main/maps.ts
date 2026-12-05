@@ -460,6 +460,12 @@ export function createMapStore(folder: string, fetch: Fetch = globalThis.fetch) 
       active?.abort();
     },
 
+    /** Lets go of every open pack (before its folder moves). */
+    async closeAll(): Promise<void> {
+      active?.abort();
+      for (const id of [...opened.keys()]) await close(id);
+    },
+
     async remove(id: string): Promise<void> {
       if (!/^[a-z]{2}$/.test(id)) return;
       await close(id);

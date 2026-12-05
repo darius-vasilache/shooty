@@ -10,6 +10,10 @@ import { app } from "electron";
 export const logFolder = (): string => app.getPath("logs");
 
 let ready: Promise<void> | null = null;
+/** After the logs folder moves: the next line starts the file there. */
+export const logMoved = () => {
+  ready = null;
+};
 const file = () => join(logFolder(), "main.log");
 
 async function prepare(): Promise<void> {

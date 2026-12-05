@@ -1038,6 +1038,93 @@ button:disabled {
   margin-top: 26px;
 }
 
+/* Settings tabs */
+.settings-tabs {
+  display: flex;
+  gap: 22px;
+  margin: -8px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-tabs button {
+  padding: 10px 0;
+  font: inherit;
+  color: var(--fg-3);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+.settings-tabs button:hover {
+  color: var(--fg);
+}
+
+.settings-tabs button.on {
+  color: var(--fg);
+  border-bottom-color: var(--rec);
+}
+
+.settings-tabs button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.settings-panel > section:first-child,
+.settings-panel > :first-child > section:first-child {
+  border-top: 0;
+}
+
+/* Storage */
+.storage-app {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 10px 0;
+}
+
+.storage .path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+  direction: ltr;
+}
+
+.storage-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.storage-list li {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.storage-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--fg);
+}
+
+.storage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.storage .bad {
+  color: var(--rec);
+}
+
 .about {
   color: var(--fg-3);
 }

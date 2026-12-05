@@ -6,8 +6,12 @@ import { useI18n } from "../i18n";
 import { usePrefs } from "../prefs";
 import { MapSettings } from "./MapSettings";
 import { SessionDefaultsSettings } from "./SessionDefaults";
+import { StorageSettings } from "./StorageSettings";
 import { PerformanceSettings, UpdateSettings } from "./SystemSettings";
 import { IconButton, Reveal, Segmented, TextAction, Toggle, useDialog } from "../ui";
+
+const TABS = ["general", "sessions", "maps", "advanced"] as const;
+type Tab = (typeof TABS)[number];
 
 /** The settings sheet: slides in from the right, Esc or the scrim closes it. */
 export function Settings({ open, onClose }: { open: boolean; onClose(): void }) {
@@ -16,6 +20,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
   const ref = useDialog(open, onClose);
   const [version, setVersion] = useState("");
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [tab, setTab] = useState<Tab>("general");
 
   useEffect(() => {
     void window.shooty.appInfo().then((i) => {
@@ -50,6 +55,17 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
           <IconButton icon="x" label={t("settings.close")} onClick={onClose} data-autofocus />
         </div>
 
+        <div className="settings-tabs" role="tablist" aria-label={t("settings.title")}>
+          {TABS.map((id) => (
+            <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+              {t(`settings.tab.${id}`)}
+            </button>
+          ))}
+        </div>
+
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="settings-panel">
+          {tab === "general" && (
+            <>
         <section>
           <h3 className="label">{t("settings.general")}</h3>
           <div className="srow">
@@ -74,6 +90,36 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
             />
           </div>
         </section>
+
+              <UpdateSettings stored={stored} onChange={(patch) => void change(patch)} />
+
+        <section className="about">
+          <h3 className="label">{t("settings.about")}</h3>
+          <div className="display about-name" translate="no">
+            Shooty {version}
+          </div>
+          <p>{t("settings.about.line")}</p>
+          <TextAction onClick={() => void window.shooty.openReleases()}>{t("settings.about.releases")} ›</TextAction>
+          <TextAction onClick={() => void window.shooty.openLogs()}>{t("settings.about.logs")} ›</TextAction>
+          <div className="made">
+            <span className="flag" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="label">{t("app.madeIn").replace(/\s*🇷🇴/u, "")}</span>
+          </div>
+        </section>
+            </>
+          )}
+
+          {tab === "sessions" && <SessionDefaultsSettings stored={stored} onChange={(patch) => void change(patch)} />}
+
+          {tab === "maps" && <MapSettings open={open} />}
+
+          {tab === "advanced" && (
+            <>
+              <StorageSettings open={open} />
 
         <section className="previews">
           <h3 className="label">{t("settings.previews")}</h3>
@@ -148,31 +194,10 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
           </p>
         </section>
 
-        <SessionDefaultsSettings stored={stored} onChange={(patch) => void change(patch)} />
-
-        <MapSettings open={open} />
-
-        <PerformanceSettings stored={stored} info={info} onChange={(patch) => void change(patch)} />
-
-        <UpdateSettings stored={stored} onChange={(patch) => void change(patch)} />
-
-        <section className="about">
-          <h3 className="label">{t("settings.about")}</h3>
-          <div className="display about-name" translate="no">
-            Shooty {version}
-          </div>
-          <p>{t("settings.about.line")}</p>
-          <TextAction onClick={() => void window.shooty.openReleases()}>{t("settings.about.releases")} ›</TextAction>
-          <TextAction onClick={() => void window.shooty.openLogs()}>{t("settings.about.logs")} ›</TextAction>
-          <div className="made">
-            <span className="flag" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="label">{t("app.madeIn").replace(/\s*🇷🇴/u, "")}</span>
-          </div>
-        </section>
+              <PerformanceSettings stored={stored} info={info} onChange={(patch) => void change(patch)} />
+            </>
+          )}
+        </div>
       </aside>
     </div>
   );

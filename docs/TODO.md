@@ -199,6 +199,12 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Offline place names so places aren't "Place 1": the nearest named venue (church, restaurant, park, hotel…) from the downloaded region, else the neighbourhood or town, else the nearest town on the world map. The user's own name always wins.
 - [ ] Code signing: Apple Developer ID; SignPath (free for open source) on Windows.
 
+## Where the app writes
+
+- [x] One folder for everything: `Shooty/` (Windows `%APPDATA%`, macOS `~/Library/Application Support`) with `settings.json`, `Projects/`, `Previews/`, `Maps/`, `Index/`, `Logs/` and `Chromium/` (the window's internals, no longer spread next to the settings). Older layouts move in at first start.
+- [x] Settings › Advanced: each folder can be opened, moved elsewhere (files move along) or put back; or move everything at once. Settings are split into tabs: General, Sessions, Maps, Advanced.
+- Outside it, on purpose: the undo journal (`.shooty`) and `.xmp` sidecars next to the user's moved files, and the updater's download folder (`shooty-updater`, where the Windows installer expects it).
+
 ## Graphics and updates
 
 - [x] WebGL2 everywhere: Chromium may draw WebGL in software (SwiftShader) when the graphics card can't, so the map works on old drivers and with acceleration off.

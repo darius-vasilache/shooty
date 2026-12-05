@@ -11,6 +11,7 @@ import type {
   AppSettings,
   MapDetail,
   Project,
+  StorageName,
   LoadedReport,
   Progress,
   ScanRequest,
@@ -20,8 +21,9 @@ import { applyMoves, undoJournal, type PlannedMove } from "./apply.js";
 import { createQrDecoder } from "./qr.js";
 import { scan, type MediaRecord } from "./scan.js";
 import { loadSettings, loadSettingsSync, sanitize, saveSettings } from "./settings.js";
-import { log, logFolder } from "./log.js";
+import { log, logFolder, logMoved } from "./log.js";
 import { createMapStore, REGIONS } from "./maps.js";
+import { folderSize, migrateLegacy, moveFolder, STORAGE_NAMES, storagePaths, targetIn } from "./storage.js";
 import { createPlaceNamer } from "./place-names.js";
 import { createUpdater, networkProblem } from "./updates.js";
 import { createProjectStore } from "./projects.js";
@@ -111,6 +113,16 @@ app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 app.commandLine.appendSwitch("enable-features", "WinrtGeolocationImplementation");
 const startupSettings = loadSettingsSync(join(app.getPath("userData"), "settings.json"));
 if (!startupSettings.hardwareAcceleration) app.disableHardwareAcceleration();
+
+// One folder for everything the app writes (see storage.ts). The window's own internals go in
+// a "Chromium" folder instead of spreading a dozen folders next to settings.json, and logs sit
+// next to the rest instead of in the system's log folder.
+const appFolder = app.getPath("userData");
+const legacyLogs = app.getPath("logs");
+let storage = storagePaths(appFolder, startupSettings.folders);
+app.setPath("sessionData", join(appFolder, "Chromium"));
+app.setPath("crashDumps", join(appFolder, "Chromium", "Crashpad"));
+app.setPath("logs", storage.logs);
 
 // Reading metadata waits on the disk (or the network, for a NAS) far more than on the CPU,
 // so run more ExifTool processes than the library's default of a quarter of the cores.
@@ -306,8 +318,8 @@ function registerIpc(): void {
   ipcMain.handle("settings:get", () => loadSettings(settingsPath));
   ipcMain.handle("settings:set", async (_e, patch: Partial<AppSettings>) => {
     const current = await loadSettings(settingsPath);
-    // The preview folder only changes through "Move previews" (a folder the user picked).
-    const next = sanitize({ ...current, ...patch, previewFolder: current.previewFolder });
+    // Data folders only change through "Move" (a folder the user picked in a dialog).
+    const next = sanitize({ ...current, ...patch, folders: current.folders });
     await saveSettings(settingsPath, next);
     if (next.previewLimitGb !== current.previewLimitGb) await previews?.setLimit(limitBytes(next));
     return next;
@@ -328,10 +340,43 @@ function registerIpc(): void {
     const picked = result.filePaths[0];
     if (result.canceled || !picked) return null;
     // A folder of its own inside the one picked, so clearing never touches the user's files.
-    const target = basename(picked).toLowerCase() === "shooty previews" ? picked : join(picked, "Shooty previews");
-    await previews.moveTo(resolve(target));
-    await saveSettings(settingsPath, { ...(await loadSettings(settingsPath)), previewFolder: previews.folder });
+    await relocate("previews", resolve(targetIn(picked, "previews")));
     return previewStats();
+  });
+
+  // Settings › Advanced: where each kind of data lives.
+  const listStorage = async () =>
+    Promise.all(
+      STORAGE_NAMES.map(async (name) => ({ name, path: storage[name], bytes: await folderSize(storage[name]), isDefault: storage[name] === storagePaths(appFolder)[name] })),
+    );
+  ipcMain.handle("storage:list", async () => ({ appFolder, folders: await listStorage() }));
+  const isStorageName = (name: unknown): name is StorageName => STORAGE_NAMES.includes(name as StorageName);
+  ipcMain.handle("storage:move", async (_e, name: StorageName) => {
+    if (!isStorageName(name)) return null;
+    const result = await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"], defaultPath: storage[name] });
+    const picked = result.filePaths[0];
+    if (result.canceled || !picked) return null;
+    await relocate(name, resolve(targetIn(picked, name)));
+    return listStorage();
+  });
+  ipcMain.handle("storage:reset", async (_e, name: StorageName) => {
+    if (isStorageName(name)) await relocate(name, storagePaths(appFolder)[name]);
+    return listStorage();
+  });
+  ipcMain.handle("storage:move-all", async () => {
+    const result = await dialog.showOpenDialog(window!, { properties: ["openDirectory", "createDirectory"] });
+    const picked = result.filePaths[0];
+    if (result.canceled || !picked) return null;
+    const root = basename(picked).toLowerCase() === "shooty" ? picked : join(picked, "Shooty");
+    for (const name of STORAGE_NAMES) await relocate(name, join(root, storagePaths("")[name]));
+    return listStorage();
+  });
+  ipcMain.handle("storage:open", async (_e, name: StorageName | "app") => {
+    const dir = name === "app" ? appFolder : isStorageName(name) ? storage[name] : null;
+    if (dir) {
+      await mkdir(dir, { recursive: true });
+      await shell.openPath(dir);
+    }
   });
   ipcMain.handle("maps:regions", () => REGIONS.map(({ id, name }) => ({ id, name })));
   ipcMain.handle("maps:packs", () => maps?.list() ?? []);
@@ -484,12 +529,44 @@ function registerIpc(): void {
   });
 }
 
+/**
+ * Moves one kind of data to another folder and keeps using it there: stores that hold files
+ * open let go first, and come back pointing at the new place.
+ */
+async function relocate(name: StorageName, to: string): Promise<void> {
+  const from = storage[name];
+  if (resolve(from) === resolve(to)) return;
+  if (name === "previews" && previews) await previews.moveTo(to);
+  else {
+    if (name === "maps") await maps?.closeAll();
+    if (name === "index") await scanCache?.save();
+    await moveFolder(from, to);
+  }
+  storage = { ...storage, [name]: to };
+  const network = session.fromPartition("shooty-network", { cache: false });
+  if (name === "maps") maps = createMapStore(to, (input, init) => network.fetch(input as string, init));
+  if (name === "projects") projects = createProjectStore(to);
+  if (name === "index") scanCache = openScanCache<FileFacts>(to);
+  if (name === "logs") {
+    app.setPath("logs", to);
+    logMoved();
+  }
+  const settings = await loadSettings(settingsPath);
+  const isDefault = resolve(to) === resolve(storagePaths(appFolder)[name]);
+  const folders = { ...settings.folders };
+  if (isDefault) delete folders[name];
+  else folders[name] = to;
+  await saveSettings(settingsPath, { ...settings, folders });
+}
+
 const limitBytes = (settings: AppSettings) => (settings.previewLimitGb === null ? null : settings.previewLimitGb * 1024 ** 3);
 
 void app.whenReady().then(async () => {
   settingsPath = join(app.getPath("userData"), "settings.json");
+  // Folders from earlier versions move into the layout once ("previews" → "Previews"…).
+  await migrateLegacy(appFolder, legacyLogs).catch((error: unknown) => log("storage: migration failed", error));
   const settings = await loadSettings(settingsPath);
-  previews = await openPreviewCache(settings.previewFolder || join(app.getPath("userData"), "previews"), { limitBytes: limitBytes(settings) });
+  previews = await openPreviewCache(storage.previews, { limitBytes: limitBytes(settings) });
   log("previews:", previews.stats());
   lockDownNetwork();
   registerThumbnails();
@@ -497,9 +574,9 @@ void app.whenReady().then(async () => {
   // own: Chromium's network stack, so the system proxy and certificates apply (Node's fetch
   // ignores them, and fails behind antivirus HTTPS scanning), and the window's lockdown stays as it is.
   const network = session.fromPartition("shooty-network", { cache: false });
-  projects = createProjectStore(join(app.getPath("userData"), "projects"));
-  scanCache = openScanCache<FileFacts>(join(app.getPath("userData"), "scan-cache"));
-  maps = createMapStore(join(app.getPath("userData"), "maps"), (input, init) => network.fetch(input as string, init));
+  projects = createProjectStore(storage.projects);
+  scanCache = openScanCache<FileFacts>(storage.index);
+  maps = createMapStore(storage.maps, (input, init) => network.fetch(input as string, init));
   placeNamer = createPlaceNamer({ packs: () => maps!.list(), tile: (id, z, x, y) => maps!.tile(id, z, x, y), citiesFile: join(mapResources(), "base.json") });
   updates = createUpdater((state) => window?.webContents.send("updates:state", state), network);
   // A quiet look for a new version a little after startup, unless turned off in Settings.
