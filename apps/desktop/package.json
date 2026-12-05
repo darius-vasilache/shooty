@@ -164,7 +164,8 @@
         "from": "resources/maps",
         "to": "maps"
       }
-    ]
+    ],
+    "generateUpdatesFilesForAllChannels": true
   },
   "author": {
     "name": "Shooty contributors"
