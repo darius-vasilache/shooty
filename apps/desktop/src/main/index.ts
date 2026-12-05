@@ -1,10 +1,10 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
-import { logToDisplayLut, parseReport, parseReportJson, ReportError, sanitizeSegment, type LogProfile, type Report } from "@shooty/core";
+import { decodeAvatar, decodeProfile, encodeAvatar, logToDisplayLut, mergeProfiles, parseProfile, parseReport, parseReportJson, ReportError, sanitizeSegment, setProfile, upsertItem, type LogProfile, type ProfileCamera, type Report, type ShootyProfile } from "@shooty/core";
 import { COLOR_LABELS, type Marks } from "../shared/types.js";
 import type {
   ApplyRequest,
@@ -19,7 +19,7 @@ import type {
 } from "../shared/types.js";
 import { applyMoves, undoJournal, type PlannedMove } from "./apply.js";
 import { createQrDecoder } from "./qr.js";
-import { scan, type MediaRecord } from "./scan.js";
+import { probeCameras, scan, type MediaRecord } from "./scan.js";
 import { loadSettings, loadSettingsSync, sanitize, saveSettings } from "./settings.js";
 import { log, logFolder, logMoved } from "./log.js";
 import { createMapStore, REGIONS } from "./maps.js";
@@ -203,8 +203,12 @@ function lockDownNetwork(): void {
   );
   // The only permission: where you are, asked when you press "My location" on the map. It comes
   // from the computer's own location service (Windows Location, macOS Location Services).
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === "geolocation"));
-  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === "geolocation");
+  // And the camera, video only, for scanning the phone's code during setup.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    const videoOnly = permission === "media" && "mediaTypes" in details && (details.mediaTypes ?? []).every((t) => t === "video");
+    callback(permission === "geolocation" || videoOnly);
+  });
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, _origin, details) => permission === "geolocation" || (permission === "media" && details.mediaType !== "audio"));
 }
 
 function registerMaps(): void {
@@ -319,10 +323,63 @@ function registerIpc(): void {
   ipcMain.handle("settings:set", async (_e, patch: Partial<AppSettings>) => {
     const current = await loadSettings(settingsPath);
     // Data folders only change through "Move" (a folder the user picked in a dialog).
-    const next = sanitize({ ...current, ...patch, folders: current.folders });
+    let next = sanitize({ ...current, ...patch, folders: current.folders });
+    // The character and language are part of the profile shared with the phone: stamp them.
+    const stamped: Partial<Pick<ShootyProfile, "avatar" | "locale">> = {};
+    if (patch.avatar) stamped.avatar = encodeAvatar(next.avatar);
+    if (patch.locale && patch.locale !== current.locale) stamped.locale = next.locale;
+    if (Object.keys(stamped).length) next = { ...next, profile: setProfile(next.profile, stamped) };
     await saveSettings(settingsPath, next);
     if (next.previewLimitGb !== current.previewLimitGb) await previews?.setLimit(limitBytes(next));
     return next;
+  });
+
+  // The profile shared with the phone: combine one received (QR, file, report) with ours.
+  ipcMain.handle("profile:merge", async (_e, incoming: unknown) => {
+    const other = parseProfile(incoming);
+    if (!other) throw new Error("Not a Shooty profile");
+    const current = await loadSettings(settingsPath);
+    const merged = mergeProfiles(current.profile, other);
+    let next: AppSettings = { ...current, profile: merged };
+    // What the other device changed last applies here too.
+    const avatar = merged.avatar && (merged.updatedAt.avatar ?? 0) > (current.profile.updatedAt.avatar ?? -1) ? decodeAvatar(merged.avatar) : null;
+    if (avatar) next = { ...next, avatar };
+    if (merged.locale && (merged.updatedAt.locale ?? 0) > (current.profile.updatedAt.locale ?? -1)) next = { ...next, locale: merged.locale };
+    if (merged.setupDone) next = { ...next, onboarded: true };
+    next = sanitize(next);
+    await saveSettings(settingsPath, next);
+    log("profile: merged one from another device");
+    return next;
+  });
+  ipcMain.handle("profile:export", async () => {
+    const result = await dialog.showSaveDialog(window!, { defaultPath: "Shooty.shooty-profile", filters: [{ name: "Shooty profile", extensions: ["shooty-profile"] }] });
+    if (result.canceled || !result.filePath) return false;
+    await writeFile(result.filePath, JSON.stringify((await loadSettings(settingsPath)).profile, null, 2), "utf8");
+    return true;
+  });
+  ipcMain.handle("profile:import", async () => {
+    const result = await dialog.showOpenDialog(window!, { properties: ["openFile"], filters: [{ name: "Shooty", extensions: ["shooty-profile", "shooty", "json"] }] });
+    const path = result.filePaths[0];
+    if (result.canceled || !path) return null;
+    const text = await readFile(path, "utf8");
+    // A profile file, or a phone report that carries one.
+    const direct = decodeProfile(text);
+    if (direct) return direct;
+    try {
+      return parseProfile((JSON.parse(text) as { profile?: unknown }).profile) ?? null;
+    } catch {
+      return null;
+    }
+  });
+  // A camera frame from "Scan the phone's code": the QR text, if there is one.
+  ipcMain.handle("qr:read", async (_e, png: Uint8Array) => {
+    if (!(png instanceof Uint8Array) || png.length > 8_000_000) return [];
+    return decodeQr(png).catch(() => []);
+  });
+  // "Read my cameras from a card": the bodies in a folder, from a sample of its files.
+  ipcMain.handle("cameras:probe", async (_e, folder: string) => {
+    if (!isAllowed(folder)) throw new Error("Folder not allowed");
+    return probeCameras(folder, exiftool);
   });
 
   const previewStats = () => ({ ...(previews?.stats() ?? { folder: "", bytes: 0, count: 0 }), paused: previewsPaused });
@@ -474,6 +531,8 @@ function registerIpc(): void {
     log(`scan: done in ${Date.now() - started} ms`, { files: out.records.length, syncs: out.syncs.length, errors: out.errors.length });
     for (const e of out.errors.slice(0, 50)) log("scan: could not read", e);
     records = new Map(out.records.map((r) => [r.id, r]));
+    // "My cameras" grows with every scan: new bodies are added to the profile.
+    void rememberCameras(out.records).catch((error: unknown) => log("profile: could not remember cameras", error));
     thumbnailer?.reset();
     thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, previews!, resizeViewer);
     thumbnailer.setPaused(previewsPaused);
@@ -527,6 +586,20 @@ function registerIpc(): void {
     if (!inside) throw new Error("Path not allowed");
     shell.showItemInFolder(target);
   });
+}
+
+/** Adds camera bodies seen in a scan to the profile's "My cameras" (nicknames are kept). */
+async function rememberCameras(records: ReadonlyArray<{ clock: string; cameraLabel: string }>): Promise<void> {
+  const settings = await loadSettings(settingsPath);
+  const known = new Set(settings.profile.cameras.map((c) => c.id));
+  let cameras = settings.profile.cameras;
+  for (const r of records) {
+    const id = r.clock.split(":").slice(0, -2).join(":");
+    if (!id || known.has(id) || !r.cameraLabel) continue;
+    known.add(id);
+    cameras = upsertItem<ProfileCamera>(cameras, { id, label: r.cameraLabel });
+  }
+  if (cameras !== settings.profile.cameras) await saveSettings(settingsPath, { ...settings, profile: { ...settings.profile, cameras } });
 }
 
 /**

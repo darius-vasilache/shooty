@@ -1,3 +1,4 @@
+import type { ShootyProfile } from "@shooty/core";
 import type { LatLon, LocalePreference, LogProfile, Report, SyncPoint, TimeBasis } from "@shooty/core";
 
 /** One person on the shoot, as set up on the first screen. */
@@ -143,6 +144,10 @@ export interface AppSettings {
   folders: Partial<Record<StorageName, string>>;
   /** The little pixel photographer on the first screen. */
   avatar: AvatarOptions;
+  /** Who you are and how you work, shared with the phone (see core/profile.ts). */
+  profile: ShootyProfile;
+  /** The first-start setup was done or skipped (Settings › General › Run setup again). */
+  onboarded: boolean;
 }
 
 /** The pixel character: palette indices and styles (see renderer/src/avatar.ts). */
@@ -288,6 +293,16 @@ export interface ShootyApi {
   appInfo(): Promise<AppInfo>;
   /** Restarts the app (to apply hardware acceleration). */
   relaunch(): Promise<void>;
+  /** Combines a profile from the other device with this one; returns the settings after. */
+  mergeProfile(profile: ShootyProfile): Promise<AppSettings>;
+  /** Saves the profile as a .shooty-profile file (to send to the phone). */
+  exportProfile(): Promise<boolean>;
+  /** Opens a .shooty-profile file or a phone report carrying one. */
+  importProfile(): Promise<ShootyProfile | null>;
+  /** QR codes in a picture (a camera frame), as text. */
+  readQr(png: Uint8Array): Promise<string[]>;
+  /** Camera bodies in a folder, from a sample of its files. */
+  probeCameras(folder: string): Promise<Array<{ id: string; label: string; files: number }>>;
   listProjects(): Promise<ProjectSummary[]>;
   /** Saves (creates or updates) a project; folders the app wasn't given are dropped. */
   saveProject(project: Project): Promise<void>;

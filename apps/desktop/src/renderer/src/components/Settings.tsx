@@ -5,6 +5,7 @@ import { formatBytes, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { usePrefs } from "../prefs";
 import { AvatarSettings } from "./AvatarSettings";
+import { SyncDialog } from "./SyncDialog";
 import { MapSettings } from "./MapSettings";
 import { SessionDefaultsSettings } from "./SessionDefaults";
 import { StorageSettings } from "./StorageSettings";
@@ -15,13 +16,14 @@ const TABS = ["general", "sessions", "maps", "advanced"] as const;
 type Tab = (typeof TABS)[number];
 
 /** The settings sheet: slides in from the right, Esc or the scrim closes it. */
-export function Settings({ open, onClose }: { open: boolean; onClose(): void }) {
+export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose(): void; onRunSetup(): void }) {
   const { t, preference, setPreference, intlLocale } = useI18n();
   const { motion, setMotion } = usePrefs();
   const ref = useDialog(open, onClose);
   const [version, setVersion] = useState("");
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [tab, setTab] = useState<Tab>("general");
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     void window.shooty.appInfo().then((i) => {
@@ -91,6 +93,16 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
             />
           </div>
         </section>
+
+              <section className="profile">
+                <h3 className="label">{t("settings.profile")}</h3>
+                <p className="meta settings-hint">{t("settings.profile.hint")}</p>
+                <div className="previews-actions">
+                  <TextAction onClick={onRunSetup}>{t("settings.profile.setup")} ›</TextAction>
+                  <TextAction onClick={() => setSyncing(true)}>{t("settings.profile.sync")} ›</TextAction>
+                </div>
+              </section>
+              {syncing && stored && <SyncDialog profile={stored.profile} onClose={() => setSyncing(false)} onMerged={setStored} />}
 
               <AvatarSettings avatar={stored?.avatar} onChange={(avatar) => void change({ avatar })} />
 

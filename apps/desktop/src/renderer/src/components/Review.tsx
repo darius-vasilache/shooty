@@ -4,6 +4,7 @@ import {
   formatLocalDate,
   isValidTemplate,
   KEEP_FILE_NAMES,
+  live,
   organize,
   renderFileName,
   renderPathTemplate,
@@ -14,6 +15,7 @@ import {
   type Plan,
   type PlanGroup,
   type Report,
+  type ShootyProfile,
   UNKNOWN_GROUP_ID,
 } from "@shooty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -50,16 +52,22 @@ interface Props {
   onSnapshot?(snapshot: ReviewSnapshot, places: number): void;
   /** Settings › Folders and names and grouping defaults. */
   defaults?: SessionDefaults;
+  /** Saved places and camera nicknames from the profile. */
+  profile?: ShootyProfile;
 }
 
-export function Review({ operators, scan: originalScan, onBack, onApply, initial, onSnapshot, defaults }: Props) {
+export function Review({ operators, scan: originalScan, onBack, onApply, initial, onSnapshot, defaults, profile }: Props) {
   const { t, locale, intlLocale } = useI18n();
   const [cameraOverrides, setCameraOverrides] = useState(() => new Map<string, SessionCamera>(initial?.cameraOverrides ?? []));
   const [addedCameras, setAddedCameras] = useState<SessionCamera[]>(initial?.addedCameras ?? []);
   const [cameraTargets, setCameraTargets] = useState<string[]>([]);
   const [newCameraName, setNewCameraName] = useState("");
   // Camera names and clock corrections typed during review, keyed by camera body.
-  const [cameraNames, setCameraNames] = useState<Record<string, string>>(initial?.cameraNames ?? {});
+  // Nicknames from "My cameras" first; names given in this session win.
+  const [cameraNames, setCameraNames] = useState<Record<string, string>>(() => ({
+    ...Object.fromEntries(live(profile?.cameras ?? []).flatMap((c) => (c.nickname?.trim() ? [[c.id, c.nickname.trim()]] : []))),
+    ...(initial?.cameraNames ?? {}),
+  }));
   const [clockFix, setClockFix] = useState<Record<string, number>>(initial?.clockFix ?? {});
   const [renaming, setRenaming] = useState<string | null>(null);
   const [fixingTime, setFixingTime] = useState<string | null>(null);
@@ -198,11 +206,17 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
         clockOffsets,
         options,
         locale,
-        places: userPlaces.flatMap((p) =>
-          p.position ? [{ id: p.id, name: p.name, origin: "manual" as const, lat: p.position.lat, lon: p.position.lon, radiusMeters: p.radiusMeters }] : [],
-        ),
+        places: [
+          ...userPlaces.flatMap((p) =>
+            p.position ? [{ id: p.id, name: p.name, origin: "manual" as const, lat: p.position.lat, lon: p.position.lon, radiusMeters: p.radiusMeters }] : [],
+          ),
+          // "My places" (studio, a venue you often shoot at) catch files like a phone's place.
+          ...live(profile?.places ?? []).flatMap((p) =>
+            p.lat !== undefined && p.lon !== undefined ? [{ id: `saved-${p.id}`, name: p.name, origin: "predefined" as const, lat: p.lat, lon: p.lon, radiusMeters: p.radiusMeters }] : [],
+          ),
+        ],
       }),
-    [operators, reports, scan, clockOffsets, options, locale, userPlaces],
+    [operators, reports, scan, clockOffsets, options, locale, userPlaces, profile],
   );
   // A user place's group: the plan's (it may have merged with a phone's place of the same name), or its own id.
   const userGroupIds = useMemo(() => new Map(userPlaces.map((p) => [plan.placeIds[p.id] ?? p.id, p])), [userPlaces, plan]);

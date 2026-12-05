@@ -555,6 +555,227 @@ button:disabled {
   margin-top: 10px;
 }
 
+/* First-start setup */
+.onboarding {
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.ob-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 56px var(--pad) 40px;
+}
+
+.ob-body {
+  max-width: 860px;
+  display: grid;
+  gap: 22px;
+  animation: rise 420ms var(--ease) both;
+}
+
+.ob-body > h2.display {
+  font-size: 44px;
+}
+
+.ob-welcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 56px;
+  min-height: 60vh;
+}
+
+.ob-welcome h1 {
+  font-size: 72px;
+  margin-bottom: 14px;
+}
+
+.ob-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+  margin-top: 28px;
+}
+
+.ob-field {
+  max-width: 520px;
+}
+
+.ob-body .avatar-settings {
+  max-width: 560px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+
+/* Big choices: a line each, the chosen one marked in red on the left. */
+.ob-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+}
+
+.ob-choices.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ob-choice {
+  display: grid;
+  gap: 6px;
+  padding: 18px 0 18px 18px;
+  text-align: left;
+  font: inherit;
+  color: var(--fg-2);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  box-shadow: inset 2px 0 0 transparent;
+  cursor: pointer;
+  transition: color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+
+.ob-choice .display {
+  font-size: 22px;
+}
+
+.ob-choice:hover {
+  color: var(--fg);
+}
+
+.ob-choice.on {
+  color: var(--fg);
+  box-shadow: inset 2px 0 0 var(--rec);
+}
+
+.ob-choice:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+
+.ob-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip.on {
+  color: var(--fg);
+  border-color: var(--rec);
+}
+
+.ob-list {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+}
+
+.ob-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ob-row:has(.ob-camera) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.ob-camera,
+.ob-place {
+  color: var(--fg);
+}
+
+.ob-summary {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.ob-foot {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 16px var(--pad);
+  border-top: 1px solid var(--line);
+}
+
+.ob-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.ob-dots i {
+  width: 8px;
+  height: 8px;
+  background: var(--line-strong);
+}
+
+.ob-dots i.on {
+  background: var(--rec);
+}
+
+.ob-sync {
+  color: var(--fg-2);
+}
+
+.ob-nav {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+/* Sync dialog */
+.modal.sync-modal {
+  width: min(560px, calc(100vw - 64px));
+}
+
+.sync {
+  display: grid;
+  gap: 18px;
+}
+
+.sync-send,
+.sync-receive {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.sync-qr {
+  display: block;
+  width: 300px;
+  height: 300px;
+  image-rendering: pixelated;
+  background: #fff;
+}
+
+.sync-video {
+  display: none;
+  width: 100%;
+  max-height: 280px;
+  background: #0d0d0d;
+  object-fit: cover;
+}
+
+.sync-video.on {
+  display: block;
+}
+
+.sync .good {
+  color: var(--fg);
+}
+
+.sync .bad {
+  color: var(--rec);
+}
+
 /* --------------------------------------------------------- controls */
 
 .btn {

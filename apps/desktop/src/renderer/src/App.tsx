@@ -1,7 +1,8 @@
-import type { Report } from "@shooty/core";
+import { live, type Report } from "@shooty/core";
 import { useEffect, useRef, useState } from "react";
-import type { ApplyRequest, ApplyResult, Progress, Project, ReviewSnapshot, ScanResult, SessionDefaults, UndoResult, AvatarOptions } from "../../shared/types";
+import type { ApplyRequest, ApplyResult, Progress, Project, ReviewSnapshot, ScanResult, SessionDefaults, UndoResult, AvatarOptions, AppSettings } from "../../shared/types";
 import { Crash } from "./components/Crash";
+import { Onboarding } from "./components/Onboarding";
 import { Done } from "./components/Done";
 import { Review } from "./components/Review";
 import { Settings } from "./components/Settings";
@@ -35,18 +36,27 @@ export function App() {
   // How new sessions start (Settings › Folders and names, grouping): read again when Settings closes.
   const [defaults, setDefaults] = useState<SessionDefaults | undefined>(undefined);
   const [avatar, setAvatar] = useState<AvatarOptions | undefined>(undefined);
+  // All settings, for the first-start setup and the profile (places, cameras, team).
+  const [appSettings, setAppSettings] = useState<AppSettings | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const takeSettings = (s: AppSettings) => {
+    setAppSettings(s);
+    setDefaults(s.defaults);
+    setAvatar(s.avatar);
+  };
   useEffect(() => {
-    if (!settingsOpen)
-      void window.shooty.getSettings().then((s) => {
-        setDefaults(s.defaults);
-        setAvatar(s.avatar);
-      });
+    if (!settingsOpen) void window.shooty.getSettings().then(takeSettings);
   }, [settingsOpen]);
+  const profile = appSettings?.profile;
 
   useEffect(() => window.shooty.onProgress(setProgress), []);
   useEffect(() => {
-    if (operators.length === 0) setOperators([{ id: crypto.randomUUID(), name: "", folders: [], reports: [] }]);
-  }, [operators.length]);
+    if (operators.length > 0 || !appSettings) return;
+    // A new session starts with the team from the profile (or just you, by your name).
+    const me = appSettings.profile.name?.trim() ?? "";
+    const team = appSettings.profile.work === "team" ? live(appSettings.profile.team).map((m) => m.name.trim()).filter((n) => n && n !== me) : [];
+    setOperators([me, ...team].filter((n, i) => i === 0 || n).map((name) => ({ id: crypto.randomUUID(), name, folders: [], reports: [] })));
+  }, [operators.length, appSettings]);
 
   const run = async (next: Screen, task: () => Promise<void>, fallback: Screen) => {
     setError(null);
@@ -196,7 +206,17 @@ export function App() {
         onRestart={() => setScreen("setup")}
       >
       <div className="screen">
-        {screen === "setup" && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} onOpenProject={(id) => void openProject(id)} avatar={avatar} />}
+        {screen === "setup" && appSettings && (!appSettings.onboarded || setupOpen) && (
+          <Onboarding
+            settings={appSettings}
+            onDone={(s) => {
+              takeSettings(s);
+              setSetupOpen(false);
+              setOperators([]);
+            }}
+          />
+        )}
+        {screen === "setup" && appSettings?.onboarded && !setupOpen && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} onOpenProject={(id) => void openProject(id)} avatar={avatar} />}
         {screen === "scanning" && <Working progress={progress} onCancel={cancelScan} title={t("desktop.scan.title")} />}
         {screen === "review" && scan && (
           <Review
@@ -205,6 +225,7 @@ export function App() {
             scan={scan}
             initial={project.current?.review}
             defaults={defaults}
+            profile={profile}
             onSnapshot={onSnapshot}
             onBack={() => setScreen("setup")}
             onApply={(r, g) => void apply(r, g)}
@@ -216,7 +237,15 @@ export function App() {
         )}
       </div>
       </Crash>
-      <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Settings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onRunSetup={() => {
+          setSettingsOpen(false);
+          setScreen("setup");
+          setSetupOpen(true);
+        }}
+      />
     </div>
   );
 }

@@ -144,3 +144,26 @@ export async function scan(
 
   return { records, syncs, errors };
 }
+
+/**
+ * The camera bodies in a folder (first-start setup: "read my cameras from a card"), from a
+ * sample of up to 200 files spread through it: enough to meet every body, quick even on a NAS.
+ */
+export async function probeCameras(folder: string, exiftool: ExifTool): Promise<Array<{ id: string; label: string; files: number }>> {
+  const listing = await listFolder(folder);
+  const files = listing.media;
+  const step = Math.max(1, Math.floor(files.length / 200));
+  const sample = files.filter((_, i) => i % step === 0).slice(0, 200);
+  const bodies = new Map<string, { id: string; label: string; files: number }>();
+  await mapLimit(sample, METADATA_CONCURRENCY, async (path) => {
+    try {
+      const camera = cameraIdentity((await exiftool.readRaw(path, ["-fast", "-n", "-Make", "-Model", "-DeviceModelName", "-SerialNumber", "-InternalSerialNumber", "-BodySerialNumber", "-CameraSerialNumber", "-DeviceSerialNo"])) as RawTags);
+      if (!camera.label) return;
+      const known = bodies.get(camera.key);
+      bodies.set(camera.key, { id: camera.key, label: camera.label, files: (known?.files ?? 0) + 1 });
+    } catch {
+      // Unreadable: not a camera we can name.
+    }
+  });
+  return [...bodies.values()].sort((a, b) => b.files - a.files);
+}

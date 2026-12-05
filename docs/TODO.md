@@ -32,6 +32,12 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Session name defaults to the root folder (past DCIM), editable.
 - [ ] File renaming from Settings › Folders and names, then "Undo the move" puts names back.
 
+**First-start setup and sync**
+- [ ] Settings › General › Run setup again: the steps fill from what's already there; "Start your first session" brings back the first screen with you (and the team).
+- [ ] Sync › Send shows a QR; Sync › Receive reads a code with the laptop's webcam (or a file / pasted code) and combines it.
+- [ ] Read the cameras on a card (step 3) on a real Canon card; nicknames show in the review's camera list.
+- [ ] A saved place (step 4, e.g. the studio) catches files shot there and names the place after it.
+
 **Settings and storage**
 - [ ] First start of the new version moves the old folders into `Shooty/` (Projects, Previews, Maps, Index, Logs, Chromium) without losing anything.
 - [ ] Settings › Advanced: move Previews to another drive and back.
@@ -246,6 +252,15 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Installer in the app's look: Windows sidebar and header artwork, a disk image background on macOS; one Windows installer for x64 and ARM.
 - [ ] Test the Windows update end to end with two real releases (e.g. v0.1.0-alpha.1 → alpha.2).
 - [ ] macOS: Developer ID + notarization, then a `zip` target so the Mac app updates itself too.
+
+## First-start setup and sync (same on phone and computer)
+
+- [x] Desktop: welcome (or "I already use Shooty elsewhere" → sync), you (name, language, character), how you work (alone / team + members), what you shoot (brands, cameras read from a card, nicknames), your places, where you edit (sets folder layout and file names), done. Skippable step by step; Settings › General › Run setup again. Existing installs aren't asked.
+- [x] The Shooty profile in `core` (zod schema, per-field timestamps, items with removal markers, order-free merge, QR text / file), shared with the phone app.
+- [x] Sync without account or server: show a QR, read one with the webcam, save / open a `.shooty-profile` file, paste the code; profile from a phone report too.
+- [x] The profile is used: new sessions start with you and the team; saved places catch files (and name the place); camera nicknames show in the review.
+- [ ] Phone app: the same steps and the same "Sync with the other device" (scan the computer's QR, show its own); put the profile in reports.
+- [ ] Settings › Sessions: edit "My places" and "My cameras" there too (now through Run setup again).
 
 ## Your character
 

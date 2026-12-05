@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { isLocale } from "@shooty/core";
 import { isAbsolute } from "node:path";
-import { fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES } from "@shooty/core";
+import { emptyProfile, fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES, parseProfile } from "@shooty/core";
 import { PREVIEW_LIMITS_GB, type AppSettings, type AvatarOptions, type SessionDefaults } from "../shared/types.js";
 
 export const DEFAULT_SESSION: SessionDefaults = {
@@ -39,6 +39,8 @@ const DEFAULTS: AppSettings = {
   defaults: DEFAULT_SESSION,
   folders: {},
   avatar: { skin: 1, hair: "short", hairColor: 1, top: 0, pants: 0, camera: "dslr", accessory: "none" },
+  profile: emptyProfile(),
+  onboarded: false,
 };
 
 /** Keeps only a well-formed character (indices within the palettes' sizes). */
@@ -58,9 +60,15 @@ function sanitizeAvatar(a: Partial<AvatarOptions> | undefined): AvatarOptions {
 }
 
 /** Read before the app is ready, for what must be decided at startup (hardware acceleration). */
+/**
+ * Settings saved by a version from before the first-start setup belong to someone already
+ * using the app: they aren't asked to set up again (it's in Settings when they want it).
+ */
+const existing = (raw: Partial<AppSettings>): Partial<AppSettings> => ("onboarded" in raw ? raw : { ...raw, onboarded: true });
+
 export function loadSettingsSync(path: string): AppSettings {
   try {
-    return sanitize({ ...DEFAULTS, ...(JSON.parse(readFileSync(path, "utf8")) as Partial<AppSettings>) });
+    return sanitize({ ...DEFAULTS, ...existing(JSON.parse(readFileSync(path, "utf8")) as Partial<AppSettings>) });
   } catch {
     return { ...DEFAULTS };
   }
@@ -69,7 +77,7 @@ export function loadSettingsSync(path: string): AppSettings {
 export async function loadSettings(path: string): Promise<AppSettings> {
   try {
     const raw = JSON.parse(await readFile(path, "utf8")) as Partial<AppSettings>;
-    return sanitize({ ...DEFAULTS, ...raw });
+    return sanitize({ ...DEFAULTS, ...existing(raw) });
   } catch {
     return { ...DEFAULTS };
   }
@@ -102,6 +110,8 @@ export function sanitize(settings: Partial<AppSettings>): AppSettings {
     defaults: sanitizeDefaults(settings.defaults),
     folders,
     avatar: sanitizeAvatar(settings.avatar),
+    profile: parseProfile(settings.profile) ?? emptyProfile(),
+    onboarded: settings.onboarded === true,
   };
 }
 

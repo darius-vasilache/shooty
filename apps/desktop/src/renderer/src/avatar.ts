@@ -206,21 +206,8 @@ export function drawAvatar(o: AvatarOptions, f: Frame): Pixel[] {
   return px;
 }
 
-/** A short code for the phone: "s1h0c1t0p0k0x0" → the same character there. */
-export function encodeAvatar(o: AvatarOptions): string {
-  return `s${o.skin}h${HAIR_STYLES.indexOf(o.hair)}c${o.hairColor}t${o.top}p${o.pants}k${CAMERAS.indexOf(o.camera)}x${ACCESSORIES.indexOf(o.accessory)}`;
-}
-
-export function decodeAvatar(code: string): AvatarOptions | null {
-  const m = /^s(\d)h(\d)c(\d)t(\d)p(\d)k(\d)x(\d)$/.exec(code.trim());
-  if (!m) return null;
-  const [s, h, c, t, p, k, x] = m.slice(1).map(Number) as [number, number, number, number, number, number, number];
-  const hair = HAIR_STYLES[h];
-  const camera = CAMERAS[k];
-  const accessory = ACCESSORIES[x];
-  if (!hair || !camera || !accessory || !SKINS[s] || !HAIR_COLORS[c] || !TOPS[t] || !PANTS[p]) return null;
-  return { skin: s, hair, hairColor: c, top: t, pants: p, camera, accessory };
-}
+/** The phone code lives in core (it's part of the profile both devices share). */
+export { decodeAvatar, encodeAvatar } from "@shooty/core";
 
 export function randomAvatar(): AvatarOptions {
   const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
