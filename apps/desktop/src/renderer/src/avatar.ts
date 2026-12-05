@@ -56,246 +56,363 @@ function shade(hex: string, amount: number): string {
   return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => c(v).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Every pixel of one pose, back to front. Rows may go above 0 (up to -AVATAR_TOP) when jumping. */
-export function drawAvatar(o: AvatarOptions, pose: Partial<Pose> = {}): Pixel[] {
-  const p: Pose = { ...REST, ...pose };
-  const px: Pixel[] = [];
-  const rect = (x: number, y: number, w: number, h: number, color: string, dy = 0) => {
-    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) px.push([x + i, y + j + dy, color]);
-  };
-  const dot = (x: number, y: number, color: string, dy = 0) => px.push([x, y + dy, color]);
+// ----------------------------------------------------------------------------- parts
 
+/**
+ * Key colours: parts are drawn with these, and each character's own colours replace them.
+ * An artist redrawing a part keeps to these exact values for anything that takes the
+ * character's colours; any other colour stays as drawn. See docs/CHARACTER.md.
+ */
+export const KEY = {
+  skin: "#ff00ff",
+  skinShade: "#cc00cc",
+  skinDeep: "#990099",
+  hair: "#00ff00",
+  hairLight: "#99ff99",
+  top: "#0000ff",
+  topShade: "#0000aa",
+  topDeep: "#000066",
+  pants: "#ffff00",
+  pantsShade: "#aaaa00",
+  pantsLight: "#ffff99",
+  pantsLighter: "#ffffcc",
+  /** The lens glass: lights up white on the shutter. */
+  glass: "#00ffff",
+  /** The red recording light: off shows the camera body. */
+  rec: "#ff8000",
+} as const;
+
+const INK = "#141414";
+
+type Draw = { rect(x: number, y: number, w: number, h: number, color: string): void; dot(x: number, y: number, color: string): void };
+
+function part(build: (d: Draw) => void): Pixel[] {
+  const px: Pixel[] = [];
+  build({
+    rect: (x, y, w, h, color) => {
+      for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) px.push([x + i, y + j, color]);
+    },
+    dot: (x, y, color) => px.push([x, y, color]),
+  });
+  return px;
+}
+
+const CAMERA_Y = { chest: 19, eye: 10, low: 21 } as const;
+type CameraPosition = keyof typeof CAMERA_Y;
+
+function cameraPart(type: (typeof CAMERAS)[number], at: CameraPosition): Pixel[] {
+  const ax = 8;
+  const ay = CAMERA_Y[at];
+  return part(({ rect, dot }) => {
+    switch (type) {
+      case "dslr":
+        rect(ax, ay, 8, 4, "#2a2a2a");
+        rect(ax + 2, ay - 1, 3, 1, "#2a2a2a");
+        dot(ax, ay, "#555555");
+        rect(ax + 2, ay + 1, 4, 3, "#444444");
+        rect(ax + 3, ay + 2, 2, 1, KEY.glass);
+        dot(ax + 7, ay, KEY.rec);
+        break;
+      case "cinema":
+        rect(ax + 1, ay - 4, 6, 1, "#3a3a3a");
+        dot(ax + 1, ay - 3, "#3a3a3a");
+        dot(ax + 6, ay - 3, "#3a3a3a");
+        rect(ax - 1, ay - 1, 10, 5, "#2a2a2a");
+        rect(ax + 3, ay, 4, 4, "#444444");
+        rect(ax + 4, ay + 1, 2, 2, KEY.glass);
+        dot(ax + 8, ay - 1, KEY.rec);
+        break;
+      case "phone":
+        rect(ax + 1, ay - 1, 6, 5, "#1c1c1c");
+        rect(ax + 2, ay, 2, 2, "#3a3a3a");
+        dot(ax + 2, ay, KEY.glass);
+        dot(ax + 5, ay, KEY.rec);
+        break;
+    }
+  });
+}
+
+/**
+ * Every part, by file name (docs/CHARACTER.md lists them). Drawn at rest, in the full
+ * 24 × 30 frame: the code moves them for breathing and jumps.
+ */
+export const PARTS: Record<string, Pixel[]> = {
+  "legs-stand": part(({ rect }) => {
+    rect(8, 24, 3, 4, KEY.pants);
+    rect(7, 28, 4, 1, "#3a3a3a");
+    rect(13, 24, 3, 4, KEY.pants);
+    rect(13, 28, 4, 1, "#3a3a3a");
+    rect(10, 24, 1, 4, KEY.pantsShade);
+  }),
+  "legs-stepL": part(({ rect }) => {
+    rect(8, 24, 3, 3, KEY.pants);
+    rect(7, 27, 4, 1, "#3a3a3a");
+    rect(13, 24, 3, 4, KEY.pants);
+    rect(13, 28, 4, 1, "#3a3a3a");
+    rect(10, 24, 1, 3, KEY.pantsShade);
+  }),
+  "legs-stepR": part(({ rect }) => {
+    rect(8, 24, 3, 4, KEY.pants);
+    rect(7, 28, 4, 1, "#3a3a3a");
+    rect(13, 24, 3, 3, KEY.pants);
+    rect(13, 27, 4, 1, "#3a3a3a");
+    rect(10, 24, 1, 4, KEY.pantsShade);
+  }),
+  "hair-long-back": part(({ rect }) => {
+    rect(6, 9, 1, 10, KEY.hair);
+    rect(17, 9, 1, 10, KEY.hair);
+  }),
+  torso: part(({ rect }) => {
+    rect(7, 17, 10, 7, KEY.top);
+    rect(16, 17, 1, 7, KEY.topShade);
+    rect(11, 17, 2, 1, KEY.skinShade);
+    rect(11, 16, 2, 1, KEY.skinShade);
+  }),
+  "arms-hold-back": part(({ rect }) => {
+    rect(6, 18, 1, 4, KEY.top);
+    rect(17, 18, 1, 4, KEY.topShade);
+  }),
+  "arms-low-back": part(({ rect }) => {
+    rect(6, 18, 1, 5, KEY.top);
+    rect(17, 18, 1, 5, KEY.topShade);
+  }),
+  "arms-wave-back": part(({ rect }) => rect(6, 18, 1, 4, KEY.top)),
+  head: part(({ rect, dot }) => {
+    rect(7, 7, 10, 9, KEY.skin);
+    rect(16, 8, 1, 7, KEY.skinShade);
+    dot(8, 13, KEY.skinShade);
+    dot(15, 13, KEY.skinShade);
+  }),
+  "eyes-open": part(({ rect, dot }) => {
+    for (const x of [9, 14]) {
+      rect(x, 11, 1, 2, INK);
+      dot(x, 11, "#3a3a3a");
+    }
+  }),
+  "eyes-left": part(({ rect, dot }) => {
+    for (const x of [8, 13]) {
+      rect(x, 11, 1, 2, INK);
+      dot(x, 11, "#3a3a3a");
+    }
+  }),
+  "eyes-right": part(({ rect, dot }) => {
+    for (const x of [10, 15]) {
+      rect(x, 11, 1, 2, INK);
+      dot(x, 11, "#3a3a3a");
+    }
+  }),
+  "eyes-down": part(({ rect, dot }) => {
+    for (const x of [9, 14]) {
+      rect(x, 12, 1, 2, INK);
+      dot(x, 12, "#3a3a3a");
+    }
+  }),
+  "eyes-closed": part(({ dot }) => {
+    dot(9, 12, INK);
+    dot(14, 12, INK);
+  }),
+  "eyes-happy": part(({ dot }) => {
+    for (const x of [8, 13]) {
+      dot(x, 12, INK);
+      dot(x + 1, 11, INK);
+      dot(x + 2, 12, INK);
+    }
+  }),
+  "mouth-neutral": part(({ rect }) => rect(11, 14, 2, 1, KEY.skinShade)),
+  "mouth-smile": part(({ rect, dot }) => {
+    dot(10, 14, KEY.skinDeep);
+    dot(13, 14, KEY.skinDeep);
+    rect(11, 15, 2, 1, KEY.skinDeep);
+  }),
+  "mouth-open": part(({ rect }) => rect(11, 14, 2, 2, "#5a2a2a")),
+  "hair-short": part(({ rect }) => {
+    rect(7, 5, 10, 3, KEY.hair);
+    rect(6, 7, 1, 4, KEY.hair);
+    rect(17, 7, 1, 4, KEY.hair);
+    rect(7, 8, 3, 1, KEY.hair);
+    rect(14, 8, 3, 1, KEY.hair);
+  }),
+  "hair-long": part(({ rect }) => {
+    rect(7, 5, 10, 3, KEY.hair);
+    rect(6, 7, 1, 4, KEY.hair);
+    rect(17, 7, 1, 4, KEY.hair);
+    rect(7, 8, 3, 1, KEY.hair);
+    rect(14, 8, 3, 1, KEY.hair);
+  }),
+  "hair-bun": part(({ rect }) => {
+    rect(10, 2, 4, 3, KEY.hair);
+    rect(7, 5, 10, 3, KEY.hair);
+    rect(6, 7, 1, 3, KEY.hair);
+    rect(17, 7, 1, 3, KEY.hair);
+    rect(7, 8, 3, 1, KEY.hair);
+    rect(14, 8, 3, 1, KEY.hair);
+  }),
+  "hair-curly": part(({ rect, dot }) => {
+    for (const x of [8, 10, 12, 14]) dot(x, 4, KEY.hair);
+    rect(7, 5, 10, 1, KEY.hair);
+    rect(6, 6, 12, 2, KEY.hair);
+    rect(6, 8, 1, 3, KEY.hair);
+    rect(17, 8, 1, 3, KEY.hair);
+    for (let x = 7; x <= 16; x += 2) dot(x, 8, KEY.hair);
+  }),
+  "hair-buzz": part(({ rect }) => rect(7, 6, 10, 2, KEY.hairLight)),
+  "acc-cap": part(({ rect, dot }) => {
+    rect(7, 4, 10, 3, KEY.top);
+    rect(16, 4, 1, 3, KEY.topShade);
+    rect(6, 7, 12, 1, KEY.topDeep);
+    dot(11, 3, KEY.top);
+    dot(12, 3, KEY.top);
+  }),
+  "acc-beanie": part(({ rect }) => {
+    rect(7, 4, 10, 4, KEY.pantsLight);
+    rect(7, 7, 10, 1, KEY.pantsLighter);
+    rect(11, 2, 2, 2, KEY.pantsLighter);
+  }),
+  "acc-glasses": part(({ rect }) => {
+    for (const x0 of [8, 13]) {
+      rect(x0, 10, 3, 1, "#b8b8b8");
+      rect(x0, 13, 3, 1, "#b8b8b8");
+      rect(x0, 11, 1, 2, "#b8b8b8");
+      rect(x0 + 2, 11, 1, 2, "#b8b8b8");
+    }
+    rect(11, 11, 2, 1, "#b8b8b8");
+  }),
+  "acc-headphones": part(({ rect, dot }) => {
+    rect(7, 3, 10, 1, "#3a3a3a");
+    dot(6, 4, "#3a3a3a");
+    dot(17, 4, "#3a3a3a");
+    rect(5, 9, 2, 4, "#2a2a2a");
+    rect(17, 9, 2, 4, "#2a2a2a");
+    dot(5, 10, KEY.top);
+    dot(18, 10, KEY.top);
+  }),
+  ...Object.fromEntries(CAMERAS.flatMap((type) => (Object.keys(CAMERA_Y) as CameraPosition[]).map((at) => [`camera-${type}-${at}`, cameraPart(type, at)]))),
+  "arms-hold-front": part(({ rect }) => {
+    rect(7, 21, 1, 2, KEY.skin);
+    rect(16, 21, 1, 2, KEY.skin);
+  }),
+  "arms-low-front": part(({ rect }) => {
+    rect(7, 23, 1, 2, KEY.skin);
+    rect(16, 23, 1, 2, KEY.skin);
+  }),
+  "arms-raise-front": part(({ rect }) => {
+    rect(6, 14, 1, 5, KEY.top);
+    rect(17, 14, 1, 5, KEY.topShade);
+    rect(7, 12, 1, 2, KEY.skin);
+    rect(16, 12, 1, 2, KEY.skin);
+  }),
+  "arms-cheer-front": part(({ rect }) => {
+    rect(5, 11, 1, 7, KEY.top);
+    rect(18, 11, 1, 7, KEY.topShade);
+    rect(5, 9, 1, 2, KEY.skin);
+    rect(18, 9, 1, 2, KEY.skin);
+  }),
+  "arms-wave1-front": part(({ rect, dot }) => {
+    rect(7, 21, 1, 2, KEY.skin);
+    rect(17, 13, 1, 5, KEY.topShade);
+    rect(17, 11, 1, 2, KEY.skin);
+    dot(18, 11, KEY.skin);
+  }),
+  "arms-wave2-front": part(({ rect, dot }) => {
+    rect(7, 21, 1, 2, KEY.skin);
+    rect(18, 13, 1, 5, KEY.topShade);
+    rect(18, 11, 1, 2, KEY.skin);
+    dot(19, 11, KEY.skin);
+  }),
+  ...Object.fromEntries(
+    (Object.keys(CAMERA_Y) as CameraPosition[]).map((at) => [
+      `flash-${at}`,
+      part(({ dot }) => {
+        const fy = CAMERA_Y[at] - 3;
+        for (const [x, y] of [
+          [0, 1],
+          [1, 0],
+          [2, -1],
+          [0, -1],
+          [2, 1],
+          [1, 2],
+          [3, 0],
+          [-1, 0],
+        ] as const)
+          dot(19 + x, fy + y, "#ffffff");
+      }),
+    ]),
+  ),
+  ...Object.fromEntries(
+    [
+      [18, 5, 3],
+      [18, 0, 4],
+      [20, -5, 4],
+    ].map(([x, y, size], i) => [
+      `z-${i + 1}`,
+      part(({ rect, dot }) => {
+        rect(x!, y!, size!, 1, "#8c8c8c");
+        rect(x!, y! + size! - 1, size!, 1, "#8c8c8c");
+        for (let k = 1; k < size! - 1; k++) dot(x! + size! - 1 - k, y! + k, "#8c8c8c");
+      }),
+    ]),
+  ),
+};
+
+/** Parts redrawn by an artist (PNG files), used instead of the ones drawn here. */
+let drawn: Record<string, Pixel[]> = {};
+export function useDrawnParts(parts: Record<string, Pixel[]>): void {
+  drawn = parts;
+}
+const partOf = (name: string): Pixel[] => drawn[name] ?? PARTS[name] ?? [];
+
+/** The parts of a pose, back to front, with how far each moves: "body" parts breathe and jump, "legs" only jump. */
+export function partsFor(o: AvatarOptions, p: Pose): Array<[name: string, moves: "body" | "legs" | "none"]> {
+  const camAt: CameraPosition = p.arms === "raise" ? "eye" : p.arms === "low" ? "low" : "chest";
+  const armsBack = p.arms === "hold" ? "arms-hold-back" : p.arms === "low" ? "arms-low-back" : p.arms === "wave1" || p.arms === "wave2" ? "arms-wave-back" : null;
+  const list: Array<[string, "body" | "legs" | "none"]> = [[`legs-${p.legs}`, "legs"]];
+  if (o.hair === "long") list.push(["hair-long-back", "body"]);
+  list.push(["torso", "body"]);
+  if (armsBack) list.push([armsBack, "body"]);
+  list.push(["head", "body"], [`eyes-${p.eyes}`, "body"], [`mouth-${p.mouth}`, "body"]);
+  list.push([`hair-${o.hair}`, "body"]);
+  if (o.accessory !== "none") list.push([`acc-${o.accessory}`, "body"]);
+  list.push([`camera-${o.camera}-${camAt}`, "body"], [`arms-${p.arms}-front`, "body"]);
+  if (p.flash) list.push([`flash-${camAt}`, "body"]);
+  for (let i = 0; i <= p.z && i < 3; i++) list.push([`z-${i + 1}`, "none"]);
+  return list;
+}
+
+/** Key colour → this character's colour. */
+function palette(o: AvatarOptions, p: Pose): Record<string, string> {
   const skin = SKINS[o.skin] ?? SKINS[1];
   const hair = HAIR_COLORS[o.hairColor] ?? HAIR_COLORS[1];
   const top = TOPS[o.top] ?? TOPS[0];
   const pants = PANTS[o.pants] ?? PANTS[0];
-  const legs = -p.lift;
-  const b = p.body - p.lift;
+  return {
+    [KEY.skin]: skin,
+    [KEY.skinShade]: shade(skin, 0.86),
+    [KEY.skinDeep]: shade(skin, 0.7),
+    [KEY.hair]: hair,
+    [KEY.hairLight]: shade(hair, 1.15),
+    [KEY.top]: top,
+    [KEY.topShade]: shade(top, 0.78),
+    [KEY.topDeep]: shade(top, 0.7),
+    [KEY.pants]: pants,
+    [KEY.pantsShade]: shade(pants, 0.8),
+    [KEY.pantsLight]: shade(pants, 1.25),
+    [KEY.pantsLighter]: shade(pants, 1.55),
+    [KEY.glass]: p.flash ? "#ffffff" : "#6f8fbf",
+    [KEY.rec]: p.rec ? "#ff453a" : o.camera === "phone" ? "#1c1c1c" : "#2a2a2a",
+  };
+}
 
-  // Shadow on the ground: smaller the higher the jump.
+/** Every pixel of one pose, back to front. Rows may go above 0 (up to -AVATAR_TOP) when jumping. */
+export function drawAvatar(o: AvatarOptions, pose: Partial<Pose> = {}): Pixel[] {
+  const p: Pose = { ...REST, ...pose };
+  const colors = palette(o, p);
+  const px: Pixel[] = [];
+  // The shadow stays on the ground and shrinks with the jump.
   const shadow = Math.max(4, 10 - p.lift * 2);
-  rect(12 - shadow / 2, 29, shadow, 1, "#141414");
-
-  // Legs: a step lifts one foot a pixel.
-  const leg = (x: number, up: boolean) => {
-    rect(x, 24, 3, up ? 3 : 4, pants, legs);
-    rect(x - (x < 12 ? 1 : 0), up ? 27 : 28, 4, 1, "#3a3a3a", legs);
-  };
-  leg(8, p.legs === "stepL");
-  leg(13, p.legs === "stepR");
-  rect(10, 24, 1, p.legs === "stepL" ? 3 : 4, shade(pants, 0.8), legs);
-
-  if (o.hair === "long") {
-    rect(6, 9, 1, 10, hair, b);
-    rect(17, 9, 1, 10, hair, b);
-  }
-
-  // Torso.
-  rect(7, 17, 10, 7, top, b);
-  rect(16, 17, 1, 7, shade(top, 0.78), b);
-  rect(11, 17, 2, 1, shade(skin, 0.85), b);
-  rect(11, 16, 2, 1, shade(skin, 0.85), b);
-
-  // Arms that stay low are drawn behind the camera; raised ones after it (below).
-  const sleeveL = top;
-  const sleeveR = shade(top, 0.78);
-  if (p.arms === "hold" || p.arms === "low") {
-    rect(6, 18, 1, p.arms === "low" ? 5 : 4, sleeveL, b);
-    rect(17, 18, 1, p.arms === "low" ? 5 : 4, sleeveR, b);
-  }
-  if (p.arms === "wave1" || p.arms === "wave2") rect(6, 18, 1, 4, sleeveL, b);
-
-  // Head and face.
-  rect(7, 7, 10, 9, skin, b);
-  rect(16, 8, 1, 7, shade(skin, 0.88), b);
-  dot(8, 13, shade(skin, 0.86), b);
-  dot(15, 13, shade(skin, 0.86), b);
-  const ink = "#141414";
-  switch (p.eyes) {
-    case "closed":
-      dot(9, 12, ink, b);
-      dot(14, 12, ink, b);
-      break;
-    case "happy":
-      for (const x of [8, 13]) {
-        dot(x, 12, ink, b);
-        dot(x + 1, 11, ink, b);
-        dot(x + 2, 12, ink, b);
-      }
-      break;
-    default: {
-      const dx = p.eyes === "left" ? -1 : p.eyes === "right" ? 1 : 0;
-      const dy = p.eyes === "down" ? 1 : 0;
-      for (const x of [9 + dx, 14 + dx]) {
-        rect(x, 11 + dy, 1, 2, ink, b);
-        dot(x, 11 + dy, "#3a3a3a", b);
-      }
-    }
-  }
-  if (p.mouth === "smile") {
-    dot(10, 14, shade(skin, 0.7), b);
-    dot(13, 14, shade(skin, 0.7), b);
-    rect(11, 15, 2, 1, shade(skin, 0.7), b);
-  } else if (p.mouth === "open") rect(11, 14, 2, 2, "#5a2a2a", b);
-  else rect(11, 14, 2, 1, shade(skin, 0.82), b);
-
-  // Hair.
-  const fringe = () => {
-    rect(7, 8, 3, 1, hair, b);
-    rect(14, 8, 3, 1, hair, b);
-  };
-  switch (o.hair) {
-    case "short":
-    case "long":
-      rect(7, 5, 10, 3, hair, b);
-      rect(6, 7, 1, 4, hair, b);
-      rect(17, 7, 1, 4, hair, b);
-      fringe();
-      break;
-    case "bun":
-      rect(10, 2, 4, 3, hair, b);
-      rect(7, 5, 10, 3, hair, b);
-      rect(6, 7, 1, 3, hair, b);
-      rect(17, 7, 1, 3, hair, b);
-      fringe();
-      break;
-    case "curly":
-      for (const x of [8, 10, 12, 14]) dot(x, 4, hair, b);
-      rect(7, 5, 10, 1, hair, b);
-      rect(6, 6, 12, 2, hair, b);
-      rect(6, 8, 1, 3, hair, b);
-      rect(17, 8, 1, 3, hair, b);
-      for (let x = 7; x <= 16; x += 2) dot(x, 8, hair, b);
-      break;
-    case "buzz":
-      rect(7, 6, 10, 2, shade(hair, 1.15), b);
-      break;
-  }
-
-  // Accessory.
-  switch (o.accessory) {
-    case "cap":
-      rect(7, 4, 10, 3, top, b);
-      rect(16, 4, 1, 3, shade(top, 0.78), b);
-      rect(6, 7, 12, 1, shade(top, 0.7), b);
-      dot(11, 3, top, b);
-      dot(12, 3, top, b);
-      break;
-    case "beanie":
-      rect(7, 4, 10, 4, shade(pants, 1.25), b);
-      rect(7, 7, 10, 1, shade(pants, 1.5), b);
-      rect(11, 2, 2, 2, shade(pants, 1.6), b);
-      break;
-    case "glasses":
-      for (const x0 of [8, 13]) {
-        rect(x0, 10, 3, 1, "#b8b8b8", b);
-        rect(x0, 13, 3, 1, "#b8b8b8", b);
-        rect(x0, 11, 1, 2, "#b8b8b8", b);
-        rect(x0 + 2, 11, 1, 2, "#b8b8b8", b);
-      }
-      rect(11, 11, 2, 1, "#b8b8b8", b);
-      break;
-    case "headphones":
-      rect(7, 3, 10, 1, "#3a3a3a", b);
-      dot(6, 4, "#3a3a3a", b);
-      dot(17, 4, "#3a3a3a", b);
-      rect(5, 9, 2, 4, "#2a2a2a", b);
-      rect(17, 9, 2, 4, "#2a2a2a", b);
-      dot(5, 10, top, b);
-      dot(18, 10, top, b);
-      break;
-  }
-
-  // The camera: at the chest, raised to the eye, or lowered to look at its screen.
-  const ay = p.arms === "raise" ? 10 : p.arms === "low" ? 21 : 19;
-  const ax = 8;
-  const glass = p.flash ? "#ffffff" : "#6f8fbf";
-  switch (o.camera) {
-    case "dslr":
-      rect(ax, ay, 8, 4, "#2a2a2a", b);
-      rect(ax + 2, ay - 1, 3, 1, "#2a2a2a", b);
-      dot(ax, ay, "#555555", b);
-      rect(ax + 2, ay + 1, 4, 3, "#444444", b);
-      rect(ax + 3, ay + 2, 2, 1, glass, b);
-      if (p.rec) dot(ax + 7, ay, "#ff453a", b);
-      break;
-    case "cinema":
-      rect(ax + 1, ay - 4, 6, 1, "#3a3a3a", b);
-      dot(ax + 1, ay - 3, "#3a3a3a", b);
-      dot(ax + 6, ay - 3, "#3a3a3a", b);
-      rect(ax - 1, ay - 1, 10, 5, "#2a2a2a", b);
-      rect(ax + 3, ay, 4, 4, "#444444", b);
-      rect(ax + 4, ay + 1, 2, 2, glass, b);
-      if (p.rec) dot(ax + 8, ay - 1, "#ff453a", b);
-      break;
-    case "phone":
-      rect(ax + 1, ay - 1, 6, 5, "#1c1c1c", b);
-      rect(ax + 2, ay, 2, 2, "#3a3a3a", b);
-      dot(ax + 2, ay, p.flash ? "#ffffff" : "#555555", b);
-      if (p.rec) dot(ax + 5, ay, "#ff453a", b);
-      break;
-  }
-
-  // Hands and raised arms, in front.
-  switch (p.arms) {
-    case "hold":
-    case "low":
-      rect(7, ay + 2, 1, 2, skin, b);
-      rect(16, ay + 2, 1, 2, skin, b);
-      break;
-    case "raise":
-      rect(6, 14, 1, 5, sleeveL, b);
-      rect(17, 14, 1, 5, sleeveR, b);
-      rect(7, 12, 1, 2, skin, b);
-      rect(16, 12, 1, 2, skin, b);
-      break;
-    case "cheer":
-      rect(5, 11, 1, 7, sleeveL, b);
-      rect(18, 11, 1, 7, sleeveR, b);
-      rect(5, 9, 1, 2, skin, b);
-      rect(18, 9, 1, 2, skin, b);
-      break;
-    case "wave1":
-    case "wave2": {
-      rect(7, ay + 2, 1, 2, skin, b);
-      const out = p.arms === "wave2" ? 1 : 0;
-      rect(17 + out, 13, 1, 5, sleeveR, b);
-      rect(17 + out, 11, 1, 2, skin, b);
-      dot(18 + out, 11, skin, b);
-      break;
-    }
-  }
-
-  // Flash: a short burst of light off the camera's top corner.
-  if (p.flash) {
-    const fx = 19;
-    const fy = ay - 3;
-    for (const [x, y] of [
-      [0, 1],
-      [1, 0],
-      [2, -1],
-      [0, -1],
-      [2, 1],
-      [1, 2],
-      [3, 0],
-      [-1, 0],
-    ] as const)
-      dot(fx + x, fy + y, "#ffffff", b);
-  }
-
-  // Sleeping: little "z"s drifting up and to the right.
-  if (p.z >= 0) {
-    // Big enough for the diagonal to read as a "z" (4 px), growing as they rise.
-    const zs: Array<[number, number, number]> = [
-      [18, 5, 3],
-      [18, 0, 4],
-      [20, -5, 4],
-    ];
-    zs.slice(0, p.z + 1).forEach(([x, y, size]) => {
-      rect(x, y, size, 1, "#8c8c8c");
-      rect(x, y + size - 1, size, 1, "#8c8c8c");
-      for (let i = 1; i < size - 1; i++) dot(x + size - 1 - i, y + i, "#8c8c8c");
-    });
+  for (let i = 0; i < shadow; i++) px.push([12 - shadow / 2 + i, 29, "#141414"]);
+  for (const [name, moves] of partsFor(o, p)) {
+    const dy = moves === "body" ? p.body - p.lift : moves === "legs" ? -p.lift : 0;
+    for (const [x, y, c] of partOf(name)) px.push([x, y + dy, colors[c] ?? c]);
   }
   return px;
 }

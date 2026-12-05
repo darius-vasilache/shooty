@@ -16,7 +16,8 @@
     "dist:mac": "electron-vite build && electron-builder --mac --publish never",
     "dist:win": "electron-vite build && electron-builder --win --publish never",
     "demo": "node scripts/make-demo.mjs",
-    "electron:ensure": "node -e \"require('electron')\""
+    "electron:ensure": "node -e \"require('electron')\"",
+    "character:export": "vitest run --config scripts/character.vitest.config.ts"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^2.0.5",
