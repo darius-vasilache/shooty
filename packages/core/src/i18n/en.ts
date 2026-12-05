@@ -674,4 +674,7 @@ export const en = {
   "phone.session.menu": "Menu (recording goes on)",
   "phone.session.back": "Back to recording",
   "phone.preset.share": "Share this event type",
+  "phone.report.rename": "Rename",
+  "phone.report.deleteAsk": "Delete this report from the phone? Send it first if the computer doesn't have it.",
+  "phone.report.holdHint": "hold for more",
 } as const satisfies Catalog;

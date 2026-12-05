@@ -325,6 +325,8 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Lists dismiss the keyboard by dragging (interactive, like WhatsApp) in the menus, setup and editor.
 - [ ] Sync event types between phone and computer.
 
+- [x] Pages slide side by side while swiping (a horizontal pager, like posts); Cameras moved from its own tab into You; reports have a Send button of their own and a hold menu (Send, Rename, Delete).
+
 ### Next for the phone (asked by the owner on 2026-12-05, not done yet)
 - [ ] **Read the timecode / clock from the camera's screen** with the phone camera (OCR) as a second way to sync a camera (report `syncs` already has `method: "ocr"` with `displayed: clock | timecode`). Use the device's text recognition (iOS Vision / Android ML Kit) through an Expo module.
 - [ ] **Backup and export settings** like the desktop (profile, event types, the phone's reports): one file out, one file in.

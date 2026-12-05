@@ -26,7 +26,7 @@ import { ThemeProvider } from "./brand/Theme";
 import { themeFor } from "./brand/themes";
 import { I18nProvider } from "./i18n";
 import { Crash } from "./Crash";
-import { fileUri } from "./files";
+import { fileUri, removeText } from "./files";
 import { builtInPresets, createTranslator, resolveLocale } from "@shooty/core";
 import { allPresets } from "./presets";
 import { PresetEditor } from "./screens/PresetEditor";
@@ -236,6 +236,11 @@ export default function App() {
             onSetup={() => setScreen("setup")}
             presets={presets}
             recording={!!state.session}
+            onRenameReport={(file, name) => update((s) => ({ ...s, reports: s.reports.map((r) => (r.file === file ? { ...r, name } : r)) }))}
+            onDeleteReport={(file) => {
+              removeText(file);
+              update((s) => ({ ...s, reports: s.reports.filter((r) => r.file !== file) }));
+            }}
             onBackToSession={() => setScreen("session")}
             onEditPreset={(p) => {
               setEditing(

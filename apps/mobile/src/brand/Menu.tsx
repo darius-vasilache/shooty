@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Icon, type IconName } from "./Icon";
 import { cased, useBrand } from "./Theme";
 import type { BrandTheme } from "./themes";
@@ -25,29 +25,49 @@ import { paginate, type Item, type MenuPage } from "./types";
 export function Menu({ pages, initial }: { pages: MenuPage[]; initial?: MenuPage["key"] }) {
   const theme = useBrand();
   const c = theme.color;
+  const { width } = useWindowDimensions();
   const [tab, setTab] = useState(Math.max(0, pages.findIndex((p) => p.key === initial)));
   const [sub, setSub] = useState(0);
+  const [cursor, setCursor] = useState<string | null>(null);
   const page = pages[tab] ?? pages[0]!;
-  const { subs, items, at, setCursor } = usePaged(theme, page, sub);
+  const subs = useMemo(() => paginate(page.items, PER_PAGE), [page]);
   const shown = Math.min(sub, subs.length - 1);
+  const at = cursorOf(subs[shown] ?? [], cursor);
+  const pager = useRef<{ scrollTo(o: { x: number; animated?: boolean }): void } | null>(null);
   const go = (i: number) => {
     setTab(i);
     setSub(0);
+  };
+  const toSub = (i: number) => {
+    setSub(i);
+    pager.current?.scrollTo({ x: i * width, animated: true });
   };
   const help = helpOf(at);
   const id = theme.id;
   return (
     <View style={[styles.flex, { backgroundColor: c.bg }]}>
-      <Header theme={theme} title={page.title} count={subs.length} shown={shown} setSub={setSub} />
-      {/* Swipe left / right to change page (thumb-friendly), as well as the numbers on top. */}
+      <Header theme={theme} title={page.title} count={subs.length} shown={shown} setSub={toSub} />
+      {/* The pages side by side, like swiping between posts: you see both while you drag. */}
       <ScrollView
+        key={page.key}
+        ref={pager as never}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
         style={styles.flex}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={id === "shooty" ? styles.shootyList : id === "nikon" ? styles.nikonList : styles.list}
-        {...swipe((d) => setSub(Math.max(0, Math.min(subs.length - 1, shown + d))))}
+        onMomentumScrollEnd={(e) => setSub(Math.round(e.nativeEvent.contentOffset.x / width))}
       >
-        <Items items={items} at={at} setCursor={setCursor} numbered={id === "sony"} />
+        {subs.map((items, i) => (
+          <ScrollView
+            key={i}
+            style={{ width }}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={id === "shooty" ? styles.shootyList : id === "nikon" ? styles.nikonList : styles.list}
+          >
+            <Items items={items} at={i === shown ? at : cursorOf(items, null)} setCursor={setCursor} numbered={id === "sony"} />
+          </ScrollView>
+        ))}
       </ScrollView>
       {/* The help line for the row under the cursor (cameras put it at the bottom). */}
       {help && id !== "shooty" ? <Text style={[styles.help, { color: c.fg2, borderTopColor: c.line, fontFamily: theme.font.menu }]}>{id === "nikon" ? `? ${help}` : help}</Text> : null}
@@ -61,31 +81,10 @@ export function Menu({ pages, initial }: { pages: MenuPage[]; initial?: MenuPage
 /** The same rows per page in every look: the pages are data, the look only draws them. */
 const PER_PAGE = 6;
 
-function usePaged(theme: BrandTheme, page: MenuPage, sub: number) {
-  const subs = useMemo(() => paginate(page.items, PER_PAGE), [page]);
-  const items = subs[Math.min(sub, subs.length - 1)] ?? [];
-  // The cursor: the chosen row if there is one, else the first; moved by a tap.
-  const [cursor, setCursor] = useState<string | null>(null);
+/** The cursor on a page: the row last tapped, else the chosen one, else the first. */
+function cursorOf(items: Item[], cursor: string | null) {
   const rows = items.filter((i): i is Extract<Item, { kind: "row" }> => i.kind === "row");
-  const at = rows.find((r) => r.key === cursor) ?? rows.find((r) => r.selected) ?? rows[0];
-  return { subs, items, at, setCursor };
-}
-
-/** Horizontal swipes on the list: −1 / +1 page. Vertical scrolling is left alone. */
-function swipe(onSwipe: (direction: number) => void) {
-  let x0 = 0;
-  let y0 = 0;
-  return {
-    onTouchStart: (e: { nativeEvent: { pageX: number; pageY: number } }) => {
-      x0 = e.nativeEvent.pageX;
-      y0 = e.nativeEvent.pageY;
-    },
-    onTouchEnd: (e: { nativeEvent: { pageX: number; pageY: number } }) => {
-      const dx = e.nativeEvent.pageX - x0;
-      const dy = e.nativeEvent.pageY - y0;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) onSwipe(dx < 0 ? 1 : -1);
-    },
-  };
+  return rows.find((r) => r.key === cursor) ?? rows.find((r) => r.selected) ?? rows[0];
 }
 
 /**
@@ -203,6 +202,8 @@ export function MenuRow({
   disabled,
   choice,
   picked,
+  onLongPress,
+  trailing,
 }: {
   label: string;
   value?: string;
@@ -217,6 +218,8 @@ export function MenuRow({
   /** One of several to pick from: ✓ on the picked one instead of ›. */
   choice?: boolean;
   picked?: boolean;
+  onLongPress?(): void;
+  trailing?: { label: string; icon: IconName; onPress(): void };
 }) {
   const theme = useBrand();
   const c = theme.color;
@@ -313,11 +316,35 @@ export function MenuRow({
     );
   }
 
-  if (!onPress) return row;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={value ? `${label}: ${value}` : label} accessibilityState={{ selected: on, disabled: !!disabled }} disabled={disabled} onPress={onPress}>
+  const body = !onPress && !onLongPress ? (
+    row
+  ) : (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label}: ${value}` : label}
+      accessibilityState={{ selected: on, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+    >
       {({ pressed }) => <View style={pressed && { opacity: 0.7 }}>{row}</View>}
     </Pressable>
+  );
+  if (!trailing) return body;
+  // A button of its own at the end of the row, so "Send" isn't mistaken for text.
+  return (
+    <View style={styles.trailRow}>
+      <View style={styles.flex}>{body}</View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${trailing.label}: ${label}`} onPress={trailing.onPress} style={({ pressed }) => [styles.trail, { borderColor: theme.color.accent, borderRadius: theme.radius }, pressed && { backgroundColor: theme.color.accent }]}>
+        {({ pressed }) => (
+          <>
+            <Icon name={trailing.icon} size={16} color={pressed ? theme.color.onAccent : theme.color.accent} />
+            <Text style={{ color: pressed ? theme.color.onAccent : theme.color.accent, fontFamily: theme.font.menuBold, fontSize: 14 }}>{trailing.label}</Text>
+          </>
+        )}
+      </Pressable>
+    </View>
   );
 }
 
@@ -411,6 +438,8 @@ function Items({ items, at, setCursor, numbered }: { items: Item[]; at?: Item; s
             index={numbered ? n : undefined}
             choice={item.choice}
             picked={item.selected}
+            onLongPress={item.onLongPress}
+            trailing={item.trailing}
             onPress={
               item.onPress
                 ? () => {
@@ -429,6 +458,8 @@ function Items({ items, at, setCursor, numbered }: { items: Item[]; at?: Item; s
 const helpOf = (at?: Item) => (at && at.kind === "row" ? at.help : undefined);
 
 const styles = StyleSheet.create({
+  trailRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  trail: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
   list: { paddingHorizontal: 8, paddingTop: 4, paddingBottom: 8 },
   help: { fontSize: 14, lineHeight: 19, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   nums: { flexDirection: "row", gap: 6 },

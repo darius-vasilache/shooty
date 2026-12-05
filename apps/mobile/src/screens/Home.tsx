@@ -8,6 +8,7 @@ import { characterItems } from "../CharacterEditor";
 import { useI18n } from "../i18n";
 import { liveStatus } from "../live";
 import { PlaceCapture } from "../PlaceCapture";
+import { RenameSheet } from "../RenameSheet";
 import { explain } from "../presets";
 import type { PhoneState } from "../store";
 
@@ -27,6 +28,8 @@ export function Home({
   onEditPreset,
   recording,
   onBackToSession,
+  onRenameReport,
+  onDeleteReport,
 }: {
   profile: ShootyProfile;
   reports: PhoneState["reports"];
@@ -42,10 +45,13 @@ export function Home({
   /** A session is recording: Start becomes "Back to recording". */
   recording?: boolean;
   onBackToSession?(): void;
+  onRenameReport(file: string, name: string): void;
+  onDeleteReport(file: string): void;
 }) {
   const { t, locale } = useI18n();
   const [picked, setPicked] = useState(presets[0]!.id);
   const [capturing, setCapturing] = useState(false);
+  const [renaming, setRenaming] = useState<{ file: string; name: string } | null>(null);
   const chosen = presets.find((p) => p.id === picked) ?? presets[0]!;
   const fmt = new Intl.DateTimeFormat(locale === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const brands = profile.brands ?? [];
@@ -56,6 +62,15 @@ export function Home({
 
   return (
     <>
+    <RenameSheet
+      value={renaming?.name ?? null}
+      title={t("phone.report.rename")}
+      onClose={() => setRenaming(null)}
+      onSave={(name) => {
+        if (renaming && name.trim()) onRenameReport(renaming.file, name.trim());
+        setRenaming(null);
+      }}
+    />
     <PlaceCapture
       open={capturing}
       onClose={() => setCapturing(false)}
@@ -97,25 +112,6 @@ export function Home({
           ],
         },
         {
-          key: "cameras",
-          title: t("phone.page.cameras"),
-          icon: "cameras",
-          items: [
-            ...CAMERA_BRANDS.filter((b) => b !== "other").map<Item>((b) => ({
-              kind: "row",
-              key: b,
-              label: t(`brand.${b}`),
-              // Icons, not words: a word gets cut in the narrower looks.
-              value: b === main ? "◎" : brands.includes(b) ? "✓" : undefined,
-              help: b in THEMES ? t("phone.cameras.mainHint") : t("phone.cameras.noOwnLook"),
-              selected: b === main,
-              choice: true,
-              onPress: () => onChange(setProfile(profile, { brands: [b, ...brands.filter((x) => x !== b)] })),
-            })),
-            ...cameras.map<Item>((c) => ({ kind: "row", key: c.id, label: c.nickname || c.label, value: c.owner, help: c.label })),
-          ],
-        },
-        {
           key: "sync",
           title: t("phone.page.sync"),
           icon: "sync",
@@ -127,7 +123,28 @@ export function Home({
           title: t("phone.page.reports"),
           icon: "reports",
           items: reports.length
-            ? [...reports].reverse().map<Item>((r) => ({ kind: "row", key: r.file, label: r.name, value: t("phone.report.sendShort"), help: `${fmt.format(r.at)} · ${t("phone.report.places", { count: r.places })}`, onPress: () => onShare(r.file) }))
+            ? [...reports].reverse().map<Item>((r) => ({
+                kind: "row",
+                key: r.file,
+                label: r.name,
+                help: `${fmt.format(r.at)} · ${t("phone.report.places", { count: r.places })} · ${t("phone.report.holdHint")}`,
+                onLongPress: () =>
+                  Alert.alert(r.name, undefined, [
+                    { text: t("phone.report.sendShort"), onPress: () => onShare(r.file) },
+                    { text: t("phone.report.rename"), onPress: () => setRenaming({ file: r.file, name: r.name }) },
+                    {
+                      text: t("eventTypes.delete"),
+                      style: "destructive",
+                      onPress: () =>
+                        Alert.alert(r.name, t("phone.report.deleteAsk"), [
+                          { text: t("phone.capture.cancel"), style: "cancel" },
+                          { text: t("eventTypes.delete"), style: "destructive", onPress: () => onDeleteReport(r.file) },
+                        ]),
+                    },
+                    { text: t("phone.capture.cancel"), style: "cancel" },
+                  ]),
+                trailing: { label: t("phone.report.sendShort"), icon: "share", onPress: () => onShare(r.file) },
+              }))
             : [note("empty", t("phone.home.noReports"))],
         },
         {
@@ -144,6 +161,20 @@ export function Home({
               onPress: () => onChange(setProfile(profile, { locale: profile.locale === "ro" ? "en" : profile.locale === "en" ? "system" : "ro" })),
             },
             { kind: "row", key: "setup", label: t("phone.setup.again"), onPress: onSetup },
+            // Cameras live here, with the rest of your settings: the main one sets the look.
+            { kind: "node", key: "cams", rows: 1, node: <MenuNote>{t("phone.cameras.mainHint")}</MenuNote> },
+            ...CAMERA_BRANDS.filter((b) => b !== "other").map<Item>((b) => ({
+              kind: "row",
+              key: b,
+              label: t(`brand.${b}`),
+              // Icons, not words: a word gets cut in the narrower looks.
+              value: b === main ? "◎" : brands.includes(b) ? "✓" : undefined,
+              help: b in THEMES ? t("phone.cameras.mainHint") : t("phone.cameras.noOwnLook"),
+              selected: b === main,
+              choice: true,
+              onPress: () => onChange(setProfile(profile, { brands: [b, ...brands.filter((x) => x !== b)] })),
+            })),
+            ...cameras.map<Item>((c) => ({ kind: "row", key: c.id, label: c.nickname || c.label, value: c.owner, help: c.label })),
             (() => {
               const live = liveStatus();
               return {

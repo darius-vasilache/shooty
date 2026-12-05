@@ -682,4 +682,7 @@ export const ro = {
   "phone.session.menu": "Meniu (înregistrarea continuă)",
   "phone.session.back": "Înapoi la înregistrare",
   "phone.preset.share": "Trimite tipul ăsta de eveniment",
+  "phone.report.rename": "Redenumește",
+  "phone.report.deleteAsk": "Ștergi raportul de pe telefon? Trimite-l întâi dacă nu e pe calculator.",
+  "phone.report.holdHint": "ține apăsat pentru mai multe",
 } as const satisfies Catalog<keyof typeof en>;
