@@ -109,6 +109,8 @@ export interface ApplyRequest {
   moves: MoveInstruction[];
 }
 
+export type EditorStatus = Record<"resolve" | "lightroom", { available: boolean; found: boolean; installed: boolean }>;
+
 export interface ApplyResult {
   journalPath: string;
   destination: string;
@@ -152,6 +154,8 @@ export interface AppSettings {
   onboarded: boolean;
   /** Event types the user made or imported (the built-in ones come from core). */
   eventTypes: EventPreset[];
+  /** Offer "Export for Premiere Pro" (an XML) on the last screen. */
+  premiereXml: boolean;
 }
 
 /** The pixel character: palette indices and styles (see renderer/src/avatar.ts). */
@@ -309,6 +313,12 @@ export interface ShootyApi {
   importProfile(): Promise<ShootyProfile | null>;
   /** Saves an event type as a `.shooty-preset` file the user picks; false if cancelled. */
   exportEventType(preset: EventPreset): Promise<boolean>;
+  /** DaVinci Resolve and Lightroom Classic: on this computer, and whether Shooty's add-on is in it. */
+  editorStatus(): Promise<EditorStatus>;
+  /** Puts (or refreshes) Shooty's script in Resolve / plugin in Lightroom Classic. */
+  installEditor(program: "resolve" | "lightroom"): Promise<EditorStatus>;
+  /** Hands a session just moved to the Resolve script / Lightroom plugin (installing it if needed). */
+  sendToEditor(journalPath: string, program: "resolve" | "lightroom"): Promise<boolean>;
   /** Saves a Premiere Pro project (FCP XML: a bin per place) for a session just moved; false if cancelled. */
   exportPremiere(journalPath: string): Promise<boolean>;
   /** Reads a `.shooty-preset` file; null if cancelled. Throws if it isn't one. */

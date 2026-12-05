@@ -42,6 +42,7 @@ const DEFAULTS: AppSettings = {
   profile: emptyProfile(),
   onboarded: false,
   eventTypes: [],
+  premiereXml: false,
 };
 
 /** Keeps only a well-formed character (indices within the palettes' sizes). */
@@ -114,6 +115,7 @@ export function sanitize(settings: Partial<AppSettings>): AppSettings {
     profile: parseProfile(settings.profile) ?? emptyProfile(),
     onboarded: settings.onboarded === true,
     eventTypes: sanitizeEventTypes(settings.eventTypes),
+    premiereXml: settings.premiereXml === true,
   };
 }
 

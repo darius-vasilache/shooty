@@ -3,7 +3,7 @@ import { DEFAULT_AVATAR } from "../avatar";
 import { Buddy } from "./Buddy";
 import { useI18n } from "../i18n";
 import { Button, Reveal, TextAction, useCountUp } from "../ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function Done({
   result,
@@ -24,7 +24,21 @@ export function Done({
   const fmt = new Intl.NumberFormat(intlLocale);
   const files = useCountUp(result.moved);
   const places = useCountUp(groups);
-  const [exported, setExported] = useState<"premiere" | "failed" | null>(null);
+  const [exported, setExported] = useState<"premiere" | "resolve" | "lightroom" | "failed" | null>(null);
+  // Which programs to offer: Resolve and Lightroom Classic where they're on this computer, Premiere if asked for.
+  const [programs, setPrograms] = useState<Array<"resolve" | "lightroom">>([]);
+  const [premiere, setPremiere] = useState(false);
+  useEffect(() => {
+    void window.shooty.editorStatus().then((s) => setPrograms((["resolve", "lightroom"] as const).filter((p) => s[p].found || s[p].installed)));
+    void window.shooty.getSettings().then((s) => setPremiere(s.premiereXml));
+  }, []);
+  const send = async (program: "resolve" | "lightroom") => {
+    try {
+      if (await window.shooty.sendToEditor(result.journalPath, program)) setExported(program);
+    } catch {
+      setExported("failed");
+    }
+  };
   return (
     <div className="done">
       <Reveal as="h1" className="display" text={undo ? t("desktop.done.undone") : t("desktop.done.title")} />
@@ -66,7 +80,14 @@ export function Done({
             </span>
           </Button>
         )}
-        {!undo && result.moved > 0 && (
+        {!undo &&
+          result.moved > 0 &&
+          programs.map((p) => (
+            <TextAction key={p} onClick={() => void send(p)}>
+              {t(`desktop.done.send.${p}`)} ›
+            </TextAction>
+          ))}
+        {!undo && result.moved > 0 && premiere && (
           <TextAction
             onClick={async () => {
               try {
@@ -84,7 +105,7 @@ export function Done({
       </div>
       {exported && (
         <p className={`meta done-note ${exported === "failed" ? "bad" : ""}`} role="status">
-          {exported === "failed" ? t("desktop.done.exportFailed") : t("desktop.done.premiereSaved")}
+          {exported === "failed" ? t("desktop.done.exportFailed") : t(`desktop.done.sent.${exported}`)}
         </p>
       )}
       {/* Done: the photographer cheers (and just waits after an undo). */}

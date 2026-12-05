@@ -59,7 +59,9 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Review › a place's ⋯ › Set its position…: the map opens on it; after saving, its files get that GPS when moved. Same in Settings › Sessions › My places.
 - [ ] To check › "Set the time ›" on a file with only its file date (e.g. a photo edited or exported elsewhere): it goes to the place where you were at that time.
 - [ ] Camera JPEGs on the NAS: tiles appear quickly as before, then turn sharp a few at a time (watch a high-DPI screen); the NAS isn't busier while you scroll.
-- [ ] Premiere Pro: after a move, Done › Export for Premiere Pro, then in Premiere File › Import the .xml: a bin per place, clips and photos play, labels show.
+- [ ] Premiere Pro: after a move, turn on Settings › Sessions › Premiere Pro XML, then Done › Export for Premiere Pro, then in Premiere File › Import the .xml: a bin per place, clips and photos play, labels show.
+- [ ] DaVinci Resolve (Windows / Mac): Settings › Sessions › Editing programs shows it found; sort a shoot, Done › Send to DaVinci Resolve; in Resolve open a project, Workspace › Scripts › Shooty: a bin per place, flags, comments. Console (Workspace › Console) shows "[Shooty] Imported N files".
+- [ ] Lightroom Classic: Install, restart Lightroom (File › Plug-in Manager lists "Shooty"); sort a shoot, Done › Send to Lightroom Classic; Library › Plug-in Extras › Import the last Shooty session: a collection per place, keywords, stars, picks, labels.
 
 ## Decided
 
@@ -226,8 +228,10 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 
 - [ ] "Bins" needs a target program. Output setting **Program**: DaVinci Resolve, Premiere Pro, Lightroom Classic (in Lightroom bins become collections). Stored in the event type and in Settings › defaults; shown only when output is "Bins" or "Both".
 - [x] Premiere Pro: Done › "Export for Premiere Pro" saves an FCP 7 XML next to the sorted files: File › Import brings a bin per place (clips and photos), colour labels (Red → Rose, Green → Forest…), picks and stars in the log note.
-- [ ] DaVinci Resolve: a script (or its own XML import) that makes a bin per place.
-- [ ] Lightroom Classic: a keyword per place written in the XMP ("Shooty › Biserica"), for a collection per place.
+- [x] DaVinci Resolve: a Lua script Shooty installs in Resolve's Scripts › Utility folder (works in the free version). Done › "Send to DaVinci Resolve" hands it the session; in Resolve, Workspace › Scripts › Shooty makes a bin for the session with a bin per place, colour labels as flags, stars and picks in Comments, the place as a keyword. Tested here against a pretend Resolve API (Lua 5.1), not in Resolve itself.
+- [x] Lightroom Classic: a plugin Shooty installs in Lightroom's Modules folder (loads by itself). Library › Plug-in Extras › "Import the last Shooty session" adds the files, a collection set for the session with a collection per place, a keyword per place under "Shooty", stars, pick / reject and colour labels. Tested against a pretend Lightroom SDK, not in Lightroom itself.
+- [x] Settings › Sessions › Editing programs: install / install again for each, whether the program is found; "Premiere Pro XML on the last screen" (off by default).
+- [ ] Plugins with Shooty's look (a panel in Premiere with the character, Resolve Studio's Workflow Integration): later, on top of these.
 - [ ] Choose the program in Settings / the event type and export on its own after the move.
 
 ## Working alone or as a team

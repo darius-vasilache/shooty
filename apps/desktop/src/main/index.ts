@@ -1,11 +1,11 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { availableParallelism } from "node:os";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { availableParallelism, homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
 import { decodeAvatar, decodeProfile, encodeAvatar, eventPresetSchema, parsePresetFile, serializePreset, logToDisplayLut, mergeProfiles, parseProfile, parseReport, parseReportJson, ReportError, sanitizeSegment, setProfile, upsertItem, type LogProfile, type ProfileCamera, type Report, type ShootyProfile } from "@shooty/core";
-import { COLOR_LABELS, type Marks } from "../shared/types.js";
+import { COLOR_LABELS, type EditorStatus, type Marks } from "../shared/types.js";
 import type {
   ApplyRequest,
   AppSettings,
@@ -32,7 +32,7 @@ import { openScanCache, type ScanCache } from "./scan-cache.js";
 import type { FileFacts } from "./scan.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer, SCRUB_FRAMES } from "./thumbs.js";
-import { premiereXml, type EditorBin } from "./editors.js";
+import { editSession, lightroomLocation, premiereXml, programFolder, resolveScript, type EditingProgram, type EditorBin } from "./editors.js";
 
 const THUMB_SCHEME = "shooty-thumb";
 const TILE_WIDTH = 480;
@@ -150,6 +150,47 @@ let scanCache: ScanCache<FileFacts> | undefined;
 /** The bundled world map, read once: land, borders and cities. */
 let baseMap: Promise<Record<string, unknown>> | undefined;
 /** The bundled world map and fonts: next to the app when packaged, in the project in development. */
+const editorResources = () => (app.isPackaged ? join(process.resourcesPath, "editors") : join(app.getAppPath(), "resources", "editors"));
+const editorSessionFile = () => join(appFolder, "Editors", "session.json");
+const exists = (path: string) => access(path).then(() => true, () => false);
+/** The program's add-on folder, and whether the program seems to be on this computer. */
+const programPlace = (program: EditingProgram) => {
+  const folder = programFolder(program, process.platform, homedir(), app.getPath("appData"));
+  // Resolve: ".../DaVinci Resolve"; Lightroom: ".../Adobe/Lightroom", made when each first runs.
+  const home = folder ? (program === "resolve" ? folder.split(/[\\/]Fusion[\\/]/)[0]!.replace(/[\\/]Support$/, "") : dirname(folder)) : null;
+  return { folder, home };
+};
+const addOnPath = (program: EditingProgram, folder: string) => join(folder, program === "resolve" ? "Shooty.lua" : join("Shooty.lrplugin", "Info.lua"));
+async function editorStatus(): Promise<EditorStatus> {
+  const out = {} as EditorStatus;
+  for (const program of ["resolve", "lightroom"] as const) {
+    const { folder, home } = programPlace(program);
+    out[program] = {
+      available: folder !== null,
+      found: home !== null && (await exists(home)),
+      installed: folder !== null && (await exists(addOnPath(program, folder))),
+    };
+  }
+  return out;
+}
+/** Puts (or refreshes) Shooty's script in Resolve, or its plugin in Lightroom Classic. */
+async function installEditor(program: EditingProgram): Promise<void> {
+  const { folder } = programPlace(program);
+  if (!folder) throw new Error("Not available on this system");
+  const res = editorResources();
+  const json = await readFile(join(res, "json.lua"), "utf8");
+  if (program === "resolve") {
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "Shooty.lua"), resolveScript(editorSessionFile(), json, await readFile(join(res, "resolve", "Shooty.lua"), "utf8")), "utf8");
+  } else {
+    const plugin = join(folder, "Shooty.lrplugin");
+    await mkdir(plugin, { recursive: true });
+    for (const name of ["Info.lua", "Import.lua"]) await writeFile(join(plugin, name), await readFile(join(res, "lightroom", "Shooty.lrplugin", name)));
+    await writeFile(join(plugin, "json.lua"), json, "utf8");
+    await writeFile(join(plugin, "Location.lua"), lightroomLocation(editorSessionFile()), "utf8");
+  }
+  log(`editors: installed for ${program} in ${folder}`);
+}
 const mapResources = () => (app.isPackaged ? join(process.resourcesPath, "maps") : join(app.getAppPath(), "resources", "maps"));
 let previewsPaused = false;
 /** Sessions moved in this run, for exporting to an editing program afterwards. */
@@ -634,6 +675,24 @@ function registerIpc(): void {
     if (result.canceled || !result.filePath) return false;
     await writeFile(result.filePath, premiereXml(session.name, session.bins), "utf8");
     log(`export: Premiere XML with ${session.bins.length} bins`);
+    return true;
+  });
+
+  ipcMain.handle("editors:status", () => editorStatus());
+  ipcMain.handle("editors:install", async (_e, program: EditingProgram) => {
+    if (program !== "resolve" && program !== "lightroom") throw new Error("Unknown program");
+    await installEditor(program);
+    return editorStatus();
+  });
+  // Done › Send to…: the session goes where the script / plugin reads it (installed or refreshed first).
+  ipcMain.handle("editors:send", async (_e, journalPath: string, program: EditingProgram) => {
+    const session = sessions.get(journalPath);
+    if (!session) throw new Error("Unknown session");
+    if (program !== "resolve" && program !== "lightroom") throw new Error("Unknown program");
+    await installEditor(program);
+    await mkdir(dirname(editorSessionFile()), { recursive: true });
+    await writeFile(editorSessionFile(), editSession(session.name, session.bins), "utf8");
+    log(`editors: session sent for ${program}, ${session.bins.length} places`);
     return true;
   });
 

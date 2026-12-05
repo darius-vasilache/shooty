@@ -85,15 +85,17 @@ Nunta_2026-06-14/
 | 🎞️ **Bin-uri în programul de montaj** | Bin-uri în Resolve și Premiere, colecții în Lightroom, din aceeași verificare |
 | 🗓️ **Tipuri de evenimente** | Configurări salvate cu nume, iconiță, locații obișnuite, grupare și structura folderelor. Alegi una și apeși Start; le partajezi ca fișier sau prin QR |
 
-## Compatibil cu (în plan)
+## Compatibil cu
 
-Acum Shooty sortează fișierele pe disc și scrie GPS-ul și marcajele în XMP; partea din programele de montaj urmează.
+Shooty instalează un mic add-on în programul tău de montaj (Setări › Sesiuni › Programe de montaj). După ce sortezi o sesiune, **Trimite în…** de pe ultimul ecran o aduce acolo:
 
-| | Fără plugin | Cu pluginul Shooty |
-|---|---|---|
-| **DaVinci Resolve** | — | Bin-uri, markere, culori pe clipuri, in/out |
-| **Adobe Premiere Pro** | Import XML cu bin-uri și markere | Import dintr-un clic, etichete |
-| **Adobe Lightroom Classic** | Foldere, GPS și rating-uri la import | Colecții pe locații, marcaje pick/reject |
+| | Ce primești |
+|---|---|
+| **DaVinci Resolve** (gratuit și Studio) | Workspace › Scripts › Shooty: câte un bin pentru fiecare loc, etichetele de culoare ca flag-uri, stelele și pick-urile în comentarii |
+| **Adobe Lightroom Classic** | Library › Plug-in Extras: o colecție și un cuvânt-cheie pentru fiecare loc, stele, ales / respins, etichete de culoare |
+| **Adobe Premiere Pro** | Un XML de importat (îl pornești din setări): câte un bin pentru fiecare loc, etichete de culoare |
+
+Panourile cu aspectul Shooty în fiecare program vin mai târziu.
 
 ## Intimitate
 

@@ -7,6 +7,7 @@ import { usePrefs } from "../prefs";
 import { AvatarSettings } from "./AvatarSettings";
 import { MadeIn } from "./MadeIn";
 import { SyncDialog } from "./SyncDialog";
+import { EditorSettings } from "./EditorSettings";
 import { EventTypes } from "./EventTypes";
 import { MapSettings } from "./MapSettings";
 import { MyCameras, MyPlaces } from "./ProfileLists";
@@ -148,6 +149,7 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
                 </>
               )}
               <EventTypes stored={stored} onChange={(eventTypes) => void change({ eventTypes })} />
+              <EditorSettings open={open && tab === "sessions"} stored={stored} onChange={(patch) => void change(patch)} />
               <SessionDefaultsSettings stored={stored} onChange={(patch) => void change(patch)} />
             </>
           )}

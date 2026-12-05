@@ -84,15 +84,17 @@ Wedding_2026-06-14/
 | 🎞️ **Editor bins** | Bins in Resolve and Premiere, collections in Lightroom, from the same review |
 | 🗓️ **Event types** | Saved setups with name, icon, usual places, grouping and folder layout. Pick one and press Start; share them as files or by QR |
 
-## Works with (planned)
+## Works with
 
-Today Shooty sorts files on disk and writes GPS and marks as XMP; the editor side comes next.
+Shooty installs a small add-on in your editing program (Settings › Sessions › Editing programs). After a session is sorted, **Send to…** on the last screen brings it in:
 
-| | Without a plugin | With the Shooty plugin |
-|---|---|---|
-| **DaVinci Resolve** | — | Bins, markers, clip colors, in/out |
-| **Adobe Premiere Pro** | XML import with bins and markers | One-click import, labels |
-| **Adobe Lightroom Classic** | Folders, GPS and ratings on import | Collections per place, pick/reject flags |
+| | What you get |
+|---|---|
+| **DaVinci Resolve** (free and Studio) | Workspace › Scripts › Shooty: a bin per place, colour labels as flags, stars and picks in the comments |
+| **Adobe Lightroom Classic** | Library › Plug-in Extras: a collection and a keyword per place, stars, pick / reject, colour labels |
+| **Adobe Premiere Pro** | An XML to import (turn it on in settings): a bin per place, colour labels |
+
+Panels with Shooty's own look inside each program come later.
 
 ## Privacy
 

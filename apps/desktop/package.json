@@ -164,6 +164,10 @@
       {
         "from": "resources/maps",
         "to": "maps"
+      },
+      {
+        "from": "resources/editors",
+        "to": "editors"
       }
     ],
     "generateUpdatesFilesForAllChannels": true
