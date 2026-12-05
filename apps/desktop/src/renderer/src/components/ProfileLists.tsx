@@ -66,6 +66,7 @@ export function MyCameras({ profile, onChange, owners = false }: { profile: Shoo
 export function MyPlaces({ profile, onChange, editable = false }: { profile: ShootyProfile; onChange(next: ShootyProfile): void; editable?: boolean }) {
   const { t, intlLocale } = useI18n();
   const [adding, setAdding] = useState(false);
+  const [moving, setMoving] = useState<ProfilePlace | null>(null);
   const places = live(profile.places);
   const where = (p: ProfilePlace) =>
     p.lat !== undefined && p.lon !== undefined ? `${formatPosition({ lat: p.lat, lon: p.lon }, intlLocale)} · ${p.radiusMeters} m` : t("ob.places.noPosition");
@@ -85,7 +86,10 @@ export function MyPlaces({ profile, onChange, editable = false }: { profile: Sho
                 autoComplete="off"
                 onChange={(e) => onChange({ ...profile, places: upsertItem<ProfilePlace>(profile.places, { ...p, name: e.target.value }) })}
               />
-              <span className="meta num">{where(p)}</span>
+              <span className="place-where">
+                <span className="meta num">{where(p)}</span>
+                <TextAction onClick={() => setMoving(p)}>{t("desktop.place.setPosition")}</TextAction>
+              </span>
             </span>
           ) : (
             <span className="ob-place">
@@ -99,6 +103,17 @@ export function MyPlaces({ profile, onChange, editable = false }: { profile: Sho
       <div className="actions">
         <TextAction onClick={() => setAdding(true)}>+ {t("desktop.place.add")}</TextAction>
       </div>
+      <AddPlace
+        locating
+        open={moving !== null}
+        initial={moving ? { name: moving.name, radiusMeters: moving.radiusMeters, ...(moving.lat !== undefined && moving.lon !== undefined ? { position: { lat: moving.lat, lon: moving.lon } } : {}) } : undefined}
+        defaultRadius={150}
+        onClose={() => setMoving(null)}
+        onAdd={(n) => {
+          if (!moving || !n.position) return;
+          onChange({ ...profile, places: upsertItem<ProfilePlace>(profile.places, { ...moving, name: n.name, radiusMeters: n.radiusMeters, lat: n.position.lat, lon: n.position.lon }) });
+        }}
+      />
       <AddPlace
         open={adding}
         defaultRadius={150}

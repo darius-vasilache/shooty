@@ -56,6 +56,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Settings › Sessions: rename a saved place, give a camera a nickname and an owner; the review shows them, and Sync carries them to the other device.
 - [ ] Event types: duplicate Wedding, add a place with coordinates, pick it on the first screen; the review starts with its name and places. Export it and import it on the other computer.
 - [ ] Team with two identical cameras (e.g. two R6, clips without serial): each member's files get their own camera row and clock; with "Owner name" set in the camera, it shows "Canon EOS R6 · Ana". The read cache is rebuilt once after this update (first scan a bit slower).
+- [ ] Review › a place's ⋯ › Set its position…: the map opens on it; after saving, its files get that GPS when moved. Same in Settings › Sessions › My places.
 
 ## Decided
 
@@ -190,7 +191,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] **Keep proportions on resize:** checked at 1080×680, 1440×900 and 2560×1440. Big screens zoom the whole interface (1.15× from 1800 px up to 2× from 3400 px); each place shows exactly two full rows of tiles at any width.
 - [x] **Say what was shot:** before the scan the wording is neutral ("Analyze files", "Reading your files"); after it, the review names the session "Photo session", "Shoot" or "Session" from what was found.
 - [x] **"Clocks" then camera names is confusing** for tired people. Call the section "Cameras" again and show the clock status under each camera.
-- [x] **Place menu (⋯)** on every place: rename, merge with another place, move all to "To check". Keyboard: Enter opens, arrows move, Esc closes or goes back. *Still to do:* set the real place on a map (with the map work).
+- [x] **Place menu (⋯)** on every place: rename, merge with another place, move all to "To check". Keyboard: Enter opens, arrows move, Esc closes or goes back. Set its position… opens the map with the place's name and current spot.
 - [x] **Default destination:** a new folder named after the session (event name or session kind + date, e.g. `Nunta Ioana & Andrei 2026-06-14`), created next to the first card folder; the name is editable, and empty sorts straight into the destination. *Still to do:* a default root folder in Settings.
 - [x] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
 - [x] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
@@ -212,7 +213,7 @@ A place is stored as name + latitude + longitude + radius. An address is only an
   - Region packs, Settings › Maps: 24 European countries, detail Roads (z12) / Streets (z13) / Buildings (z14). "Check the size" reads only the index (~2 MB, ~2 s), then "Download N MB". Cut from the daily Protomaps planet build with HTTP range requests (only that region's directories and tiles) and saved as a normal `.pmtiles` file. Romania: ~205 / 365 / 650 MB; Moldova roads: 49 MB in ~8 s.
   - This is the only network use in the app, only on that click, and the panel says so. Map data © OpenStreetMap (ODbL), credited on the map.
   - No WebGL2: a message, and coordinates still work.
-  - *Still to do:* phone app; set a place's real position from the place ⋯ menu; drag the circle edge to set the radius (the slider does it now); a pack for "the area around a point" for shoots abroad outside the list.
+  - *Still to do:* phone app; ~~set a place's real position from the place ⋯ menu~~ (done: ⋯ › Set its position…, its files take that GPS); drag the circle edge to set the radius (the slider does it now); a pack for "the area around a point" for shoots abroad outside the list.
 - [x] **Paste coordinates or a map link** (Google Maps, Apple Maps, OpenStreetMap): read the latitude and longitude from the link locally. Short links (`maps.app.goo.gl`) would need the internet, so they're not supported.
 - [ ] **Search by name** in a small offline index of places from OpenStreetMap (churches, restaurants, venues, parks, towns), downloaded with the map region. Full street-address search offline is too big for now.
 - [ ] Show the matched place name (and street, when the index has it) as the label under the pin.
@@ -274,7 +275,7 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Sync without account or server: show a QR, read one with the webcam, save / open a `.shooty-profile` file, paste the code; profile from a phone report too.
 - [x] The profile is used: new sessions start with you and the team; saved places catch files (and name the place); camera nicknames show in the review.
 - [ ] Phone app: the same steps and the same "Sync with the other device" (scan the computer's QR, show its own); put the profile in reports.
-- [x] Settings › Sessions: "My places" (rename, add, remove) and "My cameras" (nickname, owner from the team, read a card, remove), the same lists as in the setup; removals travel with Sync. *Still to do:* move a saved place on the map.
+- [x] Settings › Sessions: "My places" (rename, add, remove) and "My cameras" (nickname, owner from the team, read a card, remove), the same lists as in the setup; removals travel with Sync. "Set its position…" moves a saved place (coordinates, map link or pin).
 
 ## Your character
 

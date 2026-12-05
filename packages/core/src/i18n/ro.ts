@@ -278,6 +278,7 @@ export const ro = {
   "desktop.output.check.folder": "În „{folder}”",
   "desktop.place.menu": "Acțiuni pentru loc",
   "desktop.place.rename": "Redenumește",
+  "desktop.place.setPosition": "Setează poziția…",
   "desktop.place.merge": "Unește cu…",
   "desktop.place.toCheck": "Mută tot la „De verificat”",
   "desktop.menu.back": "Înapoi",

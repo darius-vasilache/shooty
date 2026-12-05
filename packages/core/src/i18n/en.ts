@@ -270,6 +270,7 @@ export const en = {
   "desktop.output.check.folder": "Into “{folder}”",
   "desktop.place.menu": "Place actions",
   "desktop.place.rename": "Rename",
+  "desktop.place.setPosition": "Set its position…",
   "desktop.place.merge": "Merge with…",
   "desktop.place.toCheck": "Move all to To check",
   "desktop.menu.back": "Back",

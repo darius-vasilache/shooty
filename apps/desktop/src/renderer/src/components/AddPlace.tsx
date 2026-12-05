@@ -1,5 +1,5 @@
 import { parseCoordinates, type LatLon } from "@shooty/core";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "../i18n";
 import { Button, Modal, Slider, TextAction } from "../ui";
 import { MapPicker } from "./MapPicker";
@@ -17,11 +17,34 @@ export function formatPosition({ lat, lon }: LatLon, locale: string): string {
 }
 
 /** A place added during review: a name, and optionally where it is (coordinates or a pasted map link). */
-export function AddPlace({ open, onClose, onAdd, defaultRadius, locating = false }: { open: boolean; onClose(): void; onAdd(place: NewPlace): void; defaultRadius: number; locating?: boolean }) {
+export function AddPlace({
+  open,
+  onClose,
+  onAdd,
+  defaultRadius,
+  locating = false,
+  initial,
+}: {
+  open: boolean;
+  onClose(): void;
+  onAdd(place: NewPlace): void;
+  defaultRadius: number;
+  locating?: boolean;
+  /** An existing place whose position is being set: its name, and where it is now if known. */
+  initial?: NewPlace;
+}) {
   const { t, intlLocale } = useI18n();
   const [name, setName] = useState("");
   const [where, setWhere] = useState("");
   const [radius, setRadius] = useState(defaultRadius);
+  useEffect(() => {
+    if (!open || !initial) return;
+    setName(initial.name);
+    setWhere(initial.position ? `${initial.position.lat.toFixed(6)}, ${initial.position.lon.toFixed(6)}` : "");
+    setRadius(initial.radiusMeters);
+    // Only when it opens: typing must not be reset.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const position = useMemo(() => parseCoordinates(where), [where]);
   const unreadable = where.trim().length > 0 && !position;
   const canAdd = name.trim().length > 0 && !unreadable && (!locating || !!position);

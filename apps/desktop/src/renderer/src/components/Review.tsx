@@ -176,6 +176,8 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   );
   const [adding, setAdding] = useState(false);
   const [locationTargets, setLocationTargets] = useState<string[]>([]);
+  // A place whose real position is being set from its ⋯ menu.
+  const [positioning, setPositioning] = useState<{ groupId: string; place: NewPlace } | null>(null);
   // Selection, and what the user marked. Marks are written as XMP when files move.
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const anchorId = useRef<string | null>(null);
@@ -409,6 +411,13 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
           field?.select();
         },
       },
+      {
+        label: t("desktop.place.setPosition"),
+        onSelect: () => {
+          const mine = userGroupIds.get(g.id);
+          setPositioning({ groupId: g.id, place: mine ? { name: mine.name, radiusMeters: mine.radiusMeters, ...(mine.position ? { position: mine.position } : {}) } : { name: groupName(g), radiusMeters: options.radiusMeters, ...(g.center ? { position: g.center } : {}) } });
+        },
+      },
       ...(others.length
         ? [
             {
@@ -442,6 +451,24 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
       sendTo(locationTargets, id);
       setPastedGps((prev) => ({ ...prev, ...Object.fromEntries(locationTargets.map((file) => [file, position])) }));
     }
+  };
+
+  // The place's files take the position it was given (GPS written on move); a place added
+  // here is updated in place, any other becomes the user's own place at that spot.
+  const placePositioned = (place: NewPlace) => {
+    if (!positioning || !place.position) return;
+    const group = places.find((g) => g.id === positioning.groupId);
+    const mine = userGroupIds.get(positioning.groupId);
+    const files = group?.mediaIds ?? [];
+    const position = place.position;
+    if (mine) {
+      setUserPlaces((list) => list.map((p) => (p === mine ? { ...p, name: place.name, position, radiusMeters: place.radiusMeters } : p)));
+    } else {
+      const id = `user-${crypto.randomUUID()}`;
+      setUserPlaces((list) => [...list, { ...place, id }]);
+      if (files.length) sendTo(files, id);
+    }
+    if (files.length) setPastedGps((prev) => ({ ...prev, ...Object.fromEntries(files.map((file) => [file, position])) }));
   };
 
   const openPlace = places.find((g) => g.id === placeId);
@@ -1364,6 +1391,14 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
           }}
         />
       )}
+      <AddPlace
+        locating
+        open={positioning !== null}
+        initial={positioning?.place}
+        onClose={() => setPositioning(null)}
+        onAdd={placePositioned}
+        defaultRadius={options.radiusMeters}
+      />
       <AddPlace locating={locationTargets.length > 0} open={adding || locationTargets.length > 0} onClose={() => { setAdding(false); setLocationTargets([]); }} onAdd={addPlace} defaultRadius={options.radiusMeters} />
 
       <Modal open={cameraTargets.length > 0} onClose={() => setCameraTargets([])} labelledBy="new-camera-title">
