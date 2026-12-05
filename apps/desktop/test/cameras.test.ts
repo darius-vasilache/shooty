@@ -44,3 +44,11 @@ it("renames a camera body everywhere it appears, and leaves the others as the fi
   expect(renamed.syncs[0]!.cameraLabel).toBe("R7 · Mihai");
   expect(renameCameras(scan, {})).toBe(scan);
 });
+
+it("names a session after the folder the user brought, not the card's own folders", async () => {
+  const { rootFolderName } = await import("../src/renderer/src/format.js");
+  expect(rootFolderName("E:\\HLLYMLLY_APROAPE\\DCIM\\100CANON")).toBe("HLLYMLLY_APROAPE");
+  expect(rootFolderName("/Volumes/Nunta Ioana/Ana/DCIM/100MSDCF")).toBe("Ana");
+  expect(rootFolderName("E:\\DCIM")).toBe("");
+  expect(rootFolderName("/Users/a/Shoots/Botez 2026")).toBe("Botez 2026");
+});

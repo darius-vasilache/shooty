@@ -775,6 +775,9 @@ button:disabled {
   z-index: 30;
   display: grid;
   place-items: center;
+  /* Below the title bar: on Windows its minimize / maximize / close buttons are drawn on top
+     of the page, so nothing of a dialog may sit under them. */
+  padding-top: var(--titlebar);
 }
 
 .modal-layer .scrim {
@@ -1311,6 +1314,39 @@ button:disabled {
   margin-top: 10px;
 }
 
+/* The session's name, editable in place: a dashed line on hover says so. */
+.session-title {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 0 0 2px;
+  font-size: 22px;
+  line-height: 1.15;
+  color: var(--fg);
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  transition: border-color 150ms var(--ease);
+}
+
+.session-title:hover {
+  border-bottom-color: var(--fg-3);
+  cursor: text;
+}
+
+.session-title:focus-visible {
+  outline: none;
+  border-bottom: 1px solid var(--fg);
+}
+
+.session-title::placeholder {
+  color: var(--fg-3);
+}
+
 .block {
   margin-top: 30px;
 }
@@ -1343,7 +1379,7 @@ button:disabled {
 /* The map sits to the right of the fields; the dialog widens for it. */
 .modal:has(.add-place.with-map) {
   width: min(1040px, calc(100vw - 64px));
-  max-height: calc(100vh - 64px);
+  max-height: calc(100vh - var(--titlebar) - 32px);
   overflow-y: auto;
 }
 
@@ -2651,7 +2687,7 @@ button:disabled {
 
 .modal.photo-viewer-modal {
   width: min(96vw, 1800px);
-  height: min(92vh, 1200px);
+  height: min(calc(100vh - var(--titlebar) - 24px), 1200px);
   min-height: 0;
   padding: 0;
   display: block;
@@ -2801,15 +2837,19 @@ button:disabled {
 .photo-filmstrip {
   display: flex;
   gap: 4px;
-  padding: 8px 12px;
+  padding: 8px 12px 6px;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
   border-top: 1px solid var(--line);
-  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .photo-frame {
-  width: 76px;
-  height: 50px;
+  width: 90px;
+  height: 60px;
   flex: none;
   overflow: hidden;
   border: 1px solid transparent;
@@ -2833,7 +2873,7 @@ button:disabled {
 @media (max-width: 680px) {
   .modal.photo-viewer-modal {
     width: calc(100vw - 20px);
-    height: calc(100vh - 20px);
+    height: calc(100vh - var(--titlebar) - 12px);
   }
 
   .photo-viewer-head {

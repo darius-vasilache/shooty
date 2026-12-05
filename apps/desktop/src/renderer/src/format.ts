@@ -25,7 +25,7 @@ export function shortPath(path: string, keep = 3): string {
 }
 
 /** Modifier keys as the user's platform writes them: ⌘ ⇧ on macOS, Ctrl Shift elsewhere. */
-export const isMac = typeof window !== "undefined" && window.shooty?.platform === "darwin";
+export const isMac = (globalThis as { shooty?: { platform?: string } }).shooty?.platform === "darwin";
 export const keys = { mod: isMac ? "⌘" : "Ctrl", shift: isMac ? "⇧" : "Shift" };
 
 /** "18,4 MB", "1,2 GB", in the reader's number format. */
@@ -38,4 +38,16 @@ export function formatBytes(bytes: number, locale: string): string {
     unit++;
   }
   return new Intl.NumberFormat(locale, { style: "unit", unit: units[unit], unitDisplay: "short", maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
+}
+
+/**
+ * The name of the folder the user picked, skipping the folders cameras make on a card
+ * ("E:\\HLLYMLLY_APROAPE\\DCIM\\100CANON" → "HLLYMLLY_APROAPE"). Empty for a bare drive.
+ */
+export function rootFolderName(path: string): string {
+  const CARD = /^(dcim|\d{3}[a-z_]{0,5}|\d{3}_\d{4}|private|avchd|m4root|clip|misc|xdroot|canonmsc|mp_root|sony|stream|bdmv|eos_digital)$/i;
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  while (parts.length && CARD.test(parts[parts.length - 1]!)) parts.pop();
+  const name = parts[parts.length - 1] ?? "";
+  return /^[a-z]:$/i.test(name) ? "" : name;
 }

@@ -326,6 +326,7 @@ export const ro = {
   "desktop.sync.short.phone": "Ceasul telefonului · exact",
   "desktop.review.previews": "Se încarcă previzualizările {done} / {total}",
   "desktop.review.logPreview": "Filmat în {profile}; afișat aici în Rec.709 (fișierul rămâne neschimbat)",
+  "desktop.session.rename": "Numele sesiunii (și al folderului nou)",
   "desktop.session.photos": "Ședință foto",
   "desktop.session.videos": "Filmare",
   "desktop.session.mixed": "Sesiune",

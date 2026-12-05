@@ -18,7 +18,7 @@ import {
 } from "@shooty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { COLOR_LABELS, type ApplyRequest, type Marks, type ReviewSnapshot, type ScanResult, type ScannedMedia, type SessionDefaults } from "../../../shared/types";
-import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
+import { formatOffset, formatTimeRange, keys, rootFolderName, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, ContextMenu, Icon, IconButton, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
 import { assignCameras, cameraBody, renameCameras, type SessionCamera } from "../cameras";
@@ -112,9 +112,13 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   const [writeGps, setWriteGps] = useState(initial?.writeGps ?? event?.output?.writeGps ?? defaults?.writeGps ?? true);
   const [folder, setFolder] = useState(() => {
     if (initial?.folder !== undefined) return initial.folder;
+    if (event?.name) return event.name;
+    // The folder the user brought ("Nunta Ioana", "HLLYMLLY_APROAPE"), past card folders like DCIM.
+    const root = rootFolderName(operators.find((o) => o.folders.length)?.folders[0] ?? "");
+    if (root) return root;
     const first = scan.media.reduce((min, m) => Math.min(min, m.captureTime), Number.POSITIVE_INFINITY);
     const date = Number.isFinite(first) ? formatLocalDate(first, utcOffset) : "";
-    return [event?.name ?? sessionLabel(scan.media, t), date].filter(Boolean).join(" ");
+    return [sessionLabel(scan.media, t), date].filter(Boolean).join(" ");
   });
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [kindFilter, setKindFilter] = useState("all");
@@ -830,7 +834,25 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
         </TextAction>
         <div className="event">
           <span className="label">{event ? t("desktop.event") : t("desktop.session")}</span>
-          <Reveal key={event ? event.name : "session"} as="h2" className="display" text={event?.name ?? (folder.trim() || sessionName)} delay={60} />
+          {/* The session's name: also the new folder's name. Editable here or in the panel. */}
+          <textarea
+            className="session-title display"
+            rows={1}
+            value={folder}
+            placeholder={event?.name ?? sessionName}
+            name="session-title"
+            aria-label={t("desktop.session.rename")}
+            title={t("desktop.session.rename")}
+            autoComplete="off"
+            spellCheck={false}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+            onChange={(e) => setFolder(e.target.value.replace(/\s*\n\s*/g, " "))}
+          />
         </div>
 
         <section className="block rise" style={{ ["--d" as string]: "200ms" }}>

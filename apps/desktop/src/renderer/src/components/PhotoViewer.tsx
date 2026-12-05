@@ -53,7 +53,10 @@ export function PhotoViewer({
     [t("desktop.photo.shooter"), shooter],
   ];
   const visibleMetadata = metadata.filter((entry): entry is [string, string] => Boolean(entry[1]));
-  const visibleIds = ids.slice(Math.max(0, Math.min(index - 7, ids.length - 15)), Math.max(0, Math.min(index - 7, ids.length - 15)) + 15);
+  // The strip scrolls; it holds a wide window around the current photo (all of them, up to a few hundred).
+  const STRIP = 400;
+  const stripStart = Math.max(0, Math.min(index - STRIP / 2, ids.length - STRIP));
+  const visibleIds = ids.slice(stripStart, stripStart + STRIP);
   const destinations = places.filter((place) => place.id !== currentPlaceId);
   const previous = ids[index - 1];
   const next = ids[index + 1];
@@ -144,7 +147,15 @@ export function PhotoViewer({
           ))}
         </div>
 
-        <div className="photo-filmstrip" role="group" aria-label={t("desktop.photo.filmstrip")}>
+        <div
+          className="photo-filmstrip"
+          role="group"
+          aria-label={t("desktop.photo.filmstrip")}
+          // A mouse wheel scrolls the strip sideways.
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+          }}
+        >
           {visibleIds.map((id) => {
             const active = id === item.id;
             const media = files.get(id);

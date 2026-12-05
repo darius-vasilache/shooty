@@ -318,6 +318,7 @@ export const en = {
   "desktop.sync.short.phone": "Phone clock · exact",
   "desktop.review.previews": "Loading previews {done} / {total}",
   "desktop.review.logPreview": "Shot in {profile}; shown here in Rec.709 (the file is unchanged)",
+  "desktop.session.rename": "Session name (and the new folder's)",
   "desktop.session.photos": "Photo session",
   "desktop.session.videos": "Shoot",
   "desktop.session.mixed": "Session",
