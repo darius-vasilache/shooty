@@ -67,7 +67,14 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
     const done = setProfile(profile, { setupDone: true });
     const team = profile.work === "team";
     const defaults = { ...settings.defaults, ...(profile.editor ? editorDefaults(profile.editor, team) : {}) };
-    onDone(await window.shooty.setSettings({ profile: done, avatar, onboarded: true, defaults }));
+    // Where you edit: Resolve and Lightroom Classic get Shooty's add-on (where they're found),
+    // Premiere gets the XML on the last screen.
+    const editor = profile.editor;
+    if (editor === "resolve" || editor === "lightroom") {
+      const status = await window.shooty.editorStatus().catch(() => null);
+      if (status?.[editor].available && status[editor].enabled) await window.shooty.installEditor(editor).catch(() => undefined);
+    }
+    onDone(await window.shooty.setSettings({ profile: done, avatar, onboarded: true, defaults, ...(editor === "premiere" ? { premiereXml: true } : {}) }));
   };
 
   const members = live(profile.team);
