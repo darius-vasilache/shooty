@@ -54,6 +54,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Recent projects: clicking the name opens the project, like the button.
 - [ ] Setup › your name: adding a second member changes the hint smoothly, no jump.
 - [ ] Settings › Sessions: rename a saved place, give a camera a nickname and an owner; the review shows them, and Sync carries them to the other device.
+- [ ] Event types: duplicate Wedding, add a place with coordinates, pick it on the first screen; the review starts with its name and places. Export it and import it on the other computer.
 
 ## Decided
 
@@ -172,10 +173,10 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 
 ## Event types
 
-- [ ] Full manager, not just "Import": list of types on the left, editor on the right.
-- [ ] Editor fields: name, description, how you work (alone / team), icon, places (with or without coordinates and radius), grouping defaults, output defaults (folder layout, folders / bins / both, program, write GPS).
-- [ ] QR panel: square frame, code centred in it.
-- [ ] Actions: new, duplicate, delete, export `.shooty-preset`, import.
+- [x] Settings › Sessions › Event types: Shooty's own (Wedding, Festival, Photo session, Corporate, Travel) and yours. Edit, duplicate (the way to change a built-in one), delete, export a `.shooty-preset` file, import one.
+- [x] Editor: name, description, usual places (with or without coordinates / a map link), radius, dwell, between places, folder layout (live example), write GPS.
+- [x] First screen: "Event type" (default none = your Settings). The session takes its name, usual places (with a position they catch files; without, they wait in the review), grouping and folder layout; a phone report's own event still wins. Kept in the project, so reopening keeps it.
+- [ ] Icon and alone / team in the editor; file names per event type.
 - [ ] Same editor in the phone app.
 - [ ] PC → phone, offline: "Send to phone" shows a QR code with the preset; the phone scans it. Phone → PC: a report already carries its event; offer "Save as event type".
 

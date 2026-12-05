@@ -6,7 +6,7 @@ import { Segmented, Slider, Toggle } from "../ui";
 import { TOKEN_LABEL } from "./Review";
 
 /** What the examples are made of: one shot at a wedding. */
-const SAMPLE = {
+export const SAMPLE = {
   date: "2026-06-14",
   seq: 3,
   place: "Biserica Sf. Nicolae",
@@ -19,7 +19,7 @@ const SAMPLE = {
 };
 
 /** A template typed by hand, with buttons that add tokens and a live example under it. */
-function TemplateField({
+export function TemplateField({
   label,
   value,
   tokens,

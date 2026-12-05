@@ -1,4 +1,4 @@
-import { live, type Report } from "@shooty/core";
+import { builtInPresets, live, type EventPreset, type Report } from "@shooty/core";
 import { useEffect, useRef, useState } from "react";
 import type { ApplyRequest, ApplyResult, Progress, Project, ReviewSnapshot, ScanResult, SessionDefaults, UndoResult, AvatarOptions, AppSettings } from "../../shared/types";
 import { Crash } from "./components/Crash";
@@ -19,7 +19,7 @@ type Screen = "setup" | "scanning" | "review" | "applying" | "done";
 const message = (error: unknown) => (error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(error));
 
 export function App() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [screen, setScreen] = useState<Screen>("setup");
   const [operators, setOperators] = useState<OperatorDraft[]>([]);
   const [scan, setScan] = useState<ScanResult | null>(null);
@@ -48,6 +48,8 @@ export function App() {
     if (!settingsOpen) void window.shooty.getSettings().then(takeSettings);
   }, [settingsOpen]);
   const profile = appSettings?.profile;
+  // The event type picked on the first screen (none: the session takes Settings' defaults).
+  const [eventType, setEventType] = useState<EventPreset | null>(null);
 
   useEffect(() => window.shooty.onProgress(setProgress), []);
   useEffect(() => {
@@ -79,14 +81,14 @@ export function App() {
 
   // The project this session is saved as (Recent projects), and the review it left off at.
   const [projectId, setProjectId] = useState<string | null>(null);
-  const project = useRef<{ id: string; name: string; createdAt: number; files: number; places: number; review?: ReviewSnapshot } | null>(null);
+  const project = useRef<{ id: string; name: string; createdAt: number; files: number; places: number; review?: ReviewSnapshot; eventType?: EventPreset } | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
   const saveProject = (patch: Partial<Project> = {}, ops: OperatorDraft[] = operators) => {
     const p = project.current;
     if (!p) return;
     const operatorsToKeep = ops.map(({ id, name, folders, reports }) => ({ id, name, folders, reports }));
     void window.shooty
-      .saveProject({ id: p.id, name: p.name, createdAt: p.createdAt, updatedAt: Date.now(), files: p.files, places: p.places, operators: operatorsToKeep, ...(p.review ? { review: p.review } : {}), ...patch })
+      .saveProject({ id: p.id, name: p.name, createdAt: p.createdAt, updatedAt: Date.now(), files: p.files, places: p.places, operators: operatorsToKeep, ...(p.review ? { review: p.review } : {}), ...(p.eventType ? { eventType: p.eventType } : {}), ...patch })
       .catch(() => undefined);
   };
   const onSnapshot = (review: ReviewSnapshot, places: number) => {
@@ -118,7 +120,14 @@ export function App() {
       if (!project.current) {
         const first = ops.flatMap((o) => o.folders)[0] ?? "";
         const id = crypto.randomUUID();
-        project.current = { id, name: first.split(/[\\/]/).filter(Boolean).pop() ?? first, createdAt: Date.now(), files: out.media.length, places: 0 };
+        project.current = {
+          id,
+          name: eventType?.name ?? first.split(/[\\/]/).filter(Boolean).pop() ?? first,
+          createdAt: Date.now(),
+          files: out.media.length,
+          places: 0,
+          ...(eventType ? { eventType } : {}),
+        };
         setProjectId(id);
       }
       project.current.files = out.media.length;
@@ -160,7 +169,8 @@ export function App() {
     const p = await window.shooty.openProject(id);
     if (!p) return;
     const ops: OperatorDraft[] = p.operators.map((o) => ({ id: o.id, name: o.name, folders: o.folders, reports: o.reports }));
-    project.current = { id: p.id, name: p.name, createdAt: p.createdAt, files: p.files, places: p.places, ...(p.review ? { review: p.review } : {}) };
+    project.current = { id: p.id, name: p.name, createdAt: p.createdAt, files: p.files, places: p.places, ...(p.review ? { review: p.review } : {}), ...(p.eventType ? { eventType: p.eventType } : {}) };
+    setEventType(p.eventType ?? null);
     setProjectId(p.id);
     setOperators(ops);
     await analyze(ops);
@@ -169,6 +179,7 @@ export function App() {
   const reset = () => {
     project.current = null;
     setProjectId(null);
+    setEventType(null);
     setOperators([]);
     setScan(null);
     setResult(null);
@@ -216,7 +227,18 @@ export function App() {
             }}
           />
         )}
-        {screen === "setup" && appSettings?.onboarded && !setupOpen && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} onOpenProject={(id) => void openProject(id)} avatar={avatar} />}
+        {screen === "setup" && appSettings?.onboarded && !setupOpen && (
+          <Setup
+            operators={operators}
+            onChange={setOperators}
+            onAnalyze={() => void analyze()}
+            onOpenProject={(id) => void openProject(id)}
+            avatar={avatar}
+            eventTypes={[...builtInPresets(locale), ...(appSettings.eventTypes ?? [])]}
+            eventType={eventType}
+            onEventType={setEventType}
+          />
+        )}
         {screen === "scanning" && <Working progress={progress} onCancel={cancelScan} title={t("desktop.scan.title")} avatar={avatar} />}
         {screen === "review" && scan && (
           <Review
@@ -226,6 +248,7 @@ export function App() {
             initial={project.current?.review}
             defaults={defaults}
             profile={profile}
+            eventType={project.current?.eventType}
             onSnapshot={onSnapshot}
             onBack={() => setScreen("setup")}
             onApply={(r, g) => void apply(r, g)}

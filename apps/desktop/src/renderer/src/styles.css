@@ -3482,3 +3482,52 @@ button:disabled {
   margin-top: var(--space-2);
 }
 
+
+/* Event types: the list in Settings › Sessions, the editor, the pick on the first screen. */
+.event-type-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.event-type-list li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.event-type-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--fg);
+}
+
+.modal.event-type-editor {
+  width: min(640px, calc(100vw - 64px));
+  max-height: calc(100vh - var(--titlebar) - 32px);
+  overflow-y: auto;
+}
+
+.event-type-editor form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ob-row.type-place {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+}
+
+.event-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  max-width: 1040px;
+  margin: var(--space-5) 0 0;
+}
+
+.event-pick .select {
+  min-width: 240px;
+}

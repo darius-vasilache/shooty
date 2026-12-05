@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { isLocale } from "@shooty/core";
 import { isAbsolute } from "node:path";
-import { emptyProfile, fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES, parseProfile } from "@shooty/core";
+import { emptyProfile, eventPresetSchema, fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES, parseProfile } from "@shooty/core";
 import { PREVIEW_LIMITS_GB, type AppSettings, type AvatarOptions, type SessionDefaults } from "../shared/types.js";
 
 export const DEFAULT_SESSION: SessionDefaults = {
@@ -41,6 +41,7 @@ const DEFAULTS: AppSettings = {
   avatar: { skin: 1, hair: "short", hairColor: 1, top: 0, pants: 0, camera: "dslr", accessory: "none" },
   profile: emptyProfile(),
   onboarded: false,
+  eventTypes: [],
 };
 
 /** Keeps only a well-formed character (indices within the palettes' sizes). */
@@ -112,7 +113,22 @@ export function sanitize(settings: Partial<AppSettings>): AppSettings {
     avatar: sanitizeAvatar(settings.avatar),
     profile: parseProfile(settings.profile) ?? emptyProfile(),
     onboarded: settings.onboarded === true,
+    eventTypes: sanitizeEventTypes(settings.eventTypes),
   };
+}
+
+/** The user's own event types: well-formed ones only, never marked built-in, one per id. */
+function sanitizeEventTypes(list: unknown): AppSettings["eventTypes"] {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: AppSettings["eventTypes"] = [];
+  for (const item of list.slice(0, 100)) {
+    const parsed = eventPresetSchema.safeParse(item);
+    if (!parsed.success || seen.has(parsed.data.id)) continue;
+    seen.add(parsed.data.id);
+    out.push({ ...parsed.data, builtIn: false });
+  }
+  return out;
 }
 
 export async function saveSettings(path: string, settings: AppSettings): Promise<void> {

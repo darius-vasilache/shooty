@@ -1,4 +1,4 @@
-import type { ShootyProfile } from "@shooty/core";
+import type { EventPreset, ShootyProfile } from "@shooty/core";
 import type { LatLon, LocalePreference, LogProfile, Report, SyncPoint, TimeBasis } from "@shooty/core";
 
 /** One person on the shoot, as set up on the first screen. */
@@ -148,6 +148,8 @@ export interface AppSettings {
   profile: ShootyProfile;
   /** The first-start setup was done or skipped (Settings › General › Run setup again). */
   onboarded: boolean;
+  /** Event types the user made or imported (the built-in ones come from core). */
+  eventTypes: EventPreset[];
 }
 
 /** The pixel character: palette indices and styles (see renderer/src/avatar.ts). */
@@ -264,6 +266,8 @@ export interface ProjectSummary {
 
 export interface Project extends ProjectSummary {
   operators: ProjectOperator[];
+  /** The event type picked before the scan, kept as it was then. */
+  eventType?: EventPreset;
   review?: ReviewSnapshot;
 }
 
@@ -299,6 +303,10 @@ export interface ShootyApi {
   exportProfile(): Promise<boolean>;
   /** Opens a .shooty-profile file or a phone report carrying one. */
   importProfile(): Promise<ShootyProfile | null>;
+  /** Saves an event type as a `.shooty-preset` file the user picks; false if cancelled. */
+  exportEventType(preset: EventPreset): Promise<boolean>;
+  /** Reads a `.shooty-preset` file; null if cancelled. Throws if it isn't one. */
+  importEventType(): Promise<EventPreset | null>;
   /** QR codes in a picture (a camera frame), as text. */
   readQr(png: Uint8Array): Promise<string[]>;
   /** Camera bodies in a folder, from a sample of its files. */

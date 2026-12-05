@@ -8,6 +8,7 @@ import {
   organize,
   renderFileName,
   renderPathTemplate,
+  type EventPreset,
   type GroupKind,
   type LatLon,
   type MessageKey,
@@ -54,9 +55,11 @@ interface Props {
   defaults?: SessionDefaults;
   /** Saved places and camera nicknames from the profile. */
   profile?: ShootyProfile;
+  /** The event type picked on the first screen; a phone report's own event wins. */
+  eventType?: EventPreset;
 }
 
-export function Review({ operators, scan: originalScan, onBack, onApply, initial, onSnapshot, defaults, profile }: Props) {
+export function Review({ operators, scan: originalScan, onBack, onApply, initial, onSnapshot, defaults, profile, eventType }: Props) {
   const { t, locale, intlLocale } = useI18n();
   const [cameraOverrides, setCameraOverrides] = useState(() => new Map<string, SessionCamera>(initial?.cameraOverrides ?? []));
   const [addedCameras, setAddedCameras] = useState<SessionCamera[]>(initial?.addedCameras ?? []);
@@ -103,14 +106,14 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   const utcOffset = firstReport?.utcOffsetMinutes ?? -new Date().getTimezoneOffset();
 
   const [options, setOptions] = useState<Pick<OrganizeOptions, "radiusMeters" | "minDwellMs" | "transit">>(initial?.options ?? {
-    radiusMeters: firstReport?.settings.radiusMeters ?? defaults?.radiusMeters ?? 200,
-    minDwellMs: firstReport?.settings.minDwellMs ?? defaults?.minDwellMs ?? 5 * 60_000,
-    transit: firstReport?.settings.transit ?? defaults?.transit ?? "nearest-in-time",
+    radiusMeters: firstReport?.settings.radiusMeters ?? eventType?.settings.radiusMeters ?? defaults?.radiusMeters ?? 200,
+    minDwellMs: firstReport?.settings.minDwellMs ?? eventType?.settings.minDwellMs ?? defaults?.minDwellMs ?? 5 * 60_000,
+    transit: firstReport?.settings.transit ?? eventType?.settings.transit ?? defaults?.transit ?? "nearest-in-time",
   });
   const [names, setNames] = useState<Record<string, string>>(initial?.names ?? {});
   const [destination, setDestination] = useState(() => initial?.destination ?? parentFolder(operators.find((o) => o.folders.length)?.folders[0] ?? ""));
   const multi = operators.filter((o) => o.folders.length).length > 1;
-  const event = firstReport?.event;
+  const event = firstReport?.event ?? (eventType ? { presetId: eventType.id, name: eventType.name, icon: eventType.icon, color: eventType.color, output: eventType.output } : undefined);
   const eventTemplate = event?.output?.template && isValidTemplate(event.output.template) ? event.output.template : undefined;
   const [template, setTemplate] = useState(
     () =>
@@ -160,7 +163,17 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   const [checkOutput, setCheckOutput] = useState<"stay" | "folder">(initial?.checkOutput ?? "stay");
   const nameRefs = useRef(new Map<string, HTMLTextAreaElement>());
   // Places added during review. With a position they catch files like a phone's place.
-  const [userPlaces, setUserPlaces] = useState<Array<NewPlace & { id: string }>>(initial?.userPlaces ?? []);
+  const [userPlaces, setUserPlaces] = useState<Array<NewPlace & { id: string }>>(
+    () =>
+      initial?.userPlaces ??
+      // The event type's usual places: with a position they catch files; without, files can be sent to them.
+      (eventType?.places ?? []).map((p, i) => ({
+        id: `type-${i + 1}`,
+        name: p.name,
+        radiusMeters: p.radiusMeters ?? eventType?.settings.radiusMeters ?? defaults?.radiusMeters ?? 200,
+        ...(p.lat !== undefined && p.lon !== undefined ? { position: { lat: p.lat, lon: p.lon } } : {}),
+      })),
+  );
   const [adding, setAdding] = useState(false);
   const [locationTargets, setLocationTargets] = useState<string[]>([]);
   // Selection, and what the user marked. Marks are written as XMP when files move.

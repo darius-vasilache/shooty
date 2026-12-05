@@ -6,7 +6,8 @@ import { Buddy } from "./Buddy";
 import { MadeIn } from "./MadeIn";
 import { DEFAULT_AVATAR } from "../avatar";
 import type { AvatarOptions } from "../../../shared/types";
-import { Button, IconButton, Reveal, TextAction } from "../ui";
+import { Button, IconButton, Reveal, Select, TextAction } from "../ui";
+import type { EventPreset } from "@shooty/core";
 
 export interface OperatorDraft {
   id: string;
@@ -38,12 +39,19 @@ export function Setup({
   onAnalyze,
   onOpenProject,
   avatar,
+  eventTypes = [],
+  eventType = null,
+  onEventType,
 }: {
   operators: OperatorDraft[];
   onChange(operators: OperatorDraft[]): void;
   onAnalyze(): void;
   onOpenProject(id: string): void;
   avatar?: AvatarOptions;
+  /** Built-in and the user's own event types; picking one sets up the session (name, places, layout). */
+  eventTypes?: EventPreset[];
+  eventType?: EventPreset | null;
+  onEventType?(preset: EventPreset | null): void;
 }) {
   const { t } = useI18n();
   const update = (id: string, patch: Partial<OperatorDraft>) => onChange(operators.map((o) => (o.id === id ? { ...o, ...patch } : o)));
@@ -80,6 +88,23 @@ export function Setup({
             {t("desktop.setup.subtitle")}
           </p>
         </header>
+
+        {onEventType && eventTypes.length > 0 && (
+          <div className="event-pick rise" style={{ ["--d" as string]: "240ms" }}>
+            <span className="label">{t("desktop.setup.eventType")}</span>
+            <Select<string>
+              label={t("desktop.setup.eventType")}
+              value={eventType?.id ?? ""}
+              onChange={(id) => onEventType(eventTypes.find((e) => e.id === id) ?? null)}
+              options={[{ value: "", label: t("desktop.setup.eventType.none") }, ...eventTypes.map((e) => ({ value: e.id, label: e.name }))]}
+            />
+            {eventType && (
+              <span className="meta event-pick-what">
+                {eventType.places.length ? eventType.places.map((p) => p.name).join(", ") : eventType.description}
+              </span>
+            )}
+          </div>
+        )}
 
         <ol className="shooters">
           {operators.map((op, index) => (
