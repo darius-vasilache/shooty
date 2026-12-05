@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import type { SessionActivity } from "./liveActivity";
 
@@ -9,8 +10,11 @@ type Module = typeof import("./liveActivity");
 let mod: Module | null | undefined;
 const load = (): Module | null => {
   if (mod !== undefined) return mod;
+  // Look before loading: in Expo Go the native side isn't there, and loading it anyway is an
+  // error the development build reports even when caught.
+  if (Platform.OS !== "ios" || !requireOptionalNativeModule("ExpoWidgets")) return (mod = null);
   try {
-    mod = Platform.OS === "ios" ? (require("./liveActivity") as Module) : null;
+    mod = require("./liveActivity") as Module;
   } catch {
     mod = null;
   }
@@ -37,6 +41,7 @@ export function updateLive(props: SessionActivity): void {
 }
 
 export function endLive(): void {
+  if (!current && mod === undefined) return;
   const m = load();
   try {
     for (const a of m?.SessionLive.getInstances() ?? []) void a.end("immediate").catch(() => undefined);
