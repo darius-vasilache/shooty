@@ -2,6 +2,18 @@ import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
 import { Michroma_400Regular } from "@expo-google-fonts/michroma/400Regular";
 import { Tiny5_400Regular } from "@expo-google-fonts/tiny5/400Regular";
+import { ArchivoNarrow_400Regular } from "@expo-google-fonts/archivo-narrow/400Regular";
+import { ArchivoNarrow_600SemiBold } from "@expo-google-fonts/archivo-narrow/600SemiBold";
+import { ArchivoNarrow_700Bold } from "@expo-google-fonts/archivo-narrow/700Bold";
+import { BarlowSemiCondensed_400Regular } from "@expo-google-fonts/barlow-semi-condensed/400Regular";
+import { BarlowSemiCondensed_600SemiBold } from "@expo-google-fonts/barlow-semi-condensed/600SemiBold";
+import { IBMPlexSansCondensed_400Regular } from "@expo-google-fonts/ibm-plex-sans-condensed/400Regular";
+import { IBMPlexSansCondensed_600SemiBold } from "@expo-google-fonts/ibm-plex-sans-condensed/600SemiBold";
+import { InterTight_400Regular } from "@expo-google-fonts/inter-tight/400Regular";
+import { InterTight_600SemiBold } from "@expo-google-fonts/inter-tight/600SemiBold";
+import { RobotoCondensed_400Regular } from "@expo-google-fonts/roboto-condensed/400Regular";
+import { RobotoCondensed_600SemiBold } from "@expo-google-fonts/roboto-condensed/600SemiBold";
+import { RobotoCondensed_700Bold } from "@expo-google-fonts/roboto-condensed/700Bold";
 import { parseReport, startSession, type EventPreset, type ReportInput, type ShootyProfile } from "@shooty/core";
 import { useFonts } from "expo-font";
 import * as Haptics from "expo-haptics";
@@ -10,6 +22,8 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { ThemeProvider } from "./brand/Theme";
+import { themeFor } from "./brand/themes";
 import { I18nProvider } from "./i18n";
 import { fileUri } from "./files";
 import { clearTrack, here, readTrack, startTracking, stopTracking, type LocationAccess } from "./location";
@@ -20,7 +34,6 @@ import { Session } from "./screens/Session";
 import { Setup } from "./screens/Setup";
 import { Sync } from "./screens/Sync";
 import { loadState, saveState, writeReport, type PhoneState } from "./store";
-import { color } from "./theme";
 
 const VERSION = "0.1.0";
 type Screen = "setup" | "home" | "session" | "clock" | "report" | "sync";
@@ -30,7 +43,24 @@ const newSessionId = () => Array.from({ length: 12 }, () => "ABCDEFGHJKLMNPQRSTU
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ Michroma_400Regular, Tiny5_400Regular, Inter_400Regular, Inter_500Medium });
+  const [fontsLoaded] = useFonts({
+    Michroma_400Regular,
+    Tiny5_400Regular,
+    Inter_400Regular,
+    Inter_500Medium,
+    BarlowSemiCondensed_400Regular,
+    BarlowSemiCondensed_600SemiBold,
+    InterTight_400Regular,
+    InterTight_600SemiBold,
+    ArchivoNarrow_400Regular,
+    ArchivoNarrow_600SemiBold,
+    ArchivoNarrow_700Bold,
+    IBMPlexSansCondensed_400Regular,
+    IBMPlexSansCondensed_600SemiBold,
+    RobotoCondensed_400Regular,
+    RobotoCondensed_600SemiBold,
+    RobotoCondensed_700Bold,
+  });
   const [state, setState] = useState<PhoneState>(loadState);
   const [screen, setScreen] = useState<Screen>(() => (state.session ? "session" : state.profile.setupDone ? "home" : "setup"));
   const [syncBack, setSyncBack] = useState<Screen>("home");
@@ -121,14 +151,14 @@ export default function App() {
     if (uri && (await Sharing.isAvailableAsync())) await Sharing.shareAsync(uri, { mimeType: "application/json", UTI: "public.json", dialogTitle: fileName });
   };
 
-  if (!fontsLoaded) return <View style={styles.root} />;
+  const theme = themeFor(state.profile);
+  if (!fontsLoaded) return <View style={[styles.root, { backgroundColor: "#000" }]} />;
 
   const body = () => {
     switch (screen) {
       case "setup":
         return (
           <Setup
-            first={!state.profile.setupDone}
             profile={state.profile}
             onChange={setProfile}
             onSync={() => {
@@ -146,13 +176,14 @@ export default function App() {
           <Home
             profile={state.profile}
             reports={state.reports}
+            onChange={setProfile}
             onStart={(p) => void start(p)}
             onShare={(f) => void share(f)}
             onSync={() => {
               setSyncBack("home");
               setScreen("sync");
             }}
-            onProfile={() => setScreen("setup")}
+            onSetup={() => setScreen("setup")}
           />
         );
       case "session":
@@ -186,17 +217,18 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <I18nProvider preference={state.profile.locale ?? "system"}>
-        <SafeAreaView style={styles.root}>
-          <StatusBar style="light" />
-          <View style={[styles.root, screen === "clock" && styles.clock]}>{body()}</View>
-        </SafeAreaView>
+        {/* The main camera's look for everything; the same app underneath. */}
+        <ThemeProvider theme={theme}>
+          <SafeAreaView style={[styles.root, { backgroundColor: theme.color.bg }]}>
+            <StatusBar style="light" />
+            <View style={styles.root}>{body()}</View>
+          </SafeAreaView>
+        </ThemeProvider>
       </I18nProvider>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.bg },
-  // The clock screen is black like the rest; the QR itself is white.
-  clock: { backgroundColor: color.bg },
+  root: { flex: 1 },
 });

@@ -3,6 +3,11 @@
 Expo / React Native. Shares `packages/core` with the desktop: the report format, the clock QR,
 the profile and its sync, event types, the character and its animation, English and Romanian.
 
+**It looks like your camera.** Pick your main camera in the setup (or later under Cameras) and
+the whole app takes after that maker's menus: Canon, Sony, Nikon, Fujifilm and Panasonic each get
+their own layout, colours, type and live view (`src/brand/themes.ts`); any other brand wears
+Shooty's own look. What the app does is the same in all of them.
+
 **What it does now**
 - First start: your name and character, or "I already use Shooty on my computer" (scan its code).
 - Pick an event type and press **Start**: places are noted in the background (also in a pocket,

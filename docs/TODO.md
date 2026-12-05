@@ -66,6 +66,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Windows installer: the page "Your editing programs" shows after the folder, in Romanian when the installer is; untick Premiere Pro: it doesn't appear anywhere in Shooty; tick Resolve: Workspace › Scripts › Shooty is there after the first start.
 - [ ] iPhone app on your iPhone (docs/IOS.md, `npx expo run:ios --device` on the Mac): first start, Start a wedding, put the phone in a pocket and walk around (Always location), This place, Marker, Sync a camera (photograph the code with the Canon), Stop, AirDrop the report to the computer and sort with it: places come from the phone, the camera's clock is fixed from the QR photo.
 - [ ] Phone ↔ computer sync: Sync with the other device on both; the name, character, places and cameras end up the same.
+- [ ] The camera looks on a real iPhone: pick Canon, then Sony, Nikon, Fujifilm, Panasonic in Cameras; menus, colours, fonts and the live view change, everything still works. Tell what feels off compared with your own Canon's menus.
 
 ## Decided
 
@@ -301,7 +302,10 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Expo / React Native app sharing core (report, clock QR, profile and sync, event types, character, EN / RO). The character and its state machine moved into core for it.
 - [x] First start (name, character, or take everything from the computer by scanning its code); home with event types and Start; session with background location (Always), This place, Marker, Sync a camera (live clock QR, 5 times a second, screen kept on), Stop; the `.shooty` report (with the profile) to the computer through the share sheet; Sync with the other device both ways.
 - [x] docs/IOS.md: on your own iPhone (Xcode, free or paid account), TestFlight, and EU sideloading through AltStore PAL (Alternative Terms Addendum, notarization, ADP hosting, source); `apps/mobile/distribution/altstore-source.json` to fill in.
-- [ ] Character editor like the desktop's (now: "Surprise me" and the code); event type editor; places list from the profile; camera sync by reading the camera's screen (OCR); in / out, good / bad.
+- [x] **Looks like your main camera.** Picking the main camera (setup step "Your main camera", or the Cameras page) dresses the whole app in that maker's style, instantly: Canon-style tabs across the top coloured by kind with numbered pages; a rail of icons on the left for Sony (orange), Nikon (yellow, capitals), Fujifilm (quiet greys, green), Panasonic (blue, capitals); each with its own condensed type. The session screen is a live view (REC and running time, counters, GPS, the theme's frame marks) with a quick menu along the bottom. Other brands (and none) wear Shooty's own look. Our own drawings in each maker's spirit: no logos or copied artwork.
+- [x] Setup flow like the desktop's: welcome (or take the profile from the computer), you (name, language, character), how you work (alone / team), your main camera (+ others in the bag), your places (save where I am), where you edit, done. The menu (Shoot, Places, Cameras, Sync, Reports, You) holds the same afterwards; "Run setup again" from You.
+- [x] Character editor as camera-menu rows (each tap moves to the next value), the same options and code as the desktop.
+- [ ] Event type editor; places list from the profile; camera sync by reading the camera's screen (OCR); in / out, good / bad.
 - [ ] Recording state across app restarts tested on a device; battery use over a whole wedding day.
 - [ ] Android.
 - [ ] App icon and splash in the phone's sizes; App Store Connect record; first TestFlight build.

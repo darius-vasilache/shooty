@@ -98,10 +98,25 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@expo-google-fonts/archivo-narrow':
+        specifier: ^0.4.2
+        version: 0.4.2
+      '@expo-google-fonts/barlow-semi-condensed':
+        specifier: ^0.4.1
+        version: 0.4.1
+      '@expo-google-fonts/ibm-plex-sans-condensed':
+        specifier: ^0.4.1
+        version: 0.4.1
       '@expo-google-fonts/inter':
         specifier: ^0.4.2
         version: 0.4.2
+      '@expo-google-fonts/inter-tight':
+        specifier: ^0.4.2
+        version: 0.4.2
       '@expo-google-fonts/michroma':
+        specifier: ^0.4.2
+        version: 0.4.2
+      '@expo-google-fonts/roboto-condensed':
         specifier: ^0.4.2
         version: 0.4.2
       '@expo-google-fonts/tiny5':
@@ -627,11 +642,26 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
+  '@expo-google-fonts/archivo-narrow@0.4.2':
+    resolution: {integrity: sha512-uD54ZIwnpiAKH2Bjj1awgfIMkVwDTKHICGa4y8n6oXdIXNwDPjk8EYWz8CIY3l9x3wVoSSRkd85rmueckJmZbA==}
+
+  '@expo-google-fonts/barlow-semi-condensed@0.4.1':
+    resolution: {integrity: sha512-L22y4aj2diDuSFDYIAxmP+PwhdNThE0XDjCUL3GLa8H4Ag6SsRem5j7WFl9qvrrtXeSygW9Az5YsS2oOgXOBRA==}
+
+  '@expo-google-fonts/ibm-plex-sans-condensed@0.4.1':
+    resolution: {integrity: sha512-FqFCKOcadKP7XfuH+n+AYlnvCUvH95TPAWS/3+MhEDUQgxjnkmfIgvene80Y0l2+xKbLWe80ZdMAq8uBdi+orw==}
+
+  '@expo-google-fonts/inter-tight@0.4.2':
+    resolution: {integrity: sha512-/b4YLh8v145nMfrtw0FF2EB8eRhw/SVt/LdhzN1+Faz/uSFvZkF7EtxfipV8iacDSb1PUqyssHd0tZjlzhhf2g==}
+
   '@expo-google-fonts/inter@0.4.2':
     resolution: {integrity: sha512-syfiImMaDmq7cFi0of+waE2M4uSCyd16zgyWxdPOY7fN2VBmSLKEzkfbZgeOjJq61kSqPBNNtXjggiQiSD6gMQ==}
 
   '@expo-google-fonts/michroma@0.4.2':
     resolution: {integrity: sha512-Z5qNDpcZnDNFcX668OqaFFUZ0qrazi8BDrgjylE41RDbMY6S5qYjZsnggnaXUOidKl7V1Zqypb09XjNF0nbqBw==}
+
+  '@expo-google-fonts/roboto-condensed@0.4.2':
+    resolution: {integrity: sha512-O4fsLz/61XD6sY9HEmNpjNh0GNOagmEIWh+F7l+CocU0FSBq5MK1Ipzklsec7i4LQk1fWKF7AdOnOn6QhHQowg==}
 
   '@expo-google-fonts/tiny5@0.4.1':
     resolution: {integrity: sha512-9Bda/sYcrIYLA4mjnE4oTu07YqByhqNAFRjSmvF+5cZQk3oiSDzAXWfYR2zOVld07b9/6Pc4t9rNCjzZJyqyNQ==}
@@ -4683,9 +4713,19 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
+  '@expo-google-fonts/archivo-narrow@0.4.2': {}
+
+  '@expo-google-fonts/barlow-semi-condensed@0.4.1': {}
+
+  '@expo-google-fonts/ibm-plex-sans-condensed@0.4.1': {}
+
+  '@expo-google-fonts/inter-tight@0.4.2': {}
+
   '@expo-google-fonts/inter@0.4.2': {}
 
   '@expo-google-fonts/michroma@0.4.2': {}
+
+  '@expo-google-fonts/roboto-condensed@0.4.2': {}
 
   '@expo-google-fonts/tiny5@0.4.1': {}
 
