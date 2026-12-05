@@ -1,11 +1,11 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { availableParallelism, homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
 import { decodeAvatar, decodeProfile, encodeAvatar, eventPresetSchema, parsePresetFile, serializePreset, logToDisplayLut, mergeProfiles, parseProfile, parseReport, parseReportJson, ReportError, sanitizeSegment, setProfile, upsertItem, type LogProfile, type ProfileCamera, type Report, type ShootyProfile } from "@shooty/core";
-import { COLOR_LABELS, type EditorStatus, type Marks } from "../shared/types.js";
+import { COLOR_LABELS, type EditingProgram, type EditorStatus, type Marks } from "../shared/types.js";
 import type {
   ApplyRequest,
   AppSettings,
@@ -32,7 +32,8 @@ import { openScanCache, type ScanCache } from "./scan-cache.js";
 import type { FileFacts } from "./scan.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer, SCRUB_FRAMES } from "./thumbs.js";
-import { editSession, lightroomLocation, premiereXml, programFolder, resolveScript, type EditingProgram, type EditorBin } from "./editors.js";
+import { editSession, premiereXml, type EditorBin } from "./editors.js";
+import { createAddOns } from "./addons.js";
 
 const THUMB_SCHEME = "shooty-thumb";
 const TILE_WIDTH = 480;
@@ -150,46 +151,18 @@ let scanCache: ScanCache<FileFacts> | undefined;
 /** The bundled world map, read once: land, borders and cities. */
 let baseMap: Promise<Record<string, unknown>> | undefined;
 /** The bundled world map and fonts: next to the app when packaged, in the project in development. */
-const editorResources = () => (app.isPackaged ? join(process.resourcesPath, "editors") : join(app.getAppPath(), "resources", "editors"));
+const pluginsFolder = () => (app.isPackaged ? join(process.resourcesPath, "plugins") : join(app.getAppPath(), "..", "..", "plugins"));
 const editorSessionFile = () => join(appFolder, "Editors", "session.json");
-const exists = (path: string) => access(path).then(() => true, () => false);
-/** The program's add-on folder, and whether the program seems to be on this computer. */
-const programPlace = (program: EditingProgram) => {
-  const folder = programFolder(program, process.platform, homedir(), app.getPath("appData"));
-  // Resolve: ".../DaVinci Resolve"; Lightroom: ".../Adobe/Lightroom", made when each first runs.
-  const home = folder ? (program === "resolve" ? folder.split(/[\\/]Fusion[\\/]/)[0]!.replace(/[\\/]Support$/, "") : dirname(folder)) : null;
-  return { folder, home };
-};
-const addOnPath = (program: EditingProgram, folder: string) => join(folder, program === "resolve" ? "Shooty.lua" : join("Shooty.lrplugin", "Info.lua"));
+let addOns: ReturnType<typeof createAddOns> | undefined;
+const addOnsNow = () =>
+  (addOns ??= createAddOns({ plugins: pluginsFolder(), sessionFile: editorSessionFile(), platform: process.platform, home: homedir(), appData: app.getPath("appData") }));
 async function editorStatus(): Promise<EditorStatus> {
-  const out = {} as EditorStatus;
-  for (const program of ["resolve", "lightroom"] as const) {
-    const { folder, home } = programPlace(program);
-    out[program] = {
-      available: folder !== null,
-      found: home !== null && (await exists(home)),
-      installed: folder !== null && (await exists(addOnPath(program, folder))),
-    };
-  }
-  return out;
-}
-/** Puts (or refreshes) Shooty's script in Resolve, or its plugin in Lightroom Classic. */
-async function installEditor(program: EditingProgram): Promise<void> {
-  const { folder } = programPlace(program);
-  if (!folder) throw new Error("Not available on this system");
-  const res = editorResources();
-  const json = await readFile(join(res, "json.lua"), "utf8");
-  if (program === "resolve") {
-    await mkdir(folder, { recursive: true });
-    await writeFile(join(folder, "Shooty.lua"), resolveScript(editorSessionFile(), json, await readFile(join(res, "resolve", "Shooty.lua"), "utf8")), "utf8");
-  } else {
-    const plugin = join(folder, "Shooty.lrplugin");
-    await mkdir(plugin, { recursive: true });
-    for (const name of ["Info.lua", "Import.lua"]) await writeFile(join(plugin, name), await readFile(join(res, "lightroom", "Shooty.lrplugin", name)));
-    await writeFile(join(plugin, "json.lua"), json, "utf8");
-    await writeFile(join(plugin, "Location.lua"), lightroomLocation(editorSessionFile()), "utf8");
-  }
-  log(`editors: installed for ${program} in ${folder}`);
+  const off = (await loadSettings(settingsPath)).addOnsOff;
+  const all = await addOnsNow().all();
+  return {
+    resolve: { ...all.resolve, enabled: !off.includes("resolve") },
+    lightroom: { ...all.lightroom, enabled: !off.includes("lightroom") },
+  };
 }
 const mapResources = () => (app.isPackaged ? join(process.resourcesPath, "maps") : join(app.getAppPath(), "resources", "maps"));
 let previewsPaused = false;
@@ -678,21 +651,46 @@ function registerIpc(): void {
     return true;
   });
 
+  const program = (value: unknown): EditingProgram => {
+    if (value !== "resolve" && value !== "lightroom") throw new Error("Unknown program");
+    return value;
+  };
+  const setOff = async (p: EditingProgram, off: boolean) => {
+    const current = await loadSettings(settingsPath);
+    const list = current.addOnsOff.filter((x) => x !== p);
+    await saveSettings(settingsPath, { ...current, addOnsOff: off ? [...list, p] : list });
+  };
   ipcMain.handle("editors:status", () => editorStatus());
-  ipcMain.handle("editors:install", async (_e, program: EditingProgram) => {
-    if (program !== "resolve" && program !== "lightroom") throw new Error("Unknown program");
-    await installEditor(program);
+  // Install, update, or turn back on: the latest Shooty carries.
+  ipcMain.handle("editors:install", async (_e, p: unknown) => {
+    const version = await addOnsNow().install(program(p));
+    await setOff(program(p), false);
+    log(`add-ons: ${String(p)} ${version} installed`);
     return editorStatus();
   });
-  // Done › Send to…: the session goes where the script / plugin reads it (installed or refreshed first).
-  ipcMain.handle("editors:send", async (_e, journalPath: string, program: EditingProgram) => {
+  // Turned off: out of the program until turned on again.
+  ipcMain.handle("editors:remove", async (_e, p: unknown) => {
+    await addOnsNow().remove(program(p));
+    await setOff(program(p), true);
+    log(`add-ons: ${String(p)} turned off`);
+    return editorStatus();
+  });
+  ipcMain.handle("editors:update-all", async () => {
+    const changed = await addOnsNow().updateAll((await loadSettings(settingsPath)).addOnsOff);
+    if (changed.length) log(`add-ons: updated ${changed.join(", ")}`);
+    return editorStatus();
+  });
+  // Done › Send to…: the session goes where the add-on reads it (put in or brought up to date first).
+  ipcMain.handle("editors:send", async (_e, journalPath: string, p: unknown) => {
     const session = sessions.get(journalPath);
     if (!session) throw new Error("Unknown session");
-    if (program !== "resolve" && program !== "lightroom") throw new Error("Unknown program");
-    await installEditor(program);
+    const which = program(p);
+    const s = await addOnsNow().status(which);
+    if (!s.installed || s.installed !== s.latest) await addOnsNow().install(which);
+    await setOff(which, false);
     await mkdir(dirname(editorSessionFile()), { recursive: true });
     await writeFile(editorSessionFile(), editSession(session.name, session.bins), "utf8");
-    log(`editors: session sent for ${program}, ${session.bins.length} places`);
+    log(`add-ons: session sent to ${which}, ${session.bins.length} places`);
     return true;
   });
 
@@ -767,6 +765,13 @@ void app.whenReady().then(async () => {
   const settings = await loadSettings(settingsPath);
   previews = await openPreviewCache(storage.previews, { limitBytes: limitBytes(settings) });
   log("previews:", previews.stats());
+  // An update may have brought newer add-ons: the installed ones follow, unless turned off.
+  if (settings.addOnsAutoUpdate) {
+    void addOnsNow()
+      .updateAll(settings.addOnsOff)
+      .then((changed) => changed.length && log(`add-ons: updated at startup: ${changed.join(", ")}`))
+      .catch((error: unknown) => log("add-ons: could not update", error));
+  }
   lockDownNetwork();
   registerThumbnails();
   // The app's own trips to the internet (map downloads, update checks) use a session of their

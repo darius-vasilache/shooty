@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { AppInfo, AppSettings, UpdateState } from "../../../shared/types";
+import type { AppInfo, AppSettings, EditorStatus, UpdateState } from "../../../shared/types";
+import { outdated } from "./EditorSettings";
 import { useI18n } from "../i18n";
 import { ProgressLine, TextAction, Toggle } from "../ui";
 
@@ -58,10 +59,15 @@ export function updateLine(state: UpdateState, t: ReturnType<typeof useI18n>["t"
 export function UpdateSettings({ stored, onChange }: { stored: AppSettings | null; onChange(patch: Partial<AppSettings>): void }) {
   const { t } = useI18n();
   const [state, setState] = useState<UpdateState | null>(null);
+  // The add-ons in editing programs, each with its own version: checked and updated along with the app.
+  const [addOns, setAddOns] = useState<EditorStatus | null>(null);
   useEffect(() => {
     void window.shooty.updateState().then(setState);
+    void window.shooty.editorStatus().then(setAddOns);
     return window.shooty.onUpdateState(setState);
   }, []);
+  const installed = addOns ? (["resolve", "lightroom"] as const).filter((p) => addOns[p].enabled && addOns[p].installed) : [];
+  const behind = outdated(addOns);
   if (!state) return null;
   const busy = state.status === "checking" || state.status === "downloading";
   return (
@@ -71,13 +77,26 @@ export function UpdateSettings({ stored, onChange }: { stored: AppSettings | nul
         {updateLine(state, t)}
       </p>
       {state.status === "downloading" && <ProgressLine value={(state.percent ?? 0) / 100} />}
+      {installed.length > 0 && (
+        <p className="meta settings-hint">
+          {t("settings.updates.addOns", { list: installed.map((p) => `${t(`editors.${p}`)} ${addOns![p].installed}`).join(" · ") })}
+          {behind.length > 0 ? ` · ${t("settings.updates.addOnsBehind", { count: behind.length })}` : ""}
+        </p>
+      )}
       <div className="actions">
         {state.status === "ready" ? (
           <TextAction onClick={() => void window.shooty.installUpdate()}>{t("settings.updates.install")} ›</TextAction>
         ) : state.status === "available" ? (
           <TextAction onClick={() => void window.shooty.installUpdate()}>{t("settings.updates.download")} ›</TextAction>
         ) : (
-          <TextAction disabled={busy} onClick={() => void window.shooty.checkForUpdates()}>
+          <TextAction
+            disabled={busy}
+            onClick={() => {
+              // One check for everything: the app, and the add-ons it carries.
+              void window.shooty.checkForUpdates();
+              void window.shooty.updateEditors().then(setAddOns);
+            }}
+          >
             {t("settings.updates.check")} ›
           </TextAction>
         )}

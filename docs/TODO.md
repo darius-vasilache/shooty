@@ -62,6 +62,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Premiere Pro: after a move, turn on Settings › Sessions › Premiere Pro XML, then Done › Export for Premiere Pro, then in Premiere File › Import the .xml: a bin per place, clips and photos play, labels show.
 - [ ] DaVinci Resolve (Windows / Mac): Settings › Sessions › Editing programs shows it found; sort a shoot, Done › Send to DaVinci Resolve; in Resolve open a project, Workspace › Scripts › Shooty: a bin per place, flags, comments. Console (Workspace › Console) shows "[Shooty] Imported N files".
 - [ ] Lightroom Classic: Install, restart Lightroom (File › Plug-in Manager lists "Shooty"); sort a shoot, Done › Send to Lightroom Classic; Library › Plug-in Extras › Import the last Shooty session: a collection per place, keywords, stars, picks, labels.
+- [ ] Add-ons: turn DaVinci Resolve off in Settings › Sessions (Workspace › Scripts › Shooty disappears after restarting Resolve), on again (back); after an app update with a newer add-on, it updates by itself at start.
 
 ## Decided
 
@@ -231,6 +232,9 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] DaVinci Resolve: a Lua script Shooty installs in Resolve's Scripts › Utility folder (works in the free version). Done › "Send to DaVinci Resolve" hands it the session; in Resolve, Workspace › Scripts › Shooty makes a bin for the session with a bin per place, colour labels as flags, stars and picks in Comments, the place as a keyword. Tested here against a pretend Resolve API (Lua 5.1), not in Resolve itself.
 - [x] Lightroom Classic: a plugin Shooty installs in Lightroom's Modules folder (loads by itself). Library › Plug-in Extras › "Import the last Shooty session" adds the files, a collection set for the session with a collection per place, a keyword per place under "Shooty", stars, pick / reject and colour labels. Tested against a pretend Lightroom SDK, not in Lightroom itself.
 - [x] Settings › Sessions › Editing programs: install / install again for each, whether the program is found; "Premiere Pro XML on the last screen" (off by default).
+- [x] Add-ons kept in `plugins/` (resolve, lightroom, shared), each with its own version and changelog; tags `plugin-<name>-v<version>`.
+- [x] Settings › Sessions › Editing programs: per add-on on / off (off takes it out of the program and keeps it out), "Update to x.y.z" when Shooty carries a newer one, "Install again (repair)"; "Update all"; "Keep the add-ons up to date by themselves" (at start). Settings › Updates › Check for updates checks the app and updates the add-ons, and lists their versions.
+- [ ] Add-on updates without an app update (download a newer add-on from its own GitHub release).
 - [ ] Plugins with Shooty's look (a panel in Premiere with the character, Resolve Studio's Workflow Integration): later, on top of these.
 - [ ] Choose the program in Settings / the event type and export on its own after the move.
 

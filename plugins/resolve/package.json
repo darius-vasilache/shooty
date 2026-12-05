@@ -1,0 +1,7 @@
+{
+  "name": "@shooty/plugin-resolve",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shooty for DaVinci Resolve: brings a sorted session in, with a bin per place.",
+  "license": "GPL-3.0-only"
+}

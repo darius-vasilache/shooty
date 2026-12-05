@@ -1,0 +1,7 @@
+{
+  "name": "@shooty/plugin-lightroom",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shooty for Lightroom Classic: brings a sorted session in, with a collection per place.",
+  "license": "GPL-3.0-only"
+}

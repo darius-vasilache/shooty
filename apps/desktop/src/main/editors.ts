@@ -1,4 +1,5 @@
-import type { ColorLabel } from "../shared/types.js";
+import type { ColorLabel, EditingProgram } from "../shared/types.js";
+export type { EditingProgram };
 
 /**
  * Files for editing programs, made from a session once its files have moved.
@@ -109,7 +110,6 @@ export function editSession(name: string, bins: readonly EditorBin[], now = Date
   return JSON.stringify({ format: EDIT_FORMAT, version: 1, name, createdAt: now, bins: bins.filter((b) => b.items.length) }, null, 1);
 }
 
-export type EditingProgram = "resolve" | "lightroom";
 
 /**
  * Where each program looks for add-ons: Resolve lists the scripts in this folder under

@@ -166,8 +166,13 @@
         "to": "maps"
       },
       {
-        "from": "resources/editors",
-        "to": "editors"
+        "from": "../../plugins",
+        "to": "plugins",
+        "filter": [
+          "**/*",
+          "!**/mock-*.lua",
+          "!**/node_modules/**"
+        ]
       }
     ],
     "generateUpdatesFilesForAllChannels": true

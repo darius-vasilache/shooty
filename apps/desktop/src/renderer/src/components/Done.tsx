@@ -29,7 +29,7 @@ export function Done({
   const [programs, setPrograms] = useState<Array<"resolve" | "lightroom">>([]);
   const [premiere, setPremiere] = useState(false);
   useEffect(() => {
-    void window.shooty.editorStatus().then((s) => setPrograms((["resolve", "lightroom"] as const).filter((p) => s[p].found || s[p].installed)));
+    void window.shooty.editorStatus().then((s) => setPrograms((["resolve", "lightroom"] as const).filter((p) => s[p].enabled && (s[p].found || s[p].installed))));
     void window.shooty.getSettings().then((s) => setPremiere(s.premiereXml));
   }, []);
   const send = async (program: "resolve" | "lightroom") => {

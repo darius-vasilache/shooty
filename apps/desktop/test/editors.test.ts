@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createAddOns, newer } from "../src/main/addons.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { editSession, pathUrl, premiereXml, programFolder, resolveScript } from "../src/main/editors.js";
@@ -39,7 +40,7 @@ describe("DaVinci Resolve and Lightroom Classic", () => {
     },
     { name: "02 - Biserica", items: [{ path: "C:/s/02/DSC1.JPG", kind: "photo" }] },
   ]);
-  const editors = join(__dirname, "..", "resources", "editors");
+  const plugins = join(__dirname, "..", "..", "..", "plugins");
   const lua = (() => {
     try {
       execFileSync("lua5.1", ["-v"], { stdio: "ignore" });
@@ -58,8 +59,8 @@ describe("DaVinci Resolve and Lightroom Classic", () => {
   it.skipIf(!lua)("the Resolve script makes a bin per place, with flags and comments", () => {
     const dir = mkdtempSync(join(tmpdir(), "shooty-resolve-"));
     writeFileSync(join(dir, "session.json"), session);
-    const script = resolveScript(join(dir, "session.json"), readFileSync(join(editors, "json.lua"), "utf8"), readFileSync(join(editors, "resolve", "Shooty.lua"), "utf8"));
-    writeFileSync(join(dir, "run.lua"), `dofile(${JSON.stringify(join(__dirname, "lua", "resolve-mock.lua"))})\n${script}\n__check()\n`);
+    const script = resolveScript(join(dir, "session.json"), readFileSync(join(plugins, "shared", "json.lua"), "utf8"), readFileSync(join(plugins, "resolve", "Shooty.lua"), "utf8"));
+    writeFileSync(join(dir, "run.lua"), `dofile(${JSON.stringify(join(plugins, "resolve", "mock-api.lua"))})\n${script}\n__check()\n`);
     const out = execFileSync("lua5.1", [join(dir, "run.lua")]).toString();
     expect(out).toContain("resolve mock ok");
     expect(out).toContain('Imported 2 files into "Nunta Ioana" (1 not found');
@@ -69,9 +70,47 @@ describe("DaVinci Resolve and Lightroom Classic", () => {
     const dir = mkdtempSync(join(tmpdir(), "shooty-lr-"));
     writeFileSync(join(dir, "session.json"), session);
     const plugin = join(dir, "Shooty.lrplugin");
-    cpSync(join(editors, "lightroom", "Shooty.lrplugin"), plugin, { recursive: true });
-    copyFileSync(join(editors, "json.lua"), join(plugin, "json.lua"));
-    const out = execFileSync("lua5.1", [join(__dirname, "lua", "lr-mock.lua"), plugin, join(dir, "session.json")]).toString();
+    cpSync(join(plugins, "lightroom", "Shooty.lrplugin"), plugin, { recursive: true });
+    copyFileSync(join(plugins, "shared", "json.lua"), join(plugin, "json.lua"));
+    const out = execFileSync("lua5.1", [join(plugins, "lightroom", "mock-sdk.lua"), plugin, join(dir, "session.json")]).toString();
     expect(out).toContain("lightroom mock ok");
   });
 });
+
+describe("add-ons, each with its own version", () => {
+  const plugins = join(__dirname, "..", "..", "..", "plugins");
+  const setup = () => {
+    const home = mkdtempSync(join(tmpdir(), "shooty-home-"));
+    mkdirSync(join(home, ".local", "share", "DaVinciResolve"), { recursive: true });
+    return { home, addOns: createAddOns({ plugins, sessionFile: join(home, "session.json"), platform: "linux", home, appData: join(home, ".config") }) };
+  };
+  const version = (program: string) => (JSON.parse(readFileSync(join(plugins, program, "package.json"), "utf8")) as { version: string }).version;
+
+  it("installs, tells the version, updates an older one, and takes it out when turned off", async () => {
+    const { home, addOns } = setup();
+    expect(await addOns.status("resolve")).toMatchObject({ available: true, found: true, installed: null, latest: version("resolve") });
+    expect((await addOns.status("lightroom")).available).toBe(false);
+    await addOns.install("resolve");
+    const script = join(home, ".local", "share", "DaVinciResolve", "Fusion", "Scripts", "Utility", "Shooty.lua");
+    expect(readFileSync(script, "utf8").split("\n")[0]).toBe(`-- Shooty plugin: resolve ${version("resolve")}`);
+    expect((await addOns.status("resolve")).installed).toBe(version("resolve"));
+    // An older one (or one from before versions): brought up to date.
+    writeFileSync(script, "-- Shooty plugin: resolve 0.0.1\nprint('old')\n");
+    expect(await addOns.updateAll()).toEqual(["resolve"]);
+    expect((await addOns.status("resolve")).installed).toBe(version("resolve"));
+    // Turned off: gone, and not updated by updateAll.
+    await addOns.remove("resolve");
+    expect(existsSync(script)).toBe(false);
+    expect(await addOns.updateAll(["resolve"])).toEqual([]);
+  });
+
+  it("keeps each add-on's version in its own package.json, with a changelog", () => {
+    for (const program of ["resolve", "lightroom"]) {
+      expect(version(program)).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(readFileSync(join(plugins, program, "CHANGELOG.md"), "utf8")).toContain(`## ${version(program)}`);
+    }
+    expect(newer("0.10.0", "0.9.2")).toBe(true);
+    expect(newer("0.1.0", "0.1.0")).toBe(false);
+  });
+});
+

@@ -3545,3 +3545,13 @@ button:disabled {
 .done-note {
   margin-top: var(--space-4);
 }
+
+/* An add-on's name with its on / off switch, the state under it. */
+.event-type-list .addon-head {
+  padding: 0;
+  border: 0;
+}
+
+.addon-state {
+  color: var(--fg-2);
+}

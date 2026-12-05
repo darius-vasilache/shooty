@@ -71,3 +71,17 @@ Once we have certificates, add them as repository secrets and switch `mac.identi
 ## Icon
 
 The icon source is [`apps/desktop/build/icon.svg`](../apps/desktop/build/icon.svg). `icon.png` (1024 px, used for macOS) and `icon.ico` (Windows, edge-to-edge without the macOS margin) are rendered from it.
+
+## Add-ons for editing programs (`plugins/`)
+
+Each add-on (DaVinci Resolve script, Lightroom Classic plugin) has its own version in its
+`package.json` and its own `CHANGELOG.md`; see [plugins/README.md](../plugins/README.md).
+
+- They ship inside the app (`resources/plugins`), so a new add-on version reaches people with the
+  next app release. On start, Shooty brings installed add-ons up to the version it carries
+  (Settings › Sessions › Editing programs › "Keep the add-ons up to date by themselves"), and
+  Settings › Updates › Check for updates checks the app and updates the add-ons in one go.
+- When an add-on changes: raise its version, add to its changelog, and tag it alongside the app
+  release: `plugin-resolve-v0.2.0`, `plugin-lightroom-v0.2.0` (tags only mark the history; the
+  release workflow builds on `v*` tags).
+

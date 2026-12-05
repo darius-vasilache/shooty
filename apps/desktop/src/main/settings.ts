@@ -43,6 +43,8 @@ const DEFAULTS: AppSettings = {
   onboarded: false,
   eventTypes: [],
   premiereXml: false,
+  addOnsOff: [],
+  addOnsAutoUpdate: true,
 };
 
 /** Keeps only a well-formed character (indices within the palettes' sizes). */
@@ -116,6 +118,8 @@ export function sanitize(settings: Partial<AppSettings>): AppSettings {
     onboarded: settings.onboarded === true,
     eventTypes: sanitizeEventTypes(settings.eventTypes),
     premiereXml: settings.premiereXml === true,
+    addOnsOff: Array.isArray(settings.addOnsOff) ? (["resolve", "lightroom"] as const).filter((p) => settings.addOnsOff!.includes(p)) : [],
+    addOnsAutoUpdate: settings.addOnsAutoUpdate !== false,
   };
 }
 
