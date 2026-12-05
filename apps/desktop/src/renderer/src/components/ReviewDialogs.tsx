@@ -91,8 +91,10 @@ export function parseClockTime(text: string): number | null {
  * corrects the camera's clock for all its files. The nearest day is assumed, so a shot
  * just after midnight still works.
  */
-export function FixTimeDialog({ fileName, shownTime, utcOffset, onClose, onFix }: {
+export function FixTimeDialog({ fileName, shownTime, utcOffset, onClose, onFix, forFile = false }: {
   fileName: string;
+  /** This one file's time (it had only the file's date), not its camera's clock. */
+  forFile?: boolean;
   /** When Shooty thinks the file was taken (phone time, epoch ms). */
   shownTime: number;
   utcOffset: number;
@@ -116,17 +118,17 @@ export function FixTimeDialog({ fileName, shownTime, utcOffset, onClose, onFix }
   return (
     <Dialog
       id="fix-time-title"
-      title={t("desktop.camera.fixTime")}
+      title={t(forFile ? "desktop.check.setTime" : "desktop.camera.fixTime")}
       open
       onClose={onClose}
       canSubmit={delta !== null && delta !== 0}
-      submit={t("desktop.camera.fixApply")}
+      submit={t(forFile ? "desktop.check.setTimeApply" : "desktop.camera.fixApply")}
       onSubmit={() => {
         onFix(delta!);
         onClose();
       }}
     >
-      <p>{t("desktop.camera.fixIntro", { file: fileName, time: shown })}</p>
+      <p>{t(forFile ? "desktop.check.setTimeIntro" : "desktop.camera.fixIntro", { file: fileName, time: shown })}</p>
       <label className="field">
         <span className="field-head">{t("desktop.camera.realTime")}</span>
         <input
@@ -149,7 +151,7 @@ export function FixTimeDialog({ fileName, shownTime, utcOffset, onClose, onFix }
               ? t("desktop.camera.timeHint")
               : delta === 0
                 ? t("desktop.camera.timeSame")
-                : t(delta > 0 ? "desktop.camera.wasFast" : "desktop.camera.wasSlow", { offset: formatOffset(Math.abs(delta)).replace(/^\+/, "") })}
+                : t(forFile ? (delta > 0 ? "desktop.check.movesEarlier" : "desktop.check.movesLater") : delta > 0 ? "desktop.camera.wasFast" : "desktop.camera.wasSlow", { offset: formatOffset(Math.abs(delta)).replace(/^\+/, "") })}
         </small>
       </label>
     </Dialog>

@@ -79,7 +79,14 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   const [clockFix, setClockFix] = useState<Record<string, number>>(initial?.clockFix ?? {});
   const [renaming, setRenaming] = useState<string | null>(null);
   const [fixingTime, setFixingTime] = useState<string | null>(null);
-  const scan = useMemo(() => renameCameras(assignCameras(originalScan, cameraOverrides), cameraNames), [originalScan, cameraOverrides, cameraNames]);
+  // A file's own time, typed in To check when only the file's date was known.
+  const [timeFix, setTimeFix] = useState<Record<string, number>>(initial?.timeFix ?? {});
+  const [settingTime, setSettingTime] = useState<string | null>(null);
+  const scan = useMemo(() => {
+    const named = renameCameras(assignCameras(originalScan, cameraOverrides), cameraNames);
+    if (!Object.keys(timeFix).length) return named;
+    return { ...named, media: named.media.map((m) => (timeFix[m.id] !== undefined ? { ...m, captureTime: m.captureTime - timeFix[m.id]! } : m)) };
+  }, [originalScan, cameraOverrides, cameraNames, timeFix]);
   const sessionCameras = useMemo(() => {
     const bodies = new Map<string, SessionCamera>();
     for (const file of originalScan.media) {
@@ -289,13 +296,13 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
       } else if (a.groupId === UNKNOWN_GROUP_ID) {
         where.set(a.mediaId, CHECK);
         why.set(a.mediaId, "location");
-      } else if (m.timeSource === "file") {
+      } else if (m.timeSource === "file" && timeFix[a.mediaId] === undefined) {
         where.set(a.mediaId, CHECK);
         why.set(a.mediaId, "time");
       } else where.set(a.mediaId, a.groupId);
     }
     return { where, why };
-  }, [plan, media, overrides]);
+  }, [plan, media, overrides, timeFix]);
 
   // Places with whatever is left in them, numbered again in time order.
   const places = useMemo(() => {
@@ -350,10 +357,11 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
         addedCameras,
         cameraNames,
         clockFix,
+        timeFix,
       },
       filledPlaces,
     );
-  }, [options, names, destination, template, fileTemplate, writeGps, folder, overrides, checkOutput, userPlaces, marks, pastedGps, cameraOverrides, addedCameras, cameraNames, clockFix, filledPlaces]);
+  }, [options, names, destination, template, fileTemplate, writeGps, folder, overrides, checkOutput, userPlaces, marks, pastedGps, cameraOverrides, addedCameras, cameraNames, clockFix, timeFix, filledPlaces]);
 
   const checkIds = useMemo(
     () => [...placement.where].filter(([, g]) => g === CHECK).map(([id]) => id).sort((a, b) => assignments.get(a)!.phoneTime - assignments.get(b)!.phoneTime),
@@ -1095,6 +1103,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
             onContext={openContext}
             onKeys={tileKeys}
             onOpen={openPhoto}
+            onSetTime={setSettingTime}
             sectionRef={(el) => {
               if (el) sectionRefs.current.set(CHECK, el);
             }}
@@ -1379,6 +1388,16 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
           onSave={(name) => setCameraNames((prev) => ({ ...prev, [renaming]: name }))}
         />
       )}
+      {settingTime && (
+        <FixTimeDialog
+          forFile
+          fileName={media.get(settingTime)!.fileName}
+          shownTime={assignments.get(settingTime)!.phoneTime}
+          utcOffset={utcOffset}
+          onClose={() => setSettingTime(null)}
+          onFix={(delta) => setTimeFix((prev) => ({ ...prev, [settingTime]: (prev[settingTime] ?? 0) + delta }))}
+        />
+      )}
       {fixingTime && (
         <FixTimeDialog
           fileName={media.get(fixingTime)!.fileName}
@@ -1614,6 +1633,7 @@ function CheckSection({
   onDrag,
   onKeys,
   onOpen,
+  onSetTime,
   sectionRef,
 }: {
   ids: string[];
@@ -1631,6 +1651,8 @@ function CheckSection({
   folderName: string;
   utcOffset: number;
   onSend(ids: readonly string[], target: string): void;
+  /** "Set the time ›" on a file whose time was only the file's date. */
+  onSetTime(id: string): void;
   selected: ReadonlySet<string>;
   marks: Record<string, Marks>;
   onMark(id: string, change: (m: Marks) => Marks): void;
@@ -1770,7 +1792,9 @@ function CheckSection({
                   {reason === "location" ? t("desktop.check.why.location", { time: time(a.phoneTime) }) : t(`desktop.check.why.${reason}`)}
                 </div>
               </div>
-              {places.length > 0 ? (
+              {reason === "time" ? (
+                <TextAction onClick={() => onSetTime(row.id)}>{t("desktop.check.setTime")} ›</TextAction>
+              ) : places.length > 0 ? (
                 <Menu className="typed" label={`${t("desktop.check.choose")}: ${m.fileName}`} backLabel={t("desktop.menu.back")} trigger={<>{t("desktop.check.choose")} ›</>} items={choices([row.id])} />
               ) : (
                 <span />

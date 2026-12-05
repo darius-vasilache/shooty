@@ -243,6 +243,8 @@ export interface ReviewSnapshot {
   addedCameras?: Array<{ id: string; label: string; trusted?: boolean }>;
   cameraNames?: Record<string, string>;
   clockFix?: Record<string, number>;
+  /** Files whose own time was set by hand (their date was only the file's): ms to take off. */
+  timeFix?: Record<string, number>;
 }
 
 export interface ProjectOperator {

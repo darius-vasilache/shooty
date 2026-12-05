@@ -57,6 +57,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Event types: duplicate Wedding, add a place with coordinates, pick it on the first screen; the review starts with its name and places. Export it and import it on the other computer.
 - [ ] Team with two identical cameras (e.g. two R6, clips without serial): each member's files get their own camera row and clock; with "Owner name" set in the camera, it shows "Canon EOS R6 · Ana". The read cache is rebuilt once after this update (first scan a bit slower).
 - [ ] Review › a place's ⋯ › Set its position…: the map opens on it; after saving, its files get that GPS when moved. Same in Settings › Sessions › My places.
+- [ ] To check › "Set the time ›" on a file with only its file date (e.g. a photo edited or exported elsewhere): it goes to the place where you were at that time.
 
 ## Decided
 
@@ -121,7 +122,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 ## Review screen
 
 - [x] Hero number is the total file count, formatted with `Intl.NumberFormat` (2.911 in Romanian).
-- [x] **00 · To check** group, always first: files with no location (from the phone or the file), uncertain time (file date instead of camera clock), files the user sent there, and files that couldn't be read. Filter by reason; per row "Choose place ›" (closest in time listed first) or "Show in folder ›"; "Choose a place for all N ›" for the filtered set. *Still to do:* "Set time ›" for files with an uncertain time.
+- [x] **00 · To check** group, always first: files with no location (from the phone or the file), uncertain time (file date instead of camera clock), files the user sent there, and files that couldn't be read. Filter by reason; per row "Choose place ›" (closest in time listed first) or "Show in folder ›"; "Choose a place for all N ›" for the filtered set. "Set the time ›" on files with only the file's date: type when it was taken; only that file moves, and its place follows the new time (kept in the project).
 - [x] Files to check are never moved automatically. Output setting: leave in place (default) or move to `_To check` (`_De verificat`).
 - [x] Each place shows 7 tiles and a "+799 files" tile.
 - [x] "+N files" opens the **place view**: the whole place, virtualized grid, filter by photos / clips / shooter, multi-select, move the selection to another place or out of the group.
