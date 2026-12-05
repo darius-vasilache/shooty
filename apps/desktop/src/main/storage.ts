@@ -46,12 +46,13 @@ export async function migrateLegacy(appData: string, oldLogs: string | null): Pr
   for (const [old, name] of legacy) {
     const from = join(appData, old);
     const to = join(appData, STORAGE[name]);
-    if (!existsSync(from)) continue;
     try {
-      // "previews" → "Previews" differs only in case: on Windows and macOS that's the same
-      // folder, so go through a temporary name.
+      // Decide by the names really on disk: on Windows and macOS "previews" also "exists" when
+      // the folder is already called "Previews" (same folder), and renaming it again at every
+      // start fails when a file in it is open (EPERM). Only an entry spelt the old way moves.
       const entries = await readdir(appData);
-      if (entries.includes(STORAGE[name]) && from.toLowerCase() !== to.toLowerCase()) continue;
+      if (!entries.includes(old) || entries.includes(STORAGE[name])) continue;
+      // "previews" → "Previews" differs only in case: go through a temporary name.
       const tmp = `${from}.moving`;
       await rename(from, tmp);
       await rename(tmp, to);

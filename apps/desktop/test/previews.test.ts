@@ -108,3 +108,26 @@ describe("data folders", () => {
     expect(samePath("/a/Shooty/logs", "/a/Shooty/Logs", "linux")).toBe(false);
   });
 });
+
+describe("moving old data folders", () => {
+  it("leaves a folder alone once it has its new name", async () => {
+    const { migrateLegacy } = await import("../src/main/storage.js");
+    const app = tempDir();
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    mkdirSync(join(app, "Previews"));
+    writeFileSync(join(app, "Previews", "a.jpg"), "x");
+    await migrateLegacy(app, null);
+    expect(readdirSync(app)).toContain("Previews");
+    expect(readdirSync(app).some((n) => n.endsWith(".moving"))).toBe(false);
+  });
+
+  it("renames an old one", async () => {
+    const { migrateLegacy } = await import("../src/main/storage.js");
+    const app = tempDir();
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(app, "scan-cache"));
+    await migrateLegacy(app, null);
+    expect(readdirSync(app)).toContain("Index");
+    expect(readdirSync(app)).not.toContain("scan-cache");
+  });
+});
