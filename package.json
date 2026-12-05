@@ -11,6 +11,9 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "desktop": "pnpm --filter @shooty/desktop dev",
-    "demo": "pnpm --filter @shooty/desktop demo"
+    "demo": "pnpm --filter @shooty/desktop demo",
+    "mobile": "pnpm --filter @shooty/core build && pnpm --filter @shooty/mobile start",
+    "mobile:web": "pnpm --filter @shooty/core build && pnpm --filter @shooty/mobile web",
+    "electron:ensure": "pnpm --filter @shooty/desktop electron:ensure"
   }
 }
