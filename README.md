@@ -17,7 +17,7 @@ Your phone remembers *where* you were. Your computer sorts *what* you shot.
 
 ---
 
-> **🚧 Early days.** The desktop app works with demo data; the phone app is next. Read the [spec](docs/SPEC.md), open an issue, or star the repo to follow along.
+> **🚧 Alpha.** Shooty Desktop already sorts real cards (photos and clips) on Windows and macOS; the phone app is next. Read the [spec](docs/SPEC.md), open an issue, or star the repo to follow along.
 
 ![Shooty Desktop: review](docs/images/desktop-review-en.jpg)
 
@@ -56,21 +56,37 @@ Wedding_2026-06-14/
 
 ## Features
 
+### In Shooty Desktop today
+
 | | |
 |---|---|
-| 📍 **Location grouping** | Automatic clustering, predefined places, or manual overrides, mixed however each shoot needs |
-| ⏱️ **Camera clock sync** | Live QR code or screen OCR, per camera body. No timecode hardware needed |
-| 🎬 **Photo & video** | RAW, JPEG, HEIF, and video from Canon, Sony, Nikon, Fujifilm, Panasonic and more |
-| 🗂️ **Folders and/or bins** | Organize on disk, inside your editor, or both |
-| 📝 **Live logging** | Markers, notes, approximate in/out, good/bad takes, mapped onto your footage's timecode |
-| 🌍 **Geotagging** | Writes GPS to your photos (XMP sidecars for RAW) |
-| 👥 **Teams** | Combine reports from several shooters, with consistent place names across everyone's files |
-| 🗺️ **Offline maps** | OpenStreetMap region packs, no live tile requests |
-| ↩️ **Safe** | Preview before anything moves, never overwrites, full undo |
+| 📍 **Grouping by place** | Places come from the phone report, from the GPS in your files (phones, some cameras), or from places you saved (the studio, the church you always shoot in). Rename, merge, add a place by coordinates, a map link or a pin on the map |
+| 🔍 **Review before anything moves** | Every place with its photos and clips; **To check** gathers files with no place or an uncertain time. Place view for big groups, full-screen photo viewer, clips scrub on hover (log footage shown in Rec.709) |
+| ⭐ **Select and mark** | Click, Ctrl/⌘ and Shift to select, drag onto a place; stars, pick / reject flags and colour labels, also from the keyboard. Saved in standard XMP fields (rating, label, pick) when files move |
+| 📷 **Cameras and clocks** | One row per body with friendly names (ILCE-7M4 → α7 IV); rename a camera, move files to another camera, or fix its clock from one photo whose real time you know |
+| 🗂️ **Folders and file names** | Your own folder structure and file names from tokens (`{date}`, `{place}`, `{seq}`, `{camera}`, `{operator}`…), with a live example |
+| 🗺️ **Offline maps** | A small world map built in; download your country once (roads, streets or buildings) and places get real names ("Biserica Sf. Nicolae", a park, the neighbourhood). The download is the only time the app goes online |
+| ⚡ **Fast on a NAS** | Files are read once: reopening a folder checks them instead of reading them again, and previews are kept in a cache you control (location, size limit, clear) |
+| 🕘 **Recent projects** | Every session is saved as you work; reopen it with all your edits |
+| ↩️ **Safe** | Preview before anything moves, never overwrites, full undo (names and marks too) |
+| 👥 **Alone or as a team** | One block per team member, each with their folders and report |
+| 🔄 **One profile, every device** | A first-start setup (you, your team, your cameras, your places, the editor you use) and **Sync with the other device** by QR code, file or pasted code. No account |
+| 👾 **Your character** | A little pixel photographer who looks like you and animates while you work. [Redraw it](docs/CHARACTER.md) if you like |
 | 🌐 **English & Romanian** | Pick your language in settings, or follow your device |
-| 🗓️ **Event types** | Saved setups with name, icon, usual places, grouping and folder layout. Pick one and press Start. Share them as files |
+| 🔧 **Yours to tidy** | Everything the app keeps sits in one folder; move any part of it to another drive. Updates install from the app (Windows) |
 
-## Works with
+### Coming
+
+| | |
+|---|---|
+| 📱 **Phone app** | Logs your location, syncs camera clocks with a live QR code or by reading the camera's screen, markers and notes, the same profile and character |
+| 📝 **Live logging** | Markers, notes, approximate in/out, good/bad takes, mapped onto your footage's timecode |
+| 🎞️ **Editor bins** | Bins in Resolve and Premiere, collections in Lightroom, from the same review |
+| 🗓️ **Event types** | Saved setups with name, icon, usual places, grouping and folder layout. Pick one and press Start; share them as files or by QR |
+
+## Works with (planned)
+
+Today Shooty sorts files on disk and writes GPS and marks as XMP; the editor side comes next.
 
 | | Without a plugin | With the Shooty plugin |
 |---|---|---|
@@ -89,15 +105,18 @@ Shooty is built so that **your location history never leaves your devices**.
   - The full list of what can be sent is [one file you can read](packages/core/src/telemetry.ts).
 - Reports move only the way you choose: AirDrop, USB, SD card, or a direct local-network transfer.
 - Maps and place names come from offline data bundled with the app or downloaded only when you ask.
+- The app goes online only when you ask it to: downloading a map region, or checking for updates (at startup, can be turned off).
 
 ## Download
 
-Get Shooty Desktop from [**Releases**](https://github.com/darius-vasilache/shooty/releases):
+Shooty Desktop comes from [**Releases**](https://github.com/darius-vasilache/shooty/releases) (the first alpha is being tested now):
 
 | | |
 |---|---|
 | 🍎 **macOS** 12+ | `.dmg` for Apple chips (`arm64`) or Intel (`x64`) |
-| 🪟 **Windows** 10/11 | `.exe` installer (`x64` or `arm64`), in English or Romanian |
+| 🪟 **Windows** 10/11 | one `.exe` installer for `x64` and `arm64`, in English or Romanian |
+
+On Windows the app updates itself. On macOS it tells you when there's a new version and opens the download page.
 
 The apps aren't signed with paid certificates yet, so the first launch needs one extra click. The release page explains how.
 
@@ -107,14 +126,12 @@ The phone app for iOS and Android is coming next.
 
 ```
 shooty/
-├── packages/core           # ✅ shared TypeScript: report format, clock sync, grouping, event types, i18n, telemetry
+├── packages/core           # ✅ shared TypeScript: report format, clock sync, grouping, profile & sync, event types, i18n
 ├── packages/design-tokens  # ✅ colors, type, spacing, motion for every app
 ├── apps/desktop            # ✅ Electron (macOS & Windows)
-├── apps/mobile             # React Native + Expo (iOS & Android)
-├── plugins/resolve     # DaVinci Resolve (Lua)
-├── plugins/premiere    # Premiere Pro (UXP)
-├── plugins/lightroom   # Lightroom Classic (Lua)
-└── docs/               # spec and documentation
+├── apps/mobile             # 🔜 React Native + Expo (iOS & Android)
+├── plugins/                # 🔜 DaVinci Resolve, Premiere Pro, Lightroom Classic
+└── docs/                   # spec, to-do, releasing, the character
 ```
 
 ## Development
@@ -129,17 +146,24 @@ pnpm demo ~/Desktop/shooty-demo   # generate a demo shoot (needs ImageMagick)
 pnpm test
 ```
 
-See [apps/desktop/README.md](apps/desktop/README.md) for a walkthrough and [docs/RELEASING.md](docs/RELEASING.md) for building installers and publishing a release.
+To build an installer on your own machine: `pnpm --filter @shooty/desktop dist:win` (or `dist:mac`); it lands in `apps/desktop/dist/`.
+
+See [apps/desktop/README.md](apps/desktop/README.md) for a walkthrough, [docs/RELEASING.md](docs/RELEASING.md) for publishing a release, and [docs/TODO.md](docs/TODO.md) for what's being worked on.
 
 ## Roadmap
 
-- [ ] **M1 — Photos**: phone logging + QR sync → desktop grouping, moving, geotagging *(desktop ✅, phone next)*
-- [ ] **M2 — Video**: video metadata, QR sync in clips, Premiere XML, Resolve script
-- [ ] **M3 — Logging**: markers, notes, in/out, good/bad in Resolve, Premiere and Lightroom
-- [ ] **M4 — Teams & comfort**: multiple operators, local Wi-Fi transfer, screen OCR, offline maps
-- [ ] **M5 — Full plugins**: Premiere UXP, Lightroom Classic
+- [x] **Desktop: sort a shoot.** Read cards and NAS folders, group by place, review, move, geotag, undo
+- [x] **Desktop: review like an editor.** Selection, stars, flags, labels, XMP; place view, photo viewer, clip scrubbing; camera clock fixes
+- [x] **Desktop: comfort.** Offline maps and place names, recent projects, preview cache, folder and file name templates, updates
+- [x] **One profile.** First-start setup and device-to-device sync, your character
+- [ ] **First public alpha** of the desktop app (Windows, macOS): testing now
+- [ ] **Phone app**: location log, QR clock sync, the same setup, sync and character
+- [ ] **Logging**: markers, notes, in/out, good/bad from the phone onto your footage
+- [ ] **Editors**: Premiere XML, Resolve script, Lightroom collections, then full plugins
+- [ ] **Teams & comfort**: same-camera teams, event type editor, map search by name, local Wi-Fi transfer, screen OCR
+- [ ] **Signed apps**: Apple Developer ID, Windows code signing
 
-See [docs/SPEC.md](docs/SPEC.md) for details.
+The detailed list is in [docs/TODO.md](docs/TODO.md); the design is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Contributing
 

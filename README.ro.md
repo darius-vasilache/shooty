@@ -17,7 +17,7 @@ Telefonul ține minte *unde* ai fost. Calculatorul sortează *ce* ai filmat.
 
 ---
 
-> **🚧 E abia la început.** Aplicația de PC merge cu date demo; urmează aplicația de telefon. Citește [specificația](docs/SPEC.md) (în engleză), deschide un issue sau dă-i o stea ca să urmărești proiectul.
+> **🚧 Alpha.** Shooty Desktop sortează deja carduri reale (poze și clipuri) pe Windows și macOS; urmează aplicația de telefon. Citește [specificația](docs/SPEC.md) (în engleză), deschide un issue sau dă-i o stea ca să urmărești proiectul.
 
 ![Shooty Desktop: verificare](docs/images/desktop-review-ro.jpg)
 
@@ -57,21 +57,37 @@ Nunta_2026-06-14/
 
 ## Funcții
 
+### În Shooty Desktop, acum
+
 | | |
 |---|---|
-| 📍 **Grupare pe locații** | Grupare automată, locații predefinite sau alese manual, combinate cum are nevoie fiecare filmare |
-| ⏱️ **Sincronizarea ceasului** | QR live sau citirea ecranului camerei, pentru fiecare aparat. Fără hardware de timecode |
-| 🎬 **Foto și video** | RAW, JPEG, HEIF și video de la Canon, Sony, Nikon, Fujifilm, Panasonic și altele |
-| 🗂️ **Foldere și/sau bin-uri** | Organizare pe disc, în programul de montaj sau ambele |
-| 📝 **Notițe live** | Markere, notițe, in/out aproximativ, take-uri bune/proaste, puse pe timecode-ul filmărilor |
-| 🌍 **Geotagging** | Scrie coordonatele GPS în poze (fișiere XMP alăturate pentru RAW) |
-| 👥 **Echipe** | Combină rapoartele mai multor fotografi, cu aceleași nume de locații pentru toți |
-| 🗺️ **Hărți offline** | Pachete de regiuni OpenStreetMap, fără cereri live către servere de hărți |
-| ↩️ **În siguranță** | Previzualizare înainte de orice mutare, nu suprascrie nimic, undo complet |
+| 📍 **Grupare pe locații** | Locațiile vin din raportul de pe telefon, din GPS-ul fișierelor (telefoane, unele camere) sau din locurile tale salvate (studioul, biserica unde filmezi des). Redenumești, unești, adaugi o locație din coordonate, un link de hartă sau un pin pe hartă |
+| 🔍 **Verifici înainte să se mute ceva** | Fiecare locație cu pozele și clipurile ei; **De verificat** adună fișierele fără locație sau cu ora nesigură. Vedere pe locație pentru grupuri mari, poze pe tot ecranul, clipurile se derulează la hover (filmările log arătate în Rec.709) |
+| ⭐ **Selecție și marcaje** | Clic, Ctrl/⌘ și Shift ca să selectezi, tragi pe o locație; stele, steaguri ales / respins și etichete de culoare, și din tastatură. Salvate în câmpuri XMP standard (rating, etichetă, ales) când se mută fișierele |
+| 📷 **Camere și ceasuri** | Un rând pe aparat, cu nume prietenoase (ILCE-7M4 → α7 IV); redenumești o cameră, muți fișiere pe altă cameră sau îi corectezi ceasul după o poză a cărei oră reală o știi |
+| 🗂️ **Foldere și nume de fișiere** | Structura ta de foldere și nume de fișiere din etichete (`{date}`, `{place}`, `{seq}`, `{camera}`, `{operator}`…), cu exemplu pe loc |
+| 🗺️ **Hărți offline** | O hartă mică a lumii e inclusă; îți descarci o dată țara (drumuri, străzi sau clădiri) și locațiile primesc nume reale („Biserica Sf. Nicolae”, un parc, cartierul). Descărcarea e singurul moment în care aplicația iese pe internet |
+| ⚡ **Rapid pe NAS** | Fișierele se citesc o singură dată: la redeschidere sunt doar verificate, iar previzualizările stau într-un cache pe care îl controlezi (loc, limită, golire) |
+| 🕘 **Proiecte recente** | Fiecare sesiune se salvează din mers; o redeschizi cu toate modificările |
+| ↩️ **În siguranță** | Previzualizare înainte de orice mutare, nu suprascrie nimic, undo complet (și pentru nume și marcaje) |
+| 👥 **Singur sau în echipă** | Câte un bloc pentru fiecare membru, cu folderele și raportul lui |
+| 🔄 **Un profil, pe orice dispozitiv** | Configurare la prima pornire (tu, echipa, camerele, locurile, programul de montaj) și **Sincronizează cu celălalt dispozitiv** prin cod QR, fișier sau cod lipit. Fără cont |
+| 👾 **Personajul tău** | Un fotograf mic, în pixel art, care seamănă cu tine și se animă cât lucrezi. Îl poți [redesena](docs/CHARACTER.md) |
 | 🌐 **Engleză și română** | Alegi limba din setări sau o lași pe cea a dispozitivului |
-| 🗓️ **Tipuri de evenimente** | Configurări salvate cu nume, iconiță, locații obișnuite, grupare și structura folderelor. Alegi una și apeși Start. Le poți partaja ca fișiere |
+| 🔧 **Ordine la tine** | Tot ce păstrează aplicația stă într-un singur folder; orice parte din el se poate muta pe alt disc. Actualizările se instalează din aplicație (Windows) |
 
-## Compatibil cu
+### Urmează
+
+| | |
+|---|---|
+| 📱 **Aplicația de telefon** | Îți notează locația, sincronizează ceasurile camerelor cu un QR live sau citind ecranul camerei, markere și notițe, același profil și personaj |
+| 📝 **Notițe live** | Markere, notițe, in/out aproximativ, take-uri bune/proaste, puse pe timecode-ul filmărilor |
+| 🎞️ **Bin-uri în programul de montaj** | Bin-uri în Resolve și Premiere, colecții în Lightroom, din aceeași verificare |
+| 🗓️ **Tipuri de evenimente** | Configurări salvate cu nume, iconiță, locații obișnuite, grupare și structura folderelor. Alegi una și apeși Start; le partajezi ca fișier sau prin QR |
+
+## Compatibil cu (în plan)
+
+Acum Shooty sortează fișierele pe disc și scrie GPS-ul și marcajele în XMP; partea din programele de montaj urmează.
 
 | | Fără plugin | Cu pluginul Shooty |
 |---|---|---|
@@ -90,15 +106,18 @@ Shooty e construit astfel încât **istoricul locațiilor tale să nu părăseas
   - Lista completă a ce se poate trimite e [un singur fișier pe care îl poți citi](packages/core/src/telemetry.ts).
 - Rapoartele se mută doar cum alegi tu: AirDrop, USB, card SD sau transfer direct în rețeaua locală.
 - Hărțile și numele locurilor vin din date offline incluse în aplicație sau descărcate doar când ceri tu.
+- Aplicația iese pe internet doar când îi ceri: descărcarea unei regiuni de hartă sau verificarea actualizărilor (la pornire, se poate opri).
 
 ## Descărcare
 
-Descarcă Shooty Desktop din [**Releases**](https://github.com/darius-vasilache/shooty/releases):
+Shooty Desktop se descarcă din [**Releases**](https://github.com/darius-vasilache/shooty/releases) (primul alpha e acum în test):
 
 | | |
 |---|---|
 | 🍎 **macOS** 12+ | `.dmg` pentru cip Apple (`arm64`) sau Intel (`x64`) |
-| 🪟 **Windows** 10/11 | installer `.exe` (`x64` sau `arm64`), în engleză sau română |
+| 🪟 **Windows** 10/11 | un singur installer `.exe` pentru `x64` și `arm64`, în engleză sau română |
+
+Pe Windows aplicația se actualizează singură. Pe macOS îți spune când apare o versiune nouă și deschide pagina de descărcare.
 
 Aplicațiile nu sunt încă semnate cu certificate plătite, așa că la prima pornire e nevoie de un clic în plus. Pagina release-ului explică cum.
 
@@ -108,14 +127,12 @@ Aplicația de telefon pentru iOS și Android urmează.
 
 ```
 shooty/
-├── packages/core           # ✅ TypeScript comun: raport, sincronizare, grupare, tipuri de evenimente, traduceri, statistici
+├── packages/core           # ✅ TypeScript comun: raport, sincronizare, grupare, profil și sync, tipuri de evenimente, traduceri
 ├── packages/design-tokens  # ✅ culori, fonturi, spațieri, animații pentru toate aplicațiile
 ├── apps/desktop            # ✅ Electron (macOS și Windows)
-├── apps/mobile             # React Native + Expo (iOS și Android)
-├── plugins/resolve     # DaVinci Resolve (Lua)
-├── plugins/premiere    # Premiere Pro (UXP)
-├── plugins/lightroom   # Lightroom Classic (Lua)
-└── docs/               # specificație și documentație
+├── apps/mobile             # 🔜 React Native + Expo (iOS și Android)
+├── plugins/                # 🔜 DaVinci Resolve, Premiere Pro, Lightroom Classic
+└── docs/                   # specificație, de făcut, release-uri, personajul
 ```
 
 ## Dezvoltare
@@ -130,17 +147,24 @@ pnpm demo ~/Desktop/shooty-demo   # generează o filmare demo (are nevoie de Ima
 pnpm test
 ```
 
-Pașii detaliați (în engleză) sunt în [apps/desktop/README.md](apps/desktop/README.md), iar construirea installerelor și publicarea unui release în [docs/RELEASING.md](docs/RELEASING.md).
+Ca să faci un installer pe calculatorul tău: `pnpm --filter @shooty/desktop dist:win` (sau `dist:mac`); apare în `apps/desktop/dist/`.
+
+Pașii detaliați (în engleză) sunt în [apps/desktop/README.md](apps/desktop/README.md), publicarea unui release în [docs/RELEASING.md](docs/RELEASING.md), iar ce se lucrează acum în [docs/TODO.md](docs/TODO.md).
 
 ## Plan
 
-- [ ] **M1 — Poze**: notițe pe telefon + sincronizare QR → grupare, mutare și geotagging pe calculator *(PC ✅, urmează telefonul)*
-- [ ] **M2 — Video**: metadata video, sincronizare QR în clipuri, XML pentru Premiere, script pentru Resolve
-- [ ] **M3 — Notițe**: markere, notițe, in/out, good/bad în Resolve, Premiere și Lightroom
-- [ ] **M4 — Echipe și confort**: mai mulți operatori, transfer pe Wi-Fi local, citirea ecranului camerei, hărți offline
-- [ ] **M5 — Pluginuri complete**: Premiere UXP, Lightroom Classic
+- [x] **PC: sortezi o filmare.** Citește carduri și foldere de pe NAS, grupează pe locații, verifici, muți, geotagging, undo
+- [x] **PC: verifici ca într-un program de editare.** Selecție, stele, steaguri, etichete, XMP; vedere pe locație, poze pe tot ecranul, derulare în clipuri; corectarea ceasului camerelor
+- [x] **PC: confort.** Hărți și nume de locuri offline, proiecte recente, cache de previzualizări, șabloane pentru foldere și nume, actualizări
+- [x] **Un singur profil.** Configurare la prima pornire și sincronizare între dispozitive, personajul tău
+- [ ] **Primul alpha public** al aplicației de PC (Windows, macOS): acum în test
+- [ ] **Aplicația de telefon**: jurnal de locații, sincronizarea ceasului prin QR, aceeași configurare, sincronizare și personaj
+- [ ] **Notițe**: markere, notițe, in/out, good/bad de pe telefon, puse pe filmări
+- [ ] **Programe de montaj**: XML pentru Premiere, script pentru Resolve, colecții în Lightroom, apoi pluginuri complete
+- [ ] **Echipe și confort**: echipe cu aceeași cameră, editor de tipuri de evenimente, căutarea locurilor pe hartă după nume, transfer pe Wi-Fi local, citirea ecranului camerei
+- [ ] **Aplicații semnate**: Apple Developer ID, semnare de cod pe Windows
 
-Detalii în [docs/SPEC.md](docs/SPEC.md).
+Lista detaliată e în [docs/TODO.md](docs/TODO.md) (în engleză); designul, în [docs/SPEC.md](docs/SPEC.md).
 
 ## Contribuții
 
