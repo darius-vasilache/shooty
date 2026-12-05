@@ -24,51 +24,152 @@ import { paginate, type Item, type MenuPage } from "./types";
  */
 export function Menu({ pages, initial }: { pages: MenuPage[]; initial?: MenuPage["key"] }) {
   const theme = useBrand();
+  const c = theme.color;
   const [tab, setTab] = useState(Math.max(0, pages.findIndex((p) => p.key === initial)));
   const [sub, setSub] = useState(0);
   const page = pages[tab] ?? pages[0]!;
+  const { subs, items, at, setCursor } = usePaged(theme, page, sub);
+  const shown = Math.min(sub, subs.length - 1);
   const go = (i: number) => {
     setTab(i);
     setSub(0);
   };
-  const props = { theme, pages, page, tab, sub, go, setSub };
-  switch (theme.id) {
-    case "canon":
-      return <CanonMenu {...props} />;
-    case "nikon":
-      return <NikonMenu {...props} />;
-    case "sony":
-      return <SonyMenu {...props} />;
-    case "fujifilm":
-      return <FujiMenu {...props} />;
-    case "panasonic":
-      return <LumixMenu {...props} />;
-    default:
-      return <ShootyMenu theme={theme} pages={pages} />;
-  }
+  const help = helpOf(at);
+  const id = theme.id;
+  return (
+    <View style={[styles.flex, { backgroundColor: c.bg }]}>
+      <Header theme={theme} title={page.title} count={subs.length} shown={shown} setSub={setSub} />
+      <ScrollView style={styles.flex} contentContainerStyle={id === "shooty" ? styles.shootyList : id === "nikon" ? styles.nikonList : styles.list}>
+        <Items items={items} at={at} setCursor={setCursor} numbered={id === "sony"} />
+      </ScrollView>
+      {/* The help line for the row under the cursor (cameras put it at the bottom). */}
+      {help && id !== "shooty" ? <Text style={[styles.help, { color: c.fg2, borderTopColor: c.line, fontFamily: theme.font.menu }]}>{id === "nikon" ? `? ${help}` : help}</Text> : null}
+      {/* The page's main action stays put above the tabs; only the list scrolls. */}
+      {page.action ? <MenuButton onPress={page.action.onPress}>{page.action.label}</MenuButton> : null}
+      {id === "sony" && (
+        <View style={[styles.sonyFoot, { borderTopColor: c.line }]}>
+          <View style={styles.row}>
+            {subs.map((_, i) => (
+              <Pressable key={i} onPress={() => setSub(i)} hitSlop={6}>
+                <View style={[styles.sonyDot, { backgroundColor: i === shown ? c.accent : "#8A8A8A" }]} />
+              </Pressable>
+            ))}
+          </View>
+          <KeyHints theme={theme} hints={[["?", ""], ["MENU", "↩"]]} />
+        </View>
+      )}
+      {id === "fujifilm" && (
+        <View style={[styles.fujiFoot, { borderTopColor: c.line }]}>
+          <KeyHints theme={theme} hints={[["◀", "BACK"]]} />
+          <KeyHints theme={theme} hints={[["OK", "SET"]]} />
+        </View>
+      )}
+      <TabBar theme={theme} pages={pages} tab={tab} go={go} />
+    </View>
+  );
 }
 
-interface LayoutProps {
-  theme: BrandTheme;
-  pages: MenuPage[];
-  page: MenuPage;
-  tab: number;
-  sub: number;
-  go(i: number): void;
-  setSub(i: number): void;
-}
-
-/** Rows a page holds on each camera. */
+/** Rows a page holds on each camera; Nikon and Shooty scroll instead. */
 const PER_PAGE: Record<string, number> = { canon: 6, sony: 6, fujifilm: 7, panasonic: 6 };
 
 function usePaged(theme: BrandTheme, page: MenuPage, sub: number) {
-  const subs = useMemo(() => paginate(page.items, PER_PAGE[theme.id] ?? 99), [page, theme.id]);
+  const subs = useMemo(() => paginate(page.items, PER_PAGE[theme.id] ?? 999), [page, theme.id]);
   const items = subs[Math.min(sub, subs.length - 1)] ?? [];
   // The cursor: the chosen row if there is one, else the first; moved by a tap.
   const [cursor, setCursor] = useState<string | null>(null);
   const rows = items.filter((i): i is Extract<Item, { kind: "row" }> => i.kind === "row");
   const at = rows.find((r) => r.key === cursor) ?? rows.find((r) => r.selected) ?? rows[0];
   return { subs, items, at, setCursor };
+}
+
+/**
+ * The top of a page, in the camera's way: Canon's page numbers, Nikon's centred capitals, Sony's
+ * "‹ 1/2 ›", Fujifilm's title bar, Panasonic's boxed numbers, Shooty's small label.
+ */
+function Header({ theme, title, count, shown, setSub }: { theme: BrandTheme; title: string; count: number; shown: number; setSub(i: number): void }) {
+  const c = theme.color;
+  const nums = (boxed: boolean) => (
+    <View style={styles.nums}>
+      {Array.from({ length: count }, (_, i) => (
+        <Pressable key={i} onPress={() => setSub(i)} hitSlop={4} style={[styles.num, i === shown && (boxed ? { borderColor: c.accent } : { backgroundColor: "#8C0F12" }), boxed && styles.numBoxed]}>
+          <Text style={[styles.numText, { color: i === shown ? "#fff" : c.fg3, fontFamily: theme.font.menuBold }]}>{i + 1}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+  switch (theme.id) {
+    case "canon":
+      return (
+        <View>
+          <View style={styles.canonHead}>
+            {nums(false)}
+            <Text style={[styles.canonTitle, { color: c.fg, fontFamily: theme.font.menuBold }]}>{title}</Text>
+          </View>
+          <View style={[styles.line3, { backgroundColor: c.accent }]} />
+        </View>
+      );
+    case "nikon":
+      return <Text style={[styles.nikonTitle, { color: c.fg, fontFamily: theme.font.menuBold, borderBottomColor: "#5A5A5A" }]}>{title.toLocaleUpperCase()}</Text>;
+    case "sony":
+      return (
+        <View style={[styles.sonyHead, { borderBottomColor: c.line }]}>
+          <Text style={[styles.sonyTitle, { color: c.fg, fontFamily: theme.font.menuBold }]}>{title}</Text>
+          <Text style={[styles.sonyCount, { color: c.fg2, fontFamily: theme.font.menu }]}>
+            ‹ {shown + 1}/{count} ›
+          </Text>
+        </View>
+      );
+    case "fujifilm":
+      return (
+        <View style={styles.fujiHead}>
+          <Text style={[styles.fujiTitle, { color: c.fg, fontFamily: theme.font.menuBold }]}>{title.toLocaleUpperCase()}</Text>
+          <Text style={[styles.fujiCount, { color: c.fg2, fontFamily: theme.font.menu }]}>
+            {shown + 1}/{count}
+          </Text>
+        </View>
+      );
+    case "panasonic":
+      return (
+        <View style={[styles.lumixHead, { borderBottomColor: c.line }]}>
+          <Text style={[styles.lumixTitle, { color: c.fg, fontFamily: theme.font.menuBold }]}>{title.toLocaleUpperCase()}</Text>
+          {nums(true)}
+        </View>
+      );
+    default:
+      return <Text style={[styles.shootyTitle, { color: c.fg2, fontFamily: theme.font.label }]}>{title.toUpperCase()}</Text>;
+  }
+}
+
+const FUJI_TAGS: Record<string, string> = { shoot: "SHOOT", places: "PLACE", cameras: "CAM", sync: "SYNC", reports: "FILE", you: "SET UP" };
+
+/**
+ * The pages, always along the bottom where the thumb is, in every look: the camera's way of
+ * marking the current one (Canon's red block, Nikon's tan, Sony's purple, Fujifilm's light tile
+ * with names, Panasonic's blue, Shooty's red mark).
+ */
+function TabBar({ theme, pages, tab, go }: { theme: BrandTheme; pages: MenuPage[]; tab: number; go(i: number): void }) {
+  const c = theme.color;
+  const id = theme.id;
+  const on: Record<string, string> = { canon: c.accent, nikon: "#C9B98F", sony: "#7A3E8E", fujifilm: "#E4E4E4", panasonic: c.accent };
+  return (
+    <View style={[styles.tabBar, { backgroundColor: id === "shooty" ? c.bg : "#000", borderTopColor: id === "canon" ? c.accent : c.line, borderTopWidth: id === "canon" ? 3 : StyleSheet.hairlineWidth }]}>
+      {pages.map((p, i) => {
+        const current = i === tab;
+        const fill = id !== "shooty" && current ? on[id] : undefined;
+        const ink = fill ? (id === "nikon" || id === "fujifilm" ? "#111" : "#fff") : current ? c.accent : c.fg2;
+        return (
+          <Pressable key={p.key} accessibilityRole="tab" accessibilityLabel={p.title} accessibilityState={{ selected: current }} onPress={() => go(i)} style={[styles.tab, fill ? { backgroundColor: fill } : null]}>
+            <Icon name={p.icon} size={22} color={ink} />
+            {id === "fujifilm" || id === "shooty" ? (
+              <Text numberOfLines={1} style={[styles.tabLabel, { color: ink, fontFamily: id === "shooty" ? theme.font.label : theme.font.menuBold }]}>
+                {id === "fujifilm" ? FUJI_TAGS[p.key] : p.title.toUpperCase()}
+              </Text>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 /* ------------------------------------------------------------------ rows */
@@ -115,7 +216,7 @@ export function MenuRow({
 
   if (id === "canon") {
     row = (
-      <View style={[styles.canonRow, on && { borderColor: c.accent, backgroundColor: "#1A1A1A" }]}>
+      <View style={[styles.canonRow, on && { borderColor: c.accent, borderBottomColor: c.accent, backgroundColor: "#1A1A1A" }]}>
         {icon && <Icon name={icon} size={18} color={c.fg2} />}
         <Text numberOfLines={1} style={[styles.canonLabel, { color: disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: theme.font.menu }]}>
           {text(label)}
@@ -181,7 +282,7 @@ export function MenuRow({
     );
   } else {
     row = (
-      <View style={[styles.shootyRow, { borderBottomColor: c.line }, on && { borderColor: c.accent, borderWidth: 2, borderRadius: 10 }]}>
+      <View style={[styles.shootyRow, { borderBottomColor: c.line }, on && { borderColor: c.accent, borderBottomColor: c.accent, borderWidth: 2 }]}>
         {icon && <Icon name={icon} size={18} color={c.fg2} />}
         <View style={styles.flex}>
           <Text style={[styles.shootyLabel, { color: disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: on ? theme.font.menuBold : theme.font.menu }]}>{label}</Text>
@@ -221,17 +322,17 @@ export function MenuButton({ children, onPress, icon, disabled }: { children: st
     <Pressable accessibilityRole="button" accessibilityLabel={children} disabled={disabled} onPress={onPress} style={({ pressed }) => (pressed || disabled) && { opacity: disabled ? 0.35 : 0.75 }}>
       {id === "shooty" ? (
         <View style={[styles.shootyButton, { backgroundColor: c.accent }]}>
-          <Text style={[styles.buttonText, { color: c.onAccent, fontFamily: theme.font.display }]}>{label}</Text>
-          {icon ? <Icon name={icon} size={20} color={c.onAccent} /> : <Text style={[styles.buttonText, { color: c.onAccent }]}>→</Text>}
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.buttonText, { color: c.onAccent, fontFamily: theme.font.display }]}>{label}</Text>
+          {icon ? <Icon name={icon} size={20} color={c.onAccent} /> : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.buttonText, { color: c.onAccent }]}>→</Text>}
         </View>
       ) : id === "sony" ? (
         <View style={styles.sonyOkWrap}>
           <View style={[styles.sonyOk, { borderColor: "#fff" }]}>
-            <Text style={[styles.buttonText, { color: "#fff", fontFamily: theme.font.menuBold }]}>{label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.buttonText, { color: "#fff", fontFamily: theme.font.menuBold }]}>{label}</Text>
           </View>
         </View>
       ) : id === "nikon" ? (
-        <View style={styles.nikonRow}>
+        <View style={[styles.nikonRow, { marginHorizontal: 8, marginVertical: 10 }]}>
           <View style={[styles.nikonLabelCell, { backgroundColor: c.accent }]}>
             {icon && <Icon name={icon} size={18} color={c.onAccent} />}
             <Text style={[styles.nikonLabel, { color: c.onAccent, fontFamily: theme.font.menuBold }]}>{label}</Text>
@@ -250,7 +351,7 @@ export function MenuButton({ children, onPress, icon, disabled }: { children: st
           <View style={[styles.keyCap, { borderColor: id === "fujifilm" ? "#111" : "#fff" }]}>
             <Text style={[styles.keyCapText, { color: id === "fujifilm" ? "#111" : "#fff", fontFamily: theme.font.menuBold }]}>{key}</Text>
           </View>
-          <Text style={[styles.buttonText, { color: id === "fujifilm" ? "#111" : "#fff", fontFamily: theme.font.menuBold }]}>{label}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.buttonText, { color: id === "fujifilm" ? "#111" : "#fff", fontFamily: theme.font.menuBold }]}>{label}</Text>
         </View>
       )}
     </Pressable>
@@ -308,215 +409,25 @@ function Items({ items, at, setCursor, numbered }: { items: Item[]; at?: Item; s
 
 const helpOf = (at?: Item) => (at && at.kind === "row" ? at.help : undefined);
 
-/* ----------------------------------------------------------------- Canon */
-
-function CanonMenu({ theme, pages, page, tab, sub, go, setSub }: LayoutProps) {
-  const c = theme.color;
-  const { subs, items, at, setCursor } = usePaged(theme, page, sub);
-  return (
-    <View style={[styles.flex, { backgroundColor: c.bg }]}>
-      <View style={styles.canonTabs}>
-        {pages.map((p, i) => (
-          <Pressable key={p.key} accessibilityRole="tab" accessibilityLabel={p.title} accessibilityState={{ selected: i === tab }} onPress={() => go(i)} style={[styles.canonTab, i === tab && { backgroundColor: c.accent }]}>
-            <Icon name={p.icon} size={22} color="#fff" />
-          </Pressable>
-        ))}
-      </View>
-      <View style={[styles.canonLine, { backgroundColor: c.accent }]} />
-      <View style={styles.canonNums}>
-        {subs.map((_, i) => (
-          <Pressable key={i} onPress={() => setSub(i)} style={[styles.canonNum, i === Math.min(sub, subs.length - 1) && { backgroundColor: "#8C0F12" }]}>
-            <Text style={[styles.canonNumText, { color: "#fff", fontFamily: theme.font.menuBold }]}>{i + 1}</Text>
-          </Pressable>
-        ))}
-        <Text style={[styles.canonPageName, { color: c.fg2, fontFamily: theme.font.menu }]}>{page.title}</Text>
-      </View>
-      <ScrollView style={styles.flex} contentContainerStyle={styles.canonList}>
-        <Items items={items} at={at} setCursor={setCursor} />
-      </ScrollView>
-      {helpOf(at) ? <Text style={[styles.canonHelp, { color: c.fg2, borderTopColor: c.line, fontFamily: theme.font.menu }]}>{helpOf(at)}</Text> : null}
-      {page.action && <MenuButton onPress={page.action.onPress}>{page.action.label}</MenuButton>}
-    </View>
-  );
-}
-
-/* ----------------------------------------------------------------- Nikon */
-
-function NikonMenu({ theme, pages, page, tab, go }: LayoutProps) {
-  const c = theme.color;
-  const { items, at, setCursor } = usePaged(theme, page, 0);
-  return (
-    <View style={[styles.flex, styles.row, { backgroundColor: c.bg }]}>
-      <View style={styles.nikonRail}>
-        {pages.map((p, i) => (
-          <Pressable key={p.key} accessibilityRole="tab" accessibilityLabel={p.title} accessibilityState={{ selected: i === tab }} onPress={() => go(i)} style={[styles.nikonTab, i === tab && { backgroundColor: "#C9B98F" }]}>
-            <Icon name={p.icon} size={24} color={i === tab ? "#1A1A1A" : "#D8D8D8"} />
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.nikonDivider} />
-      <View style={styles.flex}>
-        <Text style={[styles.nikonTitle, { color: c.fg, fontFamily: theme.font.menuBold }]}>{page.title.toLocaleUpperCase()}</Text>
-        <View style={[styles.flex, styles.row]}>
-          <ScrollView style={styles.flex} contentContainerStyle={styles.nikonList}>
-            <Items items={items} at={at} setCursor={setCursor} />
-            {page.action && <MenuButton onPress={page.action.onPress}>{page.action.label}</MenuButton>}
-          </ScrollView>
-          <View style={styles.nikonScroll}>
-            <View style={styles.nikonThumb} />
-          </View>
-        </View>
-        {helpOf(at) ? <Text style={[styles.nikonHelp, { color: c.fg2, fontFamily: theme.font.menu }]}>? {helpOf(at)}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-/* ------------------------------------------------------------------ Sony */
-
-function SonyMenu({ theme, pages, page, tab, sub, go, setSub }: LayoutProps) {
-  const c = theme.color;
-  const { subs, items, at, setCursor } = usePaged(theme, page, sub);
-  const shown = Math.min(sub, subs.length - 1);
-  return (
-    <View style={[styles.flex, { backgroundColor: c.bg }]}>
-      <View style={styles.sonyTabs}>
-        {pages.map((p, i) => (
-          <Pressable key={p.key} accessibilityRole="tab" accessibilityLabel={p.title} accessibilityState={{ selected: i === tab }} onPress={() => go(i)} style={[styles.sonyTab, i === tab && { backgroundColor: "#7A3E8E" }]}>
-            <Icon name={p.icon} size={20} color="#fff" />
-          </Pressable>
-        ))}
-      </View>
-      <View style={[styles.sonyHead, { borderBottomColor: c.line }]}>
-        <Text style={[styles.sonyTitle, { color: c.fg, fontFamily: theme.font.menuBold }]}>{page.title}</Text>
-        <Text style={[styles.sonyCount, { color: c.fg2, fontFamily: theme.font.menu }]}>
-          ‹ {shown + 1}/{subs.length} ›
-        </Text>
-      </View>
-      <ScrollView style={styles.flex} contentContainerStyle={styles.sonyList}>
-        <Items items={items} at={at} setCursor={setCursor} numbered />
-        {page.action && <MenuButton onPress={page.action.onPress}>{page.action.label}</MenuButton>}
-      </ScrollView>
-      {helpOf(at) ? <Text style={[styles.sonyHelp, { color: c.fg2, fontFamily: theme.font.menu }]}>{helpOf(at)}</Text> : null}
-      <View style={[styles.sonyFoot, { borderTopColor: c.line }]}>
-        <View style={styles.row}>
-          {subs.map((_, i) => (
-            <Pressable key={i} onPress={() => setSub(i)} hitSlop={6}>
-              <View style={[styles.sonyDot, { backgroundColor: i === shown ? c.accent : "#8A8A8A" }]} />
-            </Pressable>
-          ))}
-        </View>
-        <KeyHints theme={theme} hints={[["?", ""], ["MENU", "↩"]]} />
-      </View>
-    </View>
-  );
-}
-
-/* -------------------------------------------------------------- Fujifilm */
-
-const FUJI_TAGS: Record<string, string> = { shoot: "SHOOT", places: "PLACE", cameras: "CAM", sync: "SYNC", reports: "FILE", you: "SET UP" };
-
-function FujiMenu({ theme, pages, page, tab, sub, go, setSub }: LayoutProps) {
-  const c = theme.color;
-  const { subs, items, at, setCursor } = usePaged(theme, page, sub);
-  const shown = Math.min(sub, subs.length - 1);
-  return (
-    <View style={[styles.flex, { backgroundColor: c.bg }]}>
-      <View style={[styles.fujiHead, { backgroundColor: "#2E2E2E" }]}>
-        <Text style={[styles.fujiTitle, { color: c.fg, fontFamily: theme.font.menuBold }]}>{page.title.toLocaleUpperCase()}</Text>
-        <Pressable onPress={() => setSub((shown + 1) % subs.length)} hitSlop={8}>
-          <Text style={[styles.fujiCount, { color: c.fg2, fontFamily: theme.font.menu }]}>
-            {shown + 1}/{subs.length}
-          </Text>
-        </Pressable>
-      </View>
-      <View style={[styles.flex, styles.row]}>
-        <View style={[styles.fujiRail, { backgroundColor: "#141414" }]}>
-          {pages.map((p, i) => (
-            <Pressable key={p.key} accessibilityRole="tab" accessibilityLabel={p.title} accessibilityState={{ selected: i === tab }} onPress={() => go(i)} style={[styles.fujiTab, i === tab && { backgroundColor: "#E4E4E4" }]}>
-              <Icon name={p.icon} size={20} color={i === tab ? "#111" : c.fg2} />
-              <Text style={[styles.fujiTag, { color: i === tab ? "#111" : c.fg3, fontFamily: theme.font.menuBold }]}>{FUJI_TAGS[p.key]}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <ScrollView style={styles.flex} contentContainerStyle={styles.fujiList}>
-          <Items items={items} at={at} setCursor={setCursor} />
-          {page.action && <MenuButton onPress={page.action.onPress}>{page.action.label}</MenuButton>}
-        </ScrollView>
-      </View>
-      {helpOf(at) ? <Text style={[styles.fujiHelp, { color: c.fg2, fontFamily: theme.font.menu }]}>{helpOf(at)}</Text> : null}
-      <View style={[styles.fujiFoot, { borderTopColor: c.line }]}>
-        <KeyHints theme={theme} hints={[["◀", "BACK"]]} />
-        <KeyHints theme={theme} hints={[["OK", "SET"]]} />
-      </View>
-    </View>
-  );
-}
-
-/* ------------------------------------------------------------- Panasonic */
-
-function LumixMenu({ theme, pages, page, tab, sub, go, setSub }: LayoutProps) {
-  const c = theme.color;
-  const { subs, items, at, setCursor } = usePaged(theme, page, sub);
-  const shown = Math.min(sub, subs.length - 1);
-  return (
-    <View style={[styles.flex, styles.row, { backgroundColor: c.bg }]}>
-      <View style={[styles.lumixTabs, { backgroundColor: c.panel }]}>
-        {pages.map((p, i) => (
-          <Pressable key={p.key} accessibilityRole="tab" accessibilityLabel={p.title} accessibilityState={{ selected: i === tab }} onPress={() => go(i)} style={[styles.lumixTab, i === tab && { backgroundColor: c.accent }]}>
-            <Icon name={p.icon} size={22} color="#fff" />
-          </Pressable>
-        ))}
-      </View>
-      <View style={[styles.lumixPages, { backgroundColor: "#0B1220", borderRightColor: c.line }]}>
-        {subs.map((_, i) => (
-          <Pressable key={i} onPress={() => setSub(i)} style={[styles.lumixPage, i === shown && { borderColor: c.accent }]}>
-            <Text style={[styles.lumixPageText, { color: i === shown ? "#fff" : c.fg3, fontFamily: theme.font.menuBold }]}>{i + 1}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.flex}>
-        <View style={[styles.lumixHead, { borderBottomColor: c.line }]}>
-          <Text style={[styles.lumixTitle, { color: c.fg, fontFamily: theme.font.menuBold }]}>{page.title.toLocaleUpperCase()}</Text>
-        </View>
-        <ScrollView style={styles.flex} contentContainerStyle={styles.lumixList}>
-          <Items items={items} at={at} setCursor={setCursor} />
-          {page.action && <MenuButton onPress={page.action.onPress}>{page.action.label}</MenuButton>}
-        </ScrollView>
-        {helpOf(at) ? <Text style={[styles.lumixHelp, { color: c.fg2, fontFamily: theme.font.menu }]}>{helpOf(at)}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-/* ---------------------------------------------------------------- Shooty */
-
-function ShootyMenu({ theme, pages }: { theme: BrandTheme; pages: MenuPage[] }) {
-  const c = theme.color;
-  return (
-    <ScrollView style={[styles.flex, { backgroundColor: c.bg }]} contentContainerStyle={styles.shootyBody}>
-      {pages.map((p) => (
-        <View key={p.key} style={styles.shootySection}>
-          <Text style={[styles.shootySectionLabel, { color: c.fg2, fontFamily: theme.font.label }]}>{p.title.toUpperCase()}</Text>
-          {p.items.map((item) =>
-            item.kind === "node" ? (
-              <View key={item.key}>{item.node}</View>
-            ) : (
-              <MenuRow key={item.key} label={item.label} value={item.value} detail={item.help} selected={item.selected} choice={item.choice} picked={item.selected} disabled={item.disabled} onPress={item.onPress} />
-            ),
-          )}
-          {p.action && <MenuButton onPress={p.action.onPress}>{p.action.label}</MenuButton>}
-        </View>
-      ))}
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
+  list: { paddingHorizontal: 8, paddingTop: 4, paddingBottom: 8 },
+  help: { fontSize: 14, lineHeight: 19, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  nums: { flexDirection: "row", gap: 6 },
+  num: { width: 26, height: 26, alignItems: "center", justifyContent: "center" },
+  numBoxed: { borderWidth: 1, borderColor: "transparent" },
+  numText: { fontSize: 16 },
+  canonHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 10 },
+  canonTitle: { fontSize: 20 },
+  line3: { height: 3, marginHorizontal: 8 },
+  shootyTitle: { fontSize: 13, letterSpacing: 1.5, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 8 },
+  shootyList: { paddingHorizontal: 16, paddingBottom: 8 },
+  tabBar: { flexDirection: "row", paddingHorizontal: 6, paddingTop: 6, paddingBottom: 4, gap: 4 },
+  tab: { flex: 1, height: 54, alignItems: "center", justifyContent: "center", gap: 3 },
+  tabLabel: { fontSize: 9, letterSpacing: 0.5 },
   flex: { flex: 1 },
   row: { flexDirection: "row" },
   note: { fontSize: 14, lineHeight: 20, paddingVertical: 8, paddingHorizontal: 4 },
-  buttonText: { fontSize: 17 },
+  buttonText: { fontSize: 17, flexShrink: 1 },
 
   // Canon
   canonTabs: { flexDirection: "row", paddingHorizontal: 8, paddingTop: 6, gap: 2 },
@@ -602,7 +513,7 @@ const styles = StyleSheet.create({
   shootyLabel: { fontSize: 17 },
   shootyDetail: { fontSize: 13, marginTop: 2 },
   shootyValue: { fontSize: 15 },
-  shootyButton: { minHeight: 56, marginVertical: 12, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  shootyButton: { minHeight: 56, marginVertical: 12, marginHorizontal: 16, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 
   // Key hints and key-style buttons
   hints: { flexDirection: "row", gap: 10, alignItems: "center" },

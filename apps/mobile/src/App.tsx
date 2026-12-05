@@ -27,7 +27,9 @@ import { themeFor } from "./brand/themes";
 import { I18nProvider } from "./i18n";
 import { Crash } from "./Crash";
 import { fileUri } from "./files";
-import { createTranslator, resolveLocale } from "@shooty/core";
+import { builtInPresets, createTranslator, resolveLocale } from "@shooty/core";
+import { allPresets } from "./presets";
+import { PresetEditor } from "./screens/PresetEditor";
 import { getLocales } from "expo-localization";
 import { endLive, onLiveButton, updateLive } from "./live";
 import { clearTrack, here, readTrack, startTracking, stopTracking, type LocationAccess } from "./location";
@@ -40,7 +42,7 @@ import { Sync } from "./screens/Sync";
 import { loadState, saveState, writeReport, type PhoneState } from "./store";
 
 const VERSION = "0.1.0";
-type Screen = "setup" | "home" | "session" | "clock" | "report" | "sync";
+type Screen = "setup" | "home" | "session" | "clock" | "report" | "sync" | "preset";
 
 /** 12 letters and digits: a session id the computer recognises in the clock QR. */
 const newSessionId = () => Array.from({ length: 12 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"[Math.floor(Math.random() * 56)]).join("");
@@ -73,6 +75,13 @@ export default function App() {
   // Strings for things outside the screens (the Live Activity, the error screen).
   const tRef = useRef(createTranslator(resolveLocale(state.profile.locale ?? "system", getLocales().map((l) => l.languageTag))).t);
   tRef.current = createTranslator(resolveLocale(state.profile.locale ?? "system", getLocales().map((l) => l.languageTag))).t;
+  // The event type open for reading and changing.
+  const [editing, setEditing] = useState<{ preset: EventPreset; isNew: boolean } | null>(null);
+  const locale = resolveLocale(state.profile.locale ?? "system", getLocales().map((l) => l.languageTag));
+  const presets = allPresets(locale, state.eventTypes);
+  const builtInIds = new Set(builtInPresets(locale).map((p) => p.id));
+  const savePreset = (p: EventPreset) => update((s) => ({ ...s, eventTypes: [...s.eventTypes.filter((e) => e.id !== p.id), p] }));
+  const dropPreset = (id: string) => update((s) => ({ ...s, eventTypes: s.eventTypes.filter((e) => e.id !== id) }));
   const [last, setLast] = useState<PhoneState["reports"][number] | null>(null);
 
   // Always from the latest state (a location can take seconds to arrive), saved on every change.
@@ -225,6 +234,15 @@ export default function App() {
               setScreen("sync");
             }}
             onSetup={() => setScreen("setup")}
+            presets={presets}
+            onEditPreset={(p) => {
+              setEditing(
+                p
+                  ? { preset: p, isNew: false }
+                  : { preset: { id: newId("custom").toLowerCase().replace(/[^a-z0-9-]/g, ""), name: "", description: "", icon: "camera", color: "#FF453A", places: [], settings: {}, output: {}, builtIn: false }, isNew: true },
+              );
+              setScreen("preset");
+            }}
           />
         );
       case "session":
@@ -240,6 +258,32 @@ export default function App() {
             onStop={() => void stop()}
           />
         );
+      case "preset":
+        return editing ? (
+          <PresetEditor
+            key={editing.preset.id}
+            preset={editing.preset}
+            isNew={editing.isNew}
+            changed={builtInIds.has(editing.preset.id) && state.eventTypes.some((e) => e.id === editing.preset.id)}
+            onSave={(p) => {
+              savePreset(p);
+              setScreen("home");
+            }}
+            onStart={(p) => {
+              savePreset(p);
+              void start(p);
+            }}
+            onDelete={() => {
+              dropPreset(editing.preset.id);
+              setScreen("home");
+            }}
+            onReset={() => {
+              dropPreset(editing.preset.id);
+              setScreen("home");
+            }}
+            onClose={() => setScreen("home")}
+          />
+        ) : null;
       case "clock":
         return <Clock sessionId={state.session!.sessionId} onDone={() => setScreen("session")} />;
       case "report":

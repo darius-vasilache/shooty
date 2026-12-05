@@ -9,6 +9,12 @@ maker's menus: no logos, no copied artwork, no makers' fonts.
 Code: `apps/mobile/src/brand/` (`themes.ts` colours and type, `Menu.tsx` the menus, `Quick.tsx`
 the quick menus, `types.ts` the shared model: pages of rows, free content, a main action, tiles).
 
+## Same in every look
+
+The **tabs are always along the bottom** (where the thumb is) and the page's **main action (Start)
+always sits just above them**, fixed; only the list scrolls. Each look keeps its own way of marking
+the current tab, its page header, rows, cursor and help line.
+
 ## What each look has
 
 ### Canon (EOS R menus)

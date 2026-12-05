@@ -1,13 +1,14 @@
-import { builtInPresets, CAMERA_BRANDS, live, removeItem, setProfile, upsertItem, type EventPreset, type ProfilePlace, type ShootyProfile } from "@shooty/core";
+import { CAMERA_BRANDS, live, removeItem, setProfile, upsertItem, type EventPreset, type ProfilePlace, type ShootyProfile } from "@shooty/core";
 import { useState } from "react";
-import { Alert, TextInput, View } from "react-native";
+import { Alert } from "react-native";
 import { Menu, MenuNote } from "../brand/Menu";
-import { useBrand } from "../brand/Theme";
 import { THEMES } from "../brand/themes";
 import type { Item } from "../brand/types";
 import { characterItems } from "../CharacterEditor";
 import { useI18n } from "../i18n";
-import { here } from "../location";
+import { liveStatus } from "../live";
+import { PlaceCapture } from "../PlaceCapture";
+import { explain } from "../presets";
 import type { PhoneState } from "../store";
 
 /**
@@ -22,6 +23,8 @@ export function Home({
   onShare,
   onSync,
   onSetup,
+  presets,
+  onEditPreset,
 }: {
   profile: ShootyProfile;
   reports: PhoneState["reports"];
@@ -30,12 +33,15 @@ export function Home({
   onShare(file: string): void;
   onSync(): void;
   onSetup(): void;
+  /** Shooty's event types and this phone's own. */
+  presets: EventPreset[];
+  /** Opens an event type to read and change it; null makes a new one. */
+  onEditPreset(p: EventPreset | null): void;
 }) {
   const { t, locale } = useI18n();
-  const theme = useBrand();
-  const presets = builtInPresets(locale);
   const [picked, setPicked] = useState(presets[0]!.id);
-  const [placeName, setPlaceName] = useState("");
+  const [capturing, setCapturing] = useState(false);
+  const chosen = presets.find((p) => p.id === picked) ?? presets[0]!;
   const fmt = new Intl.DateTimeFormat(locale === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const brands = profile.brands ?? [];
   const main = brands[0];
@@ -44,6 +50,12 @@ export function Home({
   const note = (key: string, text: string): Item => ({ kind: "node", key, rows: 2, node: <MenuNote>{text}</MenuNote> });
 
   return (
+    <>
+    <PlaceCapture
+      open={capturing}
+      onClose={() => setCapturing(false)}
+      onSave={(pl) => onChange({ ...profile, places: upsertItem<ProfilePlace>(profile.places, { id: `p-${Date.now().toString(36)}`, ...pl }) })}
+    />
     <Menu
       initial="shoot"
       pages={[
@@ -51,8 +63,13 @@ export function Home({
           key: "shoot",
           title: t("phone.page.shoot"),
           icon: "shoot",
-          items: presets.map((p) => ({ kind: "row", key: p.id, label: p.name, help: p.description, selected: picked === p.id, choice: true, onPress: () => setPicked(p.id) })),
-          action: { label: t("phone.home.start"), onPress: () => onStart(presets.find((p) => p.id === picked)!) },
+          items: [
+            // Each type says what it does (its places, how big a place is, when a stop counts…).
+            ...presets.map<Item>((p) => ({ kind: "row", key: p.id, label: p.name, help: explain(p, t).slice(0, 3).join(" · "), selected: picked === p.id, choice: true, onPress: () => setPicked(p.id) })),
+            { kind: "row", key: "edit", label: t("phone.preset.edit", { name: chosen.name }), help: explain(chosen, t).join(" · "), onPress: () => onEditPreset(chosen) },
+            { kind: "row", key: "new", label: t("eventTypes.new"), help: t("phone.preset.newHint"), onPress: () => onEditPreset(null) },
+          ],
+          action: { label: t("phone.home.start"), onPress: () => onStart(chosen) },
         },
         {
           key: "places",
@@ -71,34 +88,7 @@ export function Home({
                   { text: t("desktop.operator.remove"), style: "destructive", onPress: () => onChange({ ...profile, places: removeItem(profile.places, p.id) }) },
                 ]),
             })),
-            {
-              kind: "node",
-              key: "name",
-              rows: 1,
-              node: (
-                <View style={{ paddingHorizontal: 8 }}>
-                  <TextInput
-                    value={placeName}
-                    onChangeText={setPlaceName}
-                    placeholder={t("desktop.place.name")}
-                    placeholderTextColor={theme.color.fg3}
-                    style={{ color: theme.color.fg, fontFamily: theme.font.menu, fontSize: 18, borderBottomWidth: 2, borderBottomColor: theme.color.accent, paddingVertical: 8 }}
-                  />
-                </View>
-              ),
-            },
-            {
-              kind: "row",
-              key: "here",
-              label: t("phone.places.here"),
-              help: t("ob.places.text"),
-              onPress: async () => {
-                if (!placeName.trim()) return;
-                const at = await here();
-                onChange({ ...profile, places: upsertItem<ProfilePlace>(profile.places, { id: `p-${Date.now().toString(36)}`, name: placeName.trim(), radiusMeters: 150, ...(at ? { lat: at.lat, lon: at.lon } : {}) }) });
-                setPlaceName("");
-              },
-            },
+            { kind: "row", key: "here", label: t("phone.places.here"), help: t("ob.places.text"), onPress: () => setCapturing(true) },
           ],
         },
         {
@@ -147,10 +137,21 @@ export function Home({
               onPress: () => onChange(setProfile(profile, { locale: profile.locale === "ro" ? "en" : profile.locale === "en" ? "system" : "ro" })),
             },
             { kind: "row", key: "setup", label: t("phone.setup.again"), onPress: onSetup },
+            (() => {
+              const live = liveStatus();
+              return {
+                kind: "row" as const,
+                key: "live",
+                label: "Live Activity",
+                value: !live.available ? "--" : live.problem ? "!" : "ON",
+                help: !live.available ? t("phone.live.unavailable") : live.problem ? t("phone.live.problem", { message: live.problem }) : t("phone.live.ok"),
+              };
+            })(),
             ...characterItems(profile, onChange, t),
           ],
         },
       ]}
     />
+    </>
   );
 }

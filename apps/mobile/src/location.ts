@@ -87,9 +87,27 @@ export async function here(): Promise<{ lat: number; lon: number } | null> {
     if (status !== "granted" && (await Location.requestForegroundPermissionsAsync()).status !== "granted") return null;
     const fresh = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
     const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000));
-    const p = (await Promise.race([fresh, late])) ?? (await Location.getLastKnownPositionAsync().catch(() => null));
+    // A last known position only if it's recent and precise: an old one would put the place elsewhere.
+    const p = (await Promise.race([fresh, late])) ?? (await Location.getLastKnownPositionAsync({ maxAge: 120_000, requiredAccuracy: 60 }).catch(() => null));
     return p ? { lat: p.coords.latitude, lon: p.coords.longitude } : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Follows the position while a place is being saved, so the screen can show how precise it is
+ * and only save a good one. Returns a stop function.
+ */
+export async function watchHere(onFix: (fix: { lat: number; lon: number; accuracy: number | null }) => void): Promise<() => void> {
+  try {
+    const { status } = await Location.getForegroundPermissionsAsync();
+    if (status !== "granted" && (await Location.requestForegroundPermissionsAsync()).status !== "granted") return () => undefined;
+    const sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, (p) =>
+      onFix({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy ?? null }),
+    );
+    return () => sub.remove();
+  } catch {
+    return () => undefined;
   }
 }

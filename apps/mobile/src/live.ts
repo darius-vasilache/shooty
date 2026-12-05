@@ -23,15 +23,24 @@ const load = (): Module | null => {
 
 type Live = ReturnType<Module["SessionLive"]["start"]>;
 let current: Live | null = null;
+/** Why the last start didn't work, as iOS said it (shown under You, to find out). */
+let problem: string | null = null;
+
+/** Whether this build can show a Live Activity, and what went wrong last time if it didn't. */
+export function liveStatus(): { available: boolean; problem: string | null } {
+  return { available: !!load(), problem };
+}
 
 export function startLive(props: SessionActivity): void {
   try {
     const m = load();
     if (!m) return;
     current = m.SessionLive.getInstances()[0] ?? m.SessionLive.start(props, "shooty://session");
-    void current.update(props).catch(() => undefined);
-  } catch {
+    problem = null;
+    void current.update(props).catch((e: unknown) => (problem = e instanceof Error ? e.message : String(e)));
+  } catch (e) {
     current = null;
+    problem = e instanceof Error ? e.message : String(e);
   }
 }
 

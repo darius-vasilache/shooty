@@ -1,4 +1,4 @@
-import { emptyProfile, parseProfile, type ReportInput, type ShootyProfile } from "@shooty/core";
+import { emptyProfile, eventPresetSchema, parseProfile, type EventPreset, type ReportInput, type ShootyProfile } from "@shooty/core";
 import { readText, writeText } from "./files";
 
 /**
@@ -12,16 +12,22 @@ export interface PhoneState {
   session: ReportInput | null;
   /** Finished reports: file name and when. */
   reports: Array<{ file: string; name: string; at: number; places: number; points: number }>;
+  /** Event types made or changed on this phone (a changed built-in keeps its id). */
+  eventTypes: EventPreset[];
 }
 
 export function loadState(): PhoneState {
   try {
     const text = readText("state.json");
-    if (!text) return { profile: emptyProfile(), session: null, reports: [] };
+    if (!text) return { profile: emptyProfile(), session: null, reports: [], eventTypes: [] };
     const raw = JSON.parse(text) as Partial<PhoneState>;
-    return { profile: parseProfile(raw.profile) ?? emptyProfile(), session: raw.session ?? null, reports: raw.reports ?? [] };
+    const eventTypes = (raw.eventTypes ?? []).flatMap((e) => {
+      const parsed = eventPresetSchema.safeParse(e);
+      return parsed.success ? [parsed.data] : [];
+    });
+    return { profile: parseProfile(raw.profile) ?? emptyProfile(), session: raw.session ?? null, reports: raw.reports ?? [], eventTypes };
   } catch {
-    return { profile: emptyProfile(), session: null, reports: [] };
+    return { profile: emptyProfile(), session: null, reports: [], eventTypes: [] };
   }
 }
 

@@ -69,6 +69,8 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] The camera looks on a real iPhone: pick Canon, then Sony, Nikon, Fujifilm, Panasonic in Cameras; menus, colours, fonts and the live view change, everything still works. Tell what feels off compared with your own Canon's menus.
 - [ ] iPhone: save a place during a session (the crash), with the keyboard open the field and Save stay visible; the four buttons are clear.
 - [ ] iPhone (real build, not Expo Go): the Live Activity shows on the Lock Screen and in the Dynamic Island; Marker and This place work from there.
+- [ ] If the Live Activity doesn't show: You › Live Activity says why (send it to me).
+- [ ] Save where I am (Places): the place lands where you are; the ± m goes down outside.
 - [ ] Android: `pnpm mobile` with Expo Go, then an APK from `eas build -p android --profile preview`; a session with the screen off keeps noting places.
 
 ## Decided
@@ -313,6 +315,11 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Fields stay above the keyboard; an error screen instead of closing; "This place" notes the place at once and adds its position when it arrives (8 s, else the last known), state always from the latest (fix for the crash when saving a place).
 - [x] Live Activity on the Lock Screen and in the Dynamic Island while recording (REC, event, running time, counts) with Marker and This place buttons (expo-widgets; real build, iOS 16.2+, buttons iOS 17+).
 - [x] Android set up (background location notification, adaptive icon, APK builds): docs/ANDROID.md.
+- [x] Tabs along the bottom in every look (same place everywhere), each look's header on top (page numbers, centred title, ‹ 1/2 ›…); the page's main action (Start) fixed above the tabs, only the list scrolls. Selection frames square and closed all round.
+- [x] Event types explained in plain words from their settings (usual places, radius, when a stop counts, between places, folders, GPS) and editable on the phone: name, description, usual places, radius and stop time with − / +, between places, folder layout, GPS; Shooty's own can be changed and put back; new ones. (Phone only for now; syncing them with the computer is to do.)
+- [x] Saving a place: a sheet that follows the GPS live (± m) and saves only a precise fix (or a rough one after 15 s, marked); old last-known positions no longer used.
+- [x] You › Live Activity: whether this build can show one, and iOS's reason if it didn't start.
+- [ ] Sync event types between phone and computer.
 - [ ] Event type editor; places list from the profile; camera sync by reading the camera's screen (OCR); in / out, good / bad.
 - [ ] Recording state across app restarts tested on a device; battery use over a whole wedding day.
 - [ ] Android.

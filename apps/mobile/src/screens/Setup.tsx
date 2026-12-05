@@ -7,7 +7,7 @@ import { THEMES } from "../brand/themes";
 import { Character } from "../Character";
 import { CharacterEditor } from "../CharacterEditor";
 import { useI18n } from "../i18n";
-import { here } from "../location";
+import { PlaceCapture } from "../PlaceCapture";
 
 const STEPS = ["welcome", "you", "work", "cameras", "places", "editor", "done"] as const;
 type Step = (typeof STEPS)[number];
@@ -23,8 +23,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
   const c = theme.color;
   const [step, setStep] = useState<Step>("welcome");
   const [newMember, setNewMember] = useState("");
-  const [placeName, setPlaceName] = useState("");
-  const [locating, setLocating] = useState(false);
+  const [capturing, setCapturing] = useState(false);
   const index = STEPS.indexOf(step);
   const go = (d: number) => setStep(STEPS[Math.min(STEPS.length - 1, Math.max(0, index + d))]!);
   const avatar = (profile.avatar && decodeAvatar(profile.avatar)) || DEFAULT_AVATAR;
@@ -142,18 +141,11 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
             {places.map((p) => (
               <MenuRow key={p.id} label={p.name} detail={p.lat !== undefined ? `${p.lat.toFixed(4)}, ${p.lon!.toFixed(4)}` : t("ob.places.noPosition")} value="×" onPress={() => onChange({ ...profile, places: removeItem(profile.places, p.id) })} />
             ))}
-            <TextInput style={[styles.input, input]} value={placeName} placeholder={t("desktop.place.name")} placeholderTextColor={c.fg3} onChangeText={setPlaceName} />
-            <MenuRow
-              icon="pin"
-              label={locating ? "…" : t("phone.places.here")}
-              onPress={async () => {
-                if (!placeName.trim() || locating) return;
-                setLocating(true);
-                const at = await here();
-                setLocating(false);
-                onChange({ ...profile, places: upsertItem<ProfilePlace>(profile.places, { id: `p-${Date.now().toString(36)}`, name: placeName.trim(), radiusMeters: 150, ...(at ? { lat: at.lat, lon: at.lon } : {}) }) });
-                setPlaceName("");
-              }}
+            <MenuRow icon="pin" label={t("phone.places.here")} onPress={() => setCapturing(true)} />
+            <PlaceCapture
+              open={capturing}
+              onClose={() => setCapturing(false)}
+              onSave={(pl) => onChange({ ...profile, places: upsertItem<ProfilePlace>(profile.places, { id: `p-${Date.now().toString(36)}`, ...pl }) })}
             />
           </>
         );
