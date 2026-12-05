@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import { AUTHOR_URL } from "../shared/links.js";
 import type { MapDownloadProgress, Progress, ShootyApi, UpdateState } from "../shared/types.js";
 
 const api: ShootyApi = {
@@ -40,6 +41,8 @@ const api: ShootyApi = {
   undo: (journalPath) => ipcRenderer.invoke("undo", journalPath),
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openReleases: () => ipcRenderer.invoke("open:releases"),
+  authorLink: AUTHOR_URL,
+  openAuthor: () => ipcRenderer.invoke("open:author"),
   thumbnailUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}`,
   scrubFrameUrl: (mediaId, i) => `shooty-thumb://media/${encodeURIComponent(mediaId)}?frame=${i}`,
   photoUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}?view=photo`,

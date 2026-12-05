@@ -3,6 +3,7 @@ import { shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { RecentProjects } from "./RecentProjects";
 import { Buddy } from "./Buddy";
+import { MadeIn } from "./MadeIn";
 import { DEFAULT_AVATAR } from "../avatar";
 import type { AvatarOptions } from "../../../shared/types";
 import { Button, IconButton, Reveal, TextAction } from "../ui";
@@ -85,17 +86,26 @@ export function Setup({
             <li key={op.id} className="shooter rise" style={{ ["--d" as string]: `${260 + index * 80}ms` }}>
               <div className="shooter-head">
                 <span className="label idx num">{String(index + 1).padStart(2, "0")}</span>
-                <input
-                  className="name-input"
-                  name={`shooter-${index + 1}`}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={op.name}
-                  placeholder={solo && operators.length === 1 ? t("desktop.operator.placeholder.solo") : t("desktop.operator.placeholder")}
-                  aria-invalid={unnamed.includes(op)}
-                  aria-label={t("desktop.operator.name")}
-                  onChange={(e) => update(op.id, { name: e.target.value })}
-                />
+                {/* The hint is our own text, not a placeholder: when a second person is added it
+                    changes from "Your name (optional)" to "Member's name", and fades across
+                    instead of jumping. */}
+                <span className="name-field">
+                  <input
+                    className="name-input"
+                    name={`shooter-${index + 1}`}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={op.name}
+                    aria-invalid={unnamed.includes(op)}
+                    aria-label={t("desktop.operator.name")}
+                    onChange={(e) => update(op.id, { name: e.target.value })}
+                  />
+                  {!op.name && (
+                    <span key={solo && operators.length === 1 ? "solo" : "team"} className="name-ghost" aria-hidden="true">
+                      {solo && operators.length === 1 ? t("desktop.operator.placeholder.solo") : t("desktop.operator.placeholder")}
+                    </span>
+                  )}
+                </span>
                 {operators.length > 1 && (
                   <IconButton icon="x" size={14} label={t("desktop.operator.remove")} onClick={() => onChange(operators.filter((o) => o.id !== op.id))} />
                 )}
@@ -155,7 +165,7 @@ export function Setup({
       <footer className="setup-foot">
         <div className="foot-text">
           <p>{t("desktop.privacy")}</p>
-          <p className="made-in">{t("app.madeIn").replace(/\s*🇷🇴/u, "")}</p>
+          <MadeIn className="foot-made" />
         </div>
         <div className="foot-action">
           {shooters.length === 0 && <span className="hint">{t("desktop.setup.needFolder")}</span>}

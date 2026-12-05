@@ -65,10 +65,25 @@ export async function migrateLegacy(appData: string, oldLogs: string | null): Pr
   if (existsSync(join(appData, "Chromium"))) {
     for (const name of CHROMIUM) await rm(join(appData, name), { recursive: true, force: true }).catch(() => undefined);
   }
-  // Logs used to live in the system's log folder.
-  if (oldLogs && resolve(oldLogs) !== resolve(join(appData, STORAGE.logs)) && existsSync(oldLogs)) {
-    await moveFolder(oldLogs, join(appData, STORAGE.logs)).catch((error: unknown) => log("storage: could not move old logs", error));
+  // Logs used to live in the system's log folder (on Windows, "logs" right here: the same
+  // folder as "Logs" there, so it only gets its new capital).
+  const newLogs = join(appData, STORAGE.logs);
+  if (oldLogs && existsSync(oldLogs) && !samePath(oldLogs, newLogs)) {
+    await moveFolder(oldLogs, newLogs).catch((error: unknown) => log("storage: could not move old logs", error));
+  } else if (oldLogs && existsSync(oldLogs) && resolve(oldLogs) !== resolve(newLogs)) {
+    const tmp = `${oldLogs}.moving`;
+    await rename(oldLogs, tmp).then(() => rename(tmp, newLogs)).catch(() => undefined);
   }
+}
+
+/**
+ * The same folder? Windows and macOS don't tell "logs" from "Logs" (their usual disks are
+ * case-insensitive); Linux does.
+ */
+export function samePath(a: string, b: string, platform: NodeJS.Platform = process.platform): boolean {
+  const x = resolve(a);
+  const y = resolve(b);
+  return platform === "linux" ? x === y : x.toLowerCase() === y.toLowerCase();
 }
 
 /** Total size of a folder, in bytes. */
@@ -96,7 +111,7 @@ const within = (inner: string, outer: string) => {
  * whole. The target is created; if it already has files, they're kept and merged.
  */
 export async function moveFolder(from: string, to: string): Promise<void> {
-  if (resolve(from) === resolve(to)) return;
+  if (samePath(from, to)) return;
   if (within(to, from)) throw new Error("A folder can't move inside itself");
   await mkdir(to, { recursive: true });
   if (existsSync(from)) {

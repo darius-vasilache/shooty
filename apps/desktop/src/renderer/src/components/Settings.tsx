@@ -5,6 +5,7 @@ import { formatBytes, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { usePrefs } from "../prefs";
 import { AvatarSettings } from "./AvatarSettings";
+import { MadeIn } from "./MadeIn";
 import { SyncDialog } from "./SyncDialog";
 import { MapSettings } from "./MapSettings";
 import { SessionDefaultsSettings } from "./SessionDefaults";
@@ -116,14 +117,7 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
           <p>{t("settings.about.line")}</p>
           <TextAction onClick={() => void window.shooty.openReleases()}>{t("settings.about.releases")} ›</TextAction>
           <TextAction onClick={() => void window.shooty.openLogs()}>{t("settings.about.logs")} ›</TextAction>
-          <div className="made">
-            <span className="flag" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="label">{t("app.madeIn").replace(/\s*🇷🇴/u, "")}</span>
-          </div>
+          <MadeIn />
         </section>
             </>
           )}

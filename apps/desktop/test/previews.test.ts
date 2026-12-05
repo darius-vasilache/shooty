@@ -88,3 +88,12 @@ describe("preview cache", () => {
     expect((await reopened.get(previewKey(file)))?.log).toBe("apple-log");
   });
 });
+
+describe("data folders", () => {
+  it("treats folders that differ only in case as one on Windows and macOS", async () => {
+    const { samePath } = await import("../src/main/storage.js");
+    expect(samePath("/a/Shooty/logs", "/a/Shooty/Logs", "win32")).toBe(true);
+    expect(samePath("/a/Shooty/logs", "/a/Shooty/Logs", "darwin")).toBe(true);
+    expect(samePath("/a/Shooty/logs", "/a/Shooty/Logs", "linux")).toBe(false);
+  });
+});

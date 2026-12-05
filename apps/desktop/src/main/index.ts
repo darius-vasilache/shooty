@@ -27,6 +27,7 @@ import { folderSize, migrateLegacy, moveFolder, STORAGE_NAMES, storagePaths, tar
 import { createPlaceNamer } from "./place-names.js";
 import { createUpdater, networkProblem } from "./updates.js";
 import { createProjectStore } from "./projects.js";
+import { AUTHOR_URL } from "../shared/links.js";
 import { openScanCache, type ScanCache } from "./scan-cache.js";
 import type { FileFacts } from "./scan.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
@@ -319,6 +320,8 @@ function registerIpc(): void {
   });
   // The only link the app opens: a fixed address, in the user's browser, on their click.
   ipcMain.handle("open:releases", () => shell.openExternal(RELEASES_URL));
+  // The author's page: a fixed address, opened only on the user's click.
+  ipcMain.handle("open:author", () => (AUTHOR_URL ? shell.openExternal(AUTHOR_URL) : undefined));
   ipcMain.handle("settings:get", () => loadSettings(settingsPath));
   ipcMain.handle("settings:set", async (_e, patch: Partial<AppSettings>) => {
     const current = await loadSettings(settingsPath);

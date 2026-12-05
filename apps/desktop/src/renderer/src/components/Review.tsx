@@ -618,6 +618,42 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   };
   const selectedIds = visualOrder.filter((id) => selected.has(id));
 
+  // Drag and drop: files (the whole selection, if the dragged one is in it) onto a place in
+  // the rail, or onto "To check".
+  const DRAG_TYPE = "application/x-shooty-files";
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const startDrag = (e: React.DragEvent<HTMLElement>, id: string) => {
+    const ids = selected.has(id) ? [...selected] : [id];
+    e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
+    e.dataTransfer.effectAllowed = "move";
+    // A small label under the pointer: how many files go.
+    const tag = document.createElement("div");
+    tag.className = "drag-tag label";
+    tag.textContent = t("count.files", { count: ids.length });
+    document.body.append(tag);
+    e.dataTransfer.setDragImage(tag, -12, -12);
+    window.setTimeout(() => tag.remove(), 0);
+  };
+  const dropOn = (target: string) => ({
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (dropTarget !== target) setDropTarget(target);
+    },
+    onDragLeave: () => setDropTarget((current) => (current === target ? null : current)),
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      const raw = e.dataTransfer.getData(DRAG_TYPE);
+      setDropTarget(null);
+      if (!raw) return;
+      e.preventDefault();
+      const ids = (JSON.parse(raw) as string[]).filter((id) => media.has(id));
+      if (!ids.length) return;
+      sendTo(ids, target);
+      setSelected(new Set());
+    },
+  });
+
   /** Send files somewhere: a place id, or CHECK. */
   const sendTo = (ids: readonly string[], target: string) => setOverrides((prev) => Object.fromEntries([...Object.entries(prev), ...ids.map((id) => [id, target])]));
 
@@ -790,6 +826,9 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
           if (m.kind === "photo" && !(e.target as HTMLElement).closest("button")) openPhoto(m.id);
         }}
         onContextMenu={(e) => openContext(e, m.id)}
+        draggable
+        onDragStart={(e) => startDrag(e, m.id)}
+        onDragEnd={() => setDropTarget(null)}
         onKeyDown={(e) => tileKeys(e, m.id)}
       >
         {m.kind === "photo" && (
@@ -877,7 +916,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
           <ol className="rows">
             {(checkIds.length > 0 || scan.errors.length > 0) && (
               <li>
-                <button className={`check-row ${active === CHECK ? "current" : ""}`} onClick={() => jumpTo(CHECK)}>
+                <button className={`check-row ${active === CHECK ? "current" : ""} ${dropTarget === CHECK ? "drop" : ""}`} onClick={() => jumpTo(CHECK)} {...dropOn(CHECK)}>
                   <span className="label num idx">00</span>
                   <span className="name">{t("desktop.check.title")}</span>
                   <span className="label num">{fmt.format(checkIds.length + scan.errors.length)}</span>
@@ -886,7 +925,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
             )}
             {places.map((g) => (
               <li key={g.id}>
-                <button className={active === g.id ? "current" : ""} onClick={() => jumpTo(g.id)}>
+                <button className={`${active === g.id ? "current" : ""} ${dropTarget === g.id ? "drop" : ""}`} onClick={() => jumpTo(g.id)} {...dropOn(g.id)}>
                   <span className="label num idx">{String(g.seq).padStart(2, "0")}</span>
                   <span className="name">{groupName(g)}</span>
                   <span className="label num">{fmt.format(g.mediaIds.length)}</span>
@@ -988,6 +1027,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
 
         {(checkIds.length > 0 || scan.errors.length > 0) && (
           <CheckSection
+            onDrag={startDrag}
             ids={checkIds}
             errors={scan.errors}
             why={placement.why}
@@ -1518,6 +1558,7 @@ function CheckSection({
   onMark,
   onSelect,
   onContext,
+  onDrag,
   onKeys,
   onOpen,
   sectionRef,
@@ -1542,6 +1583,7 @@ function CheckSection({
   onMark(id: string, change: (m: Marks) => Marks): void;
   onSelect(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: string): void;
   onContext(e: { clientX: number; clientY: number; preventDefault(): void }, id: string): void;
+  onDrag(e: React.DragEvent<HTMLElement>, id: string): void;
   onKeys(e: React.KeyboardEvent<HTMLElement>, id: string): void;
   onOpen(id: string): void;
   sectionRef(el: HTMLElement | null): void;
@@ -1639,6 +1681,8 @@ function CheckSection({
                 onSelect(e, row.id);
               }}
               onContextMenu={(e) => onContext(e, row.id)}
+              draggable
+              onDragStart={(e) => onDrag(e, row.id)}
               onDoubleClick={(e) => {
                 if (m.kind === "photo" && !(e.target as HTMLElement).closest("button")) onOpen(m.id);
               }}

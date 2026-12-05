@@ -435,6 +435,27 @@ button:disabled {
   display: grid;
   gap: 3px;
   min-width: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.recent-text:disabled {
+  cursor: default;
+}
+
+.recent-text:hover:not(:disabled) .recent-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.recent-text:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 
 .recent-name {
@@ -547,6 +568,18 @@ button:disabled {
 .swatch-button:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
+}
+
+.avatar-code {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.avatar-code .text-input {
+  letter-spacing: 0.06em;
 }
 
 .avatar-foot {
@@ -776,6 +809,21 @@ button:disabled {
 
 .sync .bad {
   color: var(--rec);
+}
+
+/* Drag and drop: a place in the rail lights up under dragged files; the tag under the pointer. */
+.rows button.drop {
+  background: rgba(255, 69, 58, 0.14);
+  box-shadow: inset 2px 0 0 var(--rec);
+}
+
+.drag-tag {
+  position: fixed;
+  top: -100px;
+  left: -100px;
+  padding: 4px 8px;
+  color: #000;
+  background: var(--rec);
 }
 
 /* --------------------------------------------------------- controls */
@@ -1568,8 +1616,45 @@ button:disabled {
   transition: border-color 150ms var(--ease);
 }
 
-.name-input::placeholder {
+.name-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The name's hint, over the empty field: fades in when it changes, never jumps. */
+.name-ghost {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-size: 24px;
+  line-height: 1.12;
   color: var(--fg-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  pointer-events: none;
+  animation: ghost-in 360ms var(--ease) both;
+}
+
+@keyframes ghost-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name-ghost {
+    animation: none;
+  }
+}
+
+[data-motion="reduced"] .name-ghost {
+  animation: none;
 }
 
 .name-input:hover {
@@ -1652,8 +1737,27 @@ button:disabled {
   color: var(--fg-2);
 }
 
-.foot-text .made-in {
-  color: var(--fg-3);
+.made.foot-made {
+  margin-top: 6px;
+}
+
+.made-follow {
+  margin-left: 6px;
+  padding: 0;
+  color: var(--fg-2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 150ms var(--ease);
+}
+
+.made-follow:hover {
+  color: var(--rec);
+}
+
+.made-follow:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 
 .foot-action {

@@ -24,7 +24,8 @@ export function RecentProjects({ onOpen }: { onOpen(id: string): void }) {
       <ul>
         {projects.slice(0, 8).map((p) => (
           <li key={p.id} className={p.applied ? "applied" : ""}>
-            <div className="recent-text">
+            {/* The name opens it too: the whole text is one button. */}
+            <button type="button" className="recent-text" disabled={!!p.applied} onClick={() => onOpen(p.id)}>
               <span className="recent-name">{p.name}</span>
               <span className="meta num">
                 {[
@@ -36,7 +37,7 @@ export function RecentProjects({ onOpen }: { onOpen(id: string): void }) {
                   .filter(Boolean)
                   .join(" · ")}
               </span>
-            </div>
+            </button>
             {!p.applied && <TextAction onClick={() => onOpen(p.id)}>{t("projects.open")} ›</TextAction>}
             <IconButton icon="x" size={13} label={t("projects.remove", { name: p.name })} onClick={async () => setProjects(await window.shooty.deleteProject(p.id))} />
           </li>

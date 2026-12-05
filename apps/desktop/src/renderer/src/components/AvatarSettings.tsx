@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import type { AvatarOptions } from "../../../shared/types";
-import { ACCESSORIES, CAMERAS, encodeAvatar, HAIR_COLORS, HAIR_STYLES, PANTS, randomAvatar, SKINS, TOPS } from "../avatar";
+import { ACCESSORIES, CAMERAS, decodeAvatar, encodeAvatar, HAIR_COLORS, HAIR_STYLES, PANTS, randomAvatar, SKINS, TOPS } from "../avatar";
 import { useI18n } from "../i18n";
 import { Segmented, TextAction } from "../ui";
 import { Buddy } from "./Buddy";
@@ -31,6 +32,14 @@ function Swatches({ label, colors, value, onChange }: { label: string; colors: r
 /** Settings › General › Your character: build the pixel photographer. */
 export function AvatarSettings({ avatar, onChange }: { avatar: AvatarOptions | undefined; onChange(avatar: AvatarOptions): void }) {
   const { t } = useI18n();
+  const [code, setCode] = useState(avatar ? encodeAvatar(avatar) : "");
+  const [copied, setCopied] = useState(false);
+  // The field follows the character when it's changed another way (swatches, surprise me).
+  useEffect(() => {
+    if (avatar && decodeAvatar(code) && encodeAvatar(avatar) !== code.trim()) setCode(encodeAvatar(avatar));
+    else if (avatar && !code) setCode(encodeAvatar(avatar));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [avatar]);
   if (!avatar) return null;
   const set = (patch: Partial<AvatarOptions>) => onChange({ ...avatar, ...patch });
   return (
@@ -57,10 +66,35 @@ export function AvatarSettings({ avatar, onChange }: { avatar: AvatarOptions | u
           </div>
           <div className="avatar-foot">
             <TextAction onClick={() => onChange(randomAvatar())}>{t("avatar.random")} ›</TextAction>
-            <span className="meta num" title={t("avatar.codeHint")}>
-              {t("avatar.code")}: {encodeAvatar(avatar)}
-            </span>
           </div>
+          {/* The character as a short code: copy it, or paste one (from a friend, or the phone). */}
+          <div className="avatar-code">
+            <span className="meta">{t("avatar.code")}</span>
+            <input
+              className="text-input num"
+              value={code}
+              spellCheck={false}
+              autoComplete="off"
+              aria-label={t("avatar.code")}
+              aria-invalid={code.trim() !== "" && !decodeAvatar(code)}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => {
+                setCode(e.target.value);
+                const pasted = decodeAvatar(e.target.value);
+                if (pasted) onChange(pasted);
+              }}
+            />
+            <TextAction
+              onClick={() => {
+                void navigator.clipboard.writeText(encodeAvatar(avatar));
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1500);
+              }}
+            >
+              {copied ? t("avatar.copied") : t("avatar.copy")}
+            </TextAction>
+          </div>
+          <p className="meta settings-hint">{t("avatar.codeHint")}</p>
         </div>
       </div>
     </section>

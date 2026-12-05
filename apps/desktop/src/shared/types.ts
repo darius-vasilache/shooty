@@ -338,6 +338,9 @@ export interface ShootyApi {
   reveal(path: string): Promise<void>;
   /** Opens the project's Releases page in the default browser. */
   openReleases(): Promise<void>;
+  /** The author's page (Instagram), when one is set; empty otherwise. */
+  authorLink: string;
+  openAuthor(): Promise<void>;
   thumbnailUrl(mediaId: string): string;
   /** Frame `i` (0–9) across a clip, for scrubbing on hover. */
   scrubFrameUrl(mediaId: string, i: number): string;
