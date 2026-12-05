@@ -1,16 +1,17 @@
 import { builtInPresets, CAMERA_BRANDS, live, removeItem, setProfile, upsertItem, type EventPreset, type ProfilePlace, type ShootyProfile } from "@shooty/core";
 import { useState } from "react";
-import { TextInput } from "react-native";
-import { Menu, MenuButton, MenuNote, MenuRow } from "../brand/Menu";
+import { Alert, TextInput, View } from "react-native";
+import { Menu, MenuNote } from "../brand/Menu";
 import { useBrand } from "../brand/Theme";
 import { THEMES } from "../brand/themes";
-import { CharacterEditor } from "../CharacterEditor";
+import type { Item } from "../brand/types";
+import { characterItems } from "../CharacterEditor";
 import { useI18n } from "../i18n";
 import { here } from "../location";
 import type { PhoneState } from "../store";
 
 /**
- * The app's menu, laid out like the main camera's: Shoot (pick the event, Start), Places, Cameras
+ * The app's menu, built like the main camera's: Shoot (pick the event, Start), Places, Cameras
  * (the main one sets the look), Sync, Reports, You.
  */
 export function Home({
@@ -40,7 +41,7 @@ export function Home({
   const main = brands[0];
   const places = live(profile.places);
   const cameras = live(profile.cameras);
-  const start = () => onStart(presets.find((p) => p.id === picked)!);
+  const note = (key: string, text: string): Item => ({ kind: "node", key, rows: 2, node: <MenuNote>{text}</MenuNote> });
 
   return (
     <Menu
@@ -50,111 +51,103 @@ export function Home({
           key: "shoot",
           title: t("phone.page.shoot"),
           icon: "shoot",
-          content: (
-            <>
-              <MenuNote>{t("phone.home.pick")}</MenuNote>
-              {presets.map((p) => (
-                <MenuRow key={p.id} label={p.name} detail={p.description} selected={picked === p.id} onPress={() => setPicked(p.id)} />
-              ))}
-              <MenuButton icon="shoot" onPress={start}>
-                {t("phone.home.start")}
-              </MenuButton>
-            </>
-          ),
+          items: presets.map((p) => ({ kind: "row", key: p.id, label: p.name, help: p.description, selected: picked === p.id, onPress: () => setPicked(p.id) })),
+          action: { label: t("phone.home.start"), onPress: () => onStart(presets.find((p) => p.id === picked)!) },
         },
         {
           key: "places",
           title: t("phone.page.places"),
           icon: "places",
-          content: (
-            <>
-              <MenuNote>{t("ob.places.text")}</MenuNote>
-              {places.map((p) => (
-                <MenuRow key={p.id} label={p.name} detail={p.lat !== undefined ? `${p.lat.toFixed(4)}, ${p.lon!.toFixed(4)} · ${p.radiusMeters} m` : t("ob.places.noPosition")} value="×" onPress={() => onChange({ ...profile, places: removeItem(profile.places, p.id) })} />
-              ))}
-              <TextInput
-                value={placeName}
-                onChangeText={setPlaceName}
-                placeholder={t("desktop.place.name")}
-                placeholderTextColor={theme.color.fg3}
-                style={{ color: theme.color.fg, fontFamily: theme.font.menu, fontSize: 18, borderBottomWidth: 2, borderBottomColor: theme.color.accent, paddingVertical: 10, marginTop: 12 }}
-              />
-              <MenuRow
-                icon="pin"
-                label={t("phone.places.here")}
-                onPress={async () => {
-                  if (!placeName.trim()) return;
-                  const at = await here();
-                  onChange({ ...profile, places: upsertItem<ProfilePlace>(profile.places, { id: `p-${Date.now().toString(36)}`, name: placeName.trim(), radiusMeters: 150, ...(at ? { lat: at.lat, lon: at.lon } : {}) }) });
-                  setPlaceName("");
-                }}
-              />
-            </>
-          ),
+          items: [
+            ...places.map<Item>((p) => ({
+              kind: "row",
+              key: p.id,
+              label: p.name,
+              value: p.lat !== undefined ? `${p.radiusMeters} m` : "--",
+              help: `${p.lat !== undefined ? `${p.lat.toFixed(4)}, ${p.lon!.toFixed(4)}` : t("ob.places.noPosition")} · ${t("phone.places.removeHint")}`,
+              onPress: () =>
+                Alert.alert(p.name, t("phone.places.removeAsk"), [
+                  { text: t("phone.session.keepGoing"), style: "cancel" },
+                  { text: t("desktop.operator.remove"), style: "destructive", onPress: () => onChange({ ...profile, places: removeItem(profile.places, p.id) }) },
+                ]),
+            })),
+            {
+              kind: "node",
+              key: "name",
+              rows: 1,
+              node: (
+                <View style={{ paddingHorizontal: 8 }}>
+                  <TextInput
+                    value={placeName}
+                    onChangeText={setPlaceName}
+                    placeholder={t("desktop.place.name")}
+                    placeholderTextColor={theme.color.fg3}
+                    style={{ color: theme.color.fg, fontFamily: theme.font.menu, fontSize: 18, borderBottomWidth: 2, borderBottomColor: theme.color.accent, paddingVertical: 8 }}
+                  />
+                </View>
+              ),
+            },
+            {
+              kind: "row",
+              key: "here",
+              label: t("phone.places.here"),
+              help: t("ob.places.text"),
+              onPress: async () => {
+                if (!placeName.trim()) return;
+                const at = await here();
+                onChange({ ...profile, places: upsertItem<ProfilePlace>(profile.places, { id: `p-${Date.now().toString(36)}`, name: placeName.trim(), radiusMeters: 150, ...(at ? { lat: at.lat, lon: at.lon } : {}) }) });
+                setPlaceName("");
+              },
+            },
+          ],
         },
         {
           key: "cameras",
           title: t("phone.page.cameras"),
           icon: "cameras",
-          content: (
-            <>
-              <MenuNote>{t("phone.cameras.mainHint")}</MenuNote>
-              {CAMERA_BRANDS.filter((b) => b !== "other").map((b) => (
-                <MenuRow
-                  key={b}
-                  label={t(`brand.${b}`)}
-                  value={b === main ? t("phone.cameras.mainShort") : brands.includes(b) ? "✓" : b in THEMES ? t("phone.cameras.ownLook") : undefined}
-                  selected={b === main}
-                  onPress={() => onChange(setProfile(profile, { brands: [b, ...brands.filter((x) => x !== b)] }))}
-                />
-              ))}
-              {cameras.length > 0 && <MenuNote>{t("ob.cameras.mine")}</MenuNote>}
-              {cameras.map((c) => (
-                <MenuRow key={c.id} label={c.nickname || c.label} detail={c.nickname ? c.label : undefined} value={c.owner} />
-              ))}
-            </>
-          ),
+          items: [
+            ...CAMERA_BRANDS.filter((b) => b !== "other").map<Item>((b) => ({
+              kind: "row",
+              key: b,
+              label: t(`brand.${b}`),
+              value: b === main ? t("phone.cameras.mainShort") : brands.includes(b) ? "✓" : undefined,
+              help: b in THEMES ? t("phone.cameras.mainHint") : t("phone.cameras.noOwnLook"),
+              selected: b === main,
+              onPress: () => onChange(setProfile(profile, { brands: [b, ...brands.filter((x) => x !== b)] })),
+            })),
+            ...cameras.map<Item>((c) => ({ kind: "row", key: c.id, label: c.nickname || c.label, value: c.owner, help: c.label })),
+          ],
         },
         {
           key: "sync",
           title: t("phone.page.sync"),
           icon: "sync",
-          content: (
-            <>
-              <MenuNote>{t("phone.sync.why")}</MenuNote>
-              <MenuRow icon="qr" label={t("phone.home.sync")} chevron onPress={onSync} />
-            </>
-          ),
+          items: [{ kind: "row", key: "sync", label: t("phone.home.sync"), value: "QR", help: t("phone.sync.why"), onPress: onSync }],
         },
         {
           key: "reports",
           title: t("phone.page.reports"),
           icon: "reports",
-          content: (
-            <>
-              {reports.length === 0 && <MenuNote>{t("phone.home.noReports")}</MenuNote>}
-              {[...reports].reverse().map((r) => (
-                <MenuRow key={r.file} label={r.name} detail={`${fmt.format(r.at)} · ${t("phone.report.places", { count: r.places })}`} value={t("phone.report.sendShort")} onPress={() => onShare(r.file)} />
-              ))}
-            </>
-          ),
+          items: reports.length
+            ? [...reports].reverse().map<Item>((r) => ({ kind: "row", key: r.file, label: r.name, value: t("phone.report.sendShort"), help: `${fmt.format(r.at)} · ${t("phone.report.places", { count: r.places })}`, onPress: () => onShare(r.file) }))
+            : [note("empty", t("phone.home.noReports"))],
         },
         {
           key: "you",
           title: t("phone.page.you"),
           icon: "you",
-          content: (
-            <>
-              <MenuRow label={t("ob.you.name")} value={profile.name || "—"} />
-              <MenuRow
-                label={t("settings.language")}
-                value={profile.locale === "ro" ? "Română" : profile.locale === "en" ? "English" : t("settings.language.auto")}
-                onPress={() => onChange(setProfile(profile, { locale: profile.locale === "ro" ? "en" : profile.locale === "en" ? "system" : "ro" }))}
-              />
-              <CharacterEditor profile={profile} onChange={onChange} scale={6} />
-              <MenuRow label={t("phone.setup.again")} chevron onPress={onSetup} />
-            </>
-          ),
+          items: [
+            { kind: "row", key: "name", label: t("ob.you.name"), value: profile.name || "--" },
+            {
+              kind: "row",
+              key: "language",
+              label: t("settings.language"),
+              value: profile.locale === "ro" ? "RO" : profile.locale === "en" ? "EN" : "AUTO",
+              onPress: () => onChange(setProfile(profile, { locale: profile.locale === "ro" ? "en" : profile.locale === "en" ? "system" : "ro" })),
+            },
+            { kind: "row", key: "setup", label: t("phone.setup.again"), onPress: onSetup },
+            ...characterItems(profile, onChange, t),
+          ],
         },
       ]}
     />

@@ -1,7 +1,9 @@
 import { decodeAvatar, DEFAULT_AVATAR, type ReportInput, type ShootyProfile } from "@shooty/core";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon, type IconName } from "../brand/Icon";
+import { Quick } from "../brand/Quick";
+import type { Tile } from "../brand/types";
 import { cased, useBrand } from "../brand/Theme";
 import { Character } from "../Character";
 import { useI18n } from "../i18n";
@@ -53,21 +55,20 @@ export function Session({
   const gpsOk = access !== "denied";
   const num = { color: c.fg, fontFamily: theme.font.numbers };
 
-  const tiles: Array<{ key: string; icon: IconName; label: string; onPress(): void; rec?: boolean }> = [
+  const stop = () =>
+    Alert.alert(t("phone.session.stopConfirm"), undefined, [
+      { text: t("phone.session.keepGoing"), style: "cancel" },
+      { text: t("phone.session.stop"), style: "destructive", onPress: onStop },
+    ]);
+  // The quick menu: the four things to do, then what's being recorded, as a camera shows settings.
+  const tiles: Tile[] = [
     { key: "here", icon: "pin", label: t("phone.session.here"), onPress: () => setNaming("") },
-    { key: "marker", icon: "flag", label: t("phone.session.marker"), onPress: onMarker },
-    { key: "clock", icon: "qr", label: t("phone.session.clockShort"), onPress: onClock },
-    {
-      key: "stop",
-      icon: "stop",
-      label: t("phone.session.stop"),
-      rec: true,
-      onPress: () =>
-        Alert.alert(t("phone.session.stopConfirm"), undefined, [
-          { text: t("phone.session.keepGoing"), style: "cancel" },
-          { text: t("phone.session.stop"), style: "destructive", onPress: onStop },
-        ]),
-    },
+    { key: "marker", icon: "flag", label: t("phone.session.marker"), value: String(markers), onPress: onMarker },
+    { key: "clock", icon: "qr", label: t("phone.session.clockShort"), value: String(syncs), onPress: onClock },
+    { key: "stop", icon: "stop", label: t("phone.session.stop"), tone: "rec", onPress: stop },
+    { key: "gps", icon: "shoot", label: "GPS", value: gpsOk ? "ON" : "OFF", tone: gpsOk ? undefined : "off" },
+    { key: "places", icon: "places", label: t("phone.page.places"), value: String(named.length) },
+    { key: "points", icon: "reports", label: t("phone.report.points"), value: String(points) },
   ];
 
   return (
@@ -116,32 +117,7 @@ export function Session({
           />
         </View>
       ) : (
-        // The quick menu, like a camera's Q / Fn screen.
-        <View style={styles.tiles}>
-          {tiles.map((tile) => (
-            <Pressable
-              key={tile.key}
-              accessibilityRole="button"
-              accessibilityLabel={tile.label}
-              onPress={tile.onPress}
-              style={({ pressed }) => [
-                styles.tile,
-                { backgroundColor: tile.rec ? c.rec : c.panel, borderRadius: theme.radius, borderColor: c.line },
-                theme.selection === "frame" && !tile.rec && { borderWidth: 1, backgroundColor: c.bg },
-                pressed && { backgroundColor: tile.rec ? c.rec : c.accent },
-              ]}
-            >
-              {({ pressed }) => (
-                <>
-                  <Icon name={tile.icon} size={24} color={tile.rec ? "#fff" : pressed ? c.onAccent : c.fg} />
-                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.tileText, { color: tile.rec ? "#fff" : pressed ? c.onAccent : c.fg2, fontFamily: theme.font.menu }]}>
-                    {cased(theme, tile.label)}
-                  </Text>
-                </>
-              )}
-            </Pressable>
-          ))}
-        </View>
+        <Quick tiles={tiles} />
       )}
     </View>
   );

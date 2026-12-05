@@ -631,4 +631,7 @@ export const en = {
   "phone.setup.finish": "Start shooting",
   "phone.sync.allow": "Allow the camera",
   "phone.sync.why": "One profile on the phone and the computer: your name, character, team, cameras and places. No account: a code on one screen, the other device's camera reads it.",
+  "phone.places.removeHint": "tap to remove",
+  "phone.cameras.noOwnLook": "No look of its own yet: Shooty's look while it's the main camera.",
+  "phone.places.removeAsk": "Remove this saved place? On the computer too, after the next sync.",
 } as const satisfies Catalog;

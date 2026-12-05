@@ -639,4 +639,7 @@ export const ro = {
   "phone.setup.finish": "Începe filmarea",
   "phone.sync.allow": "Permite camera",
   "phone.sync.why": "Un singur profil pe telefon și pe calculator: numele, personajul, echipa, camerele și locurile. Fără cont: un cod pe un ecran, camera celuilalt dispozitiv îl citește.",
+  "phone.places.removeHint": "atinge ca să-l ștergi",
+  "phone.cameras.noOwnLook": "Încă fără aspect propriu: aspectul Shooty cât e camera principală.",
+  "phone.places.removeAsk": "Ștergi locul salvat? Și de pe calculator, după următoarea sincronizare.",
 } as const satisfies Catalog<keyof typeof en>;
