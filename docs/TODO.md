@@ -4,6 +4,39 @@ Ideas and decisions from design reviews, so nothing gets lost. Not scheduled yet
 
 Mockup: [review screen canvas](https://claude.ai/artifact/NPvTvqb9jKG3utQo6EGGBD) (private to the owner).
 
+## To verify by the owner
+
+Built and tested here (Linux, software rendering, sample files), not yet confirmed on the owner's Windows PC / Mac with real files. Tick when checked; report what's off.
+
+**Install and updates**
+- [ ] Update end to end: install v0.1.0-alpha.3, it finds alpha.4, downloads, "Restart and install" (tags still to push).
+- [ ] Uninstall on Windows: app gone, `%APPDATA%\Shooty` kept.
+- [ ] Mac: open the DMG, drag to Applications, "Open Anyway", app runs (untested on a real Mac).
+- [ ] Settings › Updates says "You have the latest version" (no more "fetch failed" / "autoDownload").
+
+**Maps and places**
+- [ ] The map draws on the real graphics card (and with Settings › Advanced › Hardware acceleration off).
+- [ ] "My location" finds you (Windows Location / macOS Location Services).
+- [ ] Settings › Maps: check size and download Romania; the map shows streets at a venue.
+- [ ] Places get real names ("Biserica…", a park, the neighbourhood) with Romania downloaded.
+
+**Speed and memory of work**
+- [ ] Opening the same NAS folder twice: the second time skips reading (Index) and previews are instant.
+- [ ] Recent projects: reopen one, all edits back (places, stars, cameras, time fix).
+- [ ] Clip scrubbing on hover with Canon / iPhone clips on the NAS (speed, log clips look right).
+
+**Review**
+- [ ] Selection checkbox, flags, colour label gradients, bigger check rows.
+- [ ] Camera › Rename / Fix the time on real Canon files.
+- [ ] Friendly camera names in the list (Canon unchanged, Sony / Nikon codes turned into names).
+- [ ] Session name defaults to the root folder (past DCIM), editable.
+- [ ] File renaming from Settings › Folders and names, then "Undo the move" puts names back.
+
+**Settings and storage**
+- [ ] First start of the new version moves the old folders into `Shooty/` (Projects, Previews, Maps, Index, Logs, Chromium) without losing anything.
+- [ ] Settings › Advanced: move Previews to another drive and back.
+- [ ] Your character: shows right of the first screen at your window size, editor, reduced motion stops it.
+
 ## Decided
 
 - **Look:** variant A. Black ground, no cards, no decorative gradients. Michroma for display lines, Tiny5 for labels and numbers, Inter for reading text. All three are OFL, bundled offline, and cover Romanian (ă â î ș ț).
