@@ -107,7 +107,7 @@ export default function App() {
   }, [screen]);
   // Back after a restart in the middle of a session: keep noting.
   useEffect(() => {
-    if (state.session) void startTracking().then(setAccess);
+    if (state.session && !state.paused) void startTracking().then(setAccess);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -190,7 +190,7 @@ export default function App() {
     const name = `${s.event?.name ?? "Shooty"} ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
     const file = writeReport(`${name} ${s.sessionId.slice(0, 4)}`, json);
     const entry = { file, name, at: s.createdAt, places: report.places.filter((p) => p.origin === "manual").length, points: track.length };
-    update((st) => ({ ...st, session: null, reports: [...st.reports, entry].slice(-20) }));
+    update((st) => ({ ...st, session: null, paused: false, reports: [...st.reports, entry].slice(-20) }));
     clearTrack();
     setLast(entry);
     setScreen("report");
@@ -235,6 +235,8 @@ export default function App() {
             }}
             onSetup={() => setScreen("setup")}
             presets={presets}
+            recording={!!state.session}
+            onBackToSession={() => setScreen("session")}
             onEditPreset={(p) => {
               setEditing(
                 p
@@ -256,6 +258,16 @@ export default function App() {
             onMarker={marker}
             onClock={openClock}
             onStop={() => void stop()}
+            paused={!!state.paused}
+            onPause={() => {
+              void stopTracking();
+              update((s) => ({ ...s, paused: true }));
+            }}
+            onResume={() => {
+              update((s) => ({ ...s, paused: false }));
+              void startTracking().then(setAccess);
+            }}
+            onMenu={() => setScreen("home")}
           />
         );
       case "preset":

@@ -319,7 +319,40 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Event types explained in plain words from their settings (usual places, radius, when a stop counts, between places, folders, GPS) and editable on the phone: name, description, usual places, radius and stop time with − / +, between places, folder layout, GPS; Shooty's own can be changed and put back; new ones. (Phone only for now; syncing them with the computer is to do.)
 - [x] Saving a place: a sheet that follows the GPS live (± m) and saves only a precise fix (or a rough one after 15 s, marked); old last-known positions no longer used.
 - [x] You › Live Activity: whether this build can show one, and iOS's reason if it didn't start.
+- [x] Phone menus: the same pages in every look (6 rows a page, from data), swipe left / right between pages, page numbers in every header; marks drawn as icons (no ✓ × characters); controls that did nothing removed (Sony ? / MENU, page dots, Fujifilm BACK / SET); tab bar aligned with the content; Sync tab opens Sync directly; main camera marked with an icon (no cut words).
+- [x] Session: menu button (the app's menu while recording goes on; Start becomes "Back to recording"); Stop offers Pause; a paused session shows PAUSE and a Resume button, no places noted meanwhile.
+- [x] Event type editor: radius and stop time coloured from white to the accent by size; glass back button; Share (the .shooty-preset text through the share sheet).
+- [x] Lists dismiss the keyboard by dragging (interactive, like WhatsApp) in the menus, setup and editor.
 - [ ] Sync event types between phone and computer.
+
+### Next for the phone (asked by the owner on 2026-12-05, not done yet)
+- [ ] **Read the timecode / clock from the camera's screen** with the phone camera (OCR) as a second way to sync a camera (report `syncs` already has `method: "ocr"` with `displayed: clock | timecode`). Use the device's text recognition (iOS Vision / Android ML Kit) through an Expo module.
+- [ ] **Backup and export settings** like the desktop (profile, event types, the phone's reports): one file out, one file in.
+- [ ] **Import reports** from other devices (a team member's `.shooty`), and **continue an existing report** (reopen a stopped one and keep adding).
+- [ ] **Previously connected devices** in Sync (the computers this phone synced with, last time) so syncing again is one tap.
+- [ ] **Folder structure written by hand** with tokens, like the desktop's template field (now four fixed choices).
+- [ ] **Delete / hide built-in event types** from the list; import a shared `.shooty-preset` on the phone.
+- [ ] **Animated Start button** (phone and desktop): a red pixel gradient moving across inside the button, off with reduced motion.
+- [ ] **Keyboard**: check every field rises with the keyboard and goes back down (Setup name / member / place, Places capture sheet, Session place name, Preset editor); the native interactive dismiss is on for lists.
+- [ ] **Android parity**: run on an Android phone (Expo Go, then an APK), fix what differs (fonts, back button, notifications for background location).
+- [ ] Live Activity: still unseen on the owner's iPhone (Expo Go can't show it; needs a Mac build with the App Group). You › Live Activity tells why.
+
+### Phone vs computer: what one has and the other doesn't
+| | Phone | Computer |
+|---|---|---|
+| Show own profile as QR | yes (Sync › Show my code) | yes (Settings › General › Sync with the other device › Send) |
+| Scan the other's QR | yes (camera) | yes (webcam, or a file / pasted code) |
+| Event types: edit | yes (phone only) | yes (Settings › Sessions) |
+| Event types: share | share sheet (text) | `.shooty-preset` file export / import |
+| Event types sync between them | no | no |
+| Saved places | add here (GPS), remove | add by coordinates / map, rename, move, remove |
+| Camera nicknames / owners | view | edit |
+| Backup / export all settings | no | profile export (file), storage folders |
+| Character editor | rows (tap to change) | full editor + code copy / paste |
+| Folder / file name templates | 4 fixed choices in event types | free templates with tokens |
+| Clock sync | shows the QR | reads it from photos |
+| Reports | makes them | reads them |
+
 - [ ] Event type editor; places list from the profile; camera sync by reading the camera's screen (OCR); in / out, good / bad.
 - [ ] Recording state across app restarts tested on a device; battery use over a whole wedding day.
 - [ ] Android.

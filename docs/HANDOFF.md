@@ -86,6 +86,10 @@ tags. Add-on versions live in `plugins/*/package.json` (tags `plugin-<name>-v<ve
 See `docs/TODO.md` › "To verify by the owner" for the exact checks.
 
 ## Open items worth doing next (details in docs/TODO.md)
+The owner's latest phone list (timecode OCR, backup / export, import and continue reports,
+previous devices, hand-written folder templates, animated Start, Android parity) is in
+docs/TODO.md › "Next for the phone", with a phone-vs-computer feature table.
+
 1. Get the Live Activity working on the owner's iPhone (read You › Live Activity's reason).
 2. Sync event types between phone and computer (phone keeps its own in `state.json`; desktop in
    settings; profile sync doesn't carry them yet).

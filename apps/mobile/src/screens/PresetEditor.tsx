@@ -1,6 +1,14 @@
-import { renderPathTemplate, type EventPreset } from "@shooty/core";
+import { renderPathTemplate, serializePreset, type EventPreset } from "@shooty/core";
+
+/** Blends two #RRGGBB colours. */
+function mix(a: string, b: string, t: number): string {
+  const n = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * t).toString(16).padStart(2, "0")).join("")}`;
+}
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Glass } from "../brand/Glass";
+import { Icon } from "../brand/Icon";
 import { MenuButton, MenuNote, MenuRow } from "../brand/Menu";
 import { cased, useBrand } from "../brand/Theme";
 import { useI18n } from "../i18n";
@@ -43,14 +51,16 @@ export function PresetEditor({
   const input = [styles.input, { color: c.fg, borderBottomColor: c.accent, fontFamily: theme.font.menu }];
   const label = (text: string) => <Text style={[styles.label, { color: c.fg2, fontFamily: theme.font.label }]}>{cased(theme, text).toUpperCase()}</Text>;
 
+  // From white (small) to the accent (large): how far a value is along its range, at a glance.
+  const scale = (x: number) => mix("#FFFFFF", c.accent, Math.max(0, Math.min(1, x)));
   // A setting changed with − and +, the way a camera dial steps through values.
-  const stepper = (name: string, value: string, minus: () => void, plus: () => void) => (
+  const stepper = (name: string, value: string, minus: () => void, plus: () => void, tint = c.accent) => (
     <View style={[styles.stepper, { borderBottomColor: c.line }]}>
       <Text style={[styles.stepName, { color: c.fg, fontFamily: theme.font.menu }]}>{cased(theme, name)}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`${name} −`} onPress={minus} style={[styles.stepBtn, { borderColor: c.line }]}>
         <Text style={[styles.stepSign, { color: c.fg }]}>−</Text>
       </Pressable>
-      <Text style={[styles.stepValue, { color: c.accent, fontFamily: theme.font.numbers }]}>{value}</Text>
+      <Text style={[styles.stepValue, { color: tint, fontFamily: theme.font.numbers }]}>{value}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`${name} +`} onPress={plus} style={[styles.stepBtn, { borderColor: c.line }]}>
         <Text style={[styles.stepSign, { color: c.fg }]}>+</Text>
       </Pressable>
@@ -60,14 +70,16 @@ export function PresetEditor({
   return (
     <View style={[styles.flex, { backgroundColor: c.bg }]}>
       <View style={[styles.head, { borderBottomColor: c.line }]}>
-        <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10}>
-          <Text style={[styles.back, { color: c.fg2, fontFamily: theme.font.menu }]}>‹ {t("phone.back")}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("phone.back")} onPress={onClose} hitSlop={10}>
+          <Glass style={styles.backBtn} fallback={{ backgroundColor: c.panel, borderColor: c.line, borderWidth: 1 }}>
+            <Icon name="back" size={20} color={c.fg} />
+          </Glass>
         </Pressable>
         <Text numberOfLines={1} style={[styles.title, { color: c.fg, fontFamily: theme.font.display }]}>
           {cased(theme, p.name || t("phone.preset.new"))}
         </Text>
       </View>
-      <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         {/* What it does, in plain words. */}
         <View style={[styles.explain, { borderColor: c.line }]}>
           {explain(p, t).map((line) => (
@@ -130,12 +142,14 @@ export function PresetEditor({
           `${radius} m`,
           () => setP({ ...p, settings: { ...p.settings, radiusMeters: Math.max(50, radius - 50) } }),
           () => setP({ ...p, settings: { ...p.settings, radiusMeters: Math.min(1000, radius + 50) } }),
+          scale((radius - 50) / 950),
         )}
         {stepper(
           t("phone.preset.dwellName"),
           `${dwell} min`,
           () => setP({ ...p, settings: { ...p.settings, minDwellMs: Math.max(1, dwell - 1) * 60_000 } }),
           () => setP({ ...p, settings: { ...p.settings, minDwellMs: Math.min(30, dwell + 1) * 60_000 } }),
+          scale((dwell - 1) / 29),
         )}
         <MenuRow
           choice
@@ -166,6 +180,7 @@ export function PresetEditor({
         <MenuRow label={t("settings.grouping.gps")} value={gps ? "ON" : "OFF"} onPress={() => setP({ ...p, output: { ...p.output, writeGps: !gps } })} />
 
         <View style={styles.more}>
+          <MenuRow label={t("phone.preset.share")} onPress={() => void Share.share({ title: p.name, message: serializePreset({ ...p, builtIn: false }) })} />
           {changed && <MenuRow label={t("phone.preset.reset")} onPress={onReset} />}
           {!p.builtIn && !isNew && (
             <MenuRow
@@ -197,7 +212,7 @@ export function PresetEditor({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   head: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  back: { fontSize: 16 },
+  backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   title: { flex: 1, fontSize: 20 },
   body: { padding: 16, paddingBottom: 24, gap: 6 },
   explain: { borderWidth: 1, padding: 12, gap: 4, marginBottom: 8 },

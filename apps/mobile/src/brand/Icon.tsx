@@ -1,7 +1,7 @@
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 /** Shooty's own line icons (24 × 24), used by every theme. */
-export type IconName = "shoot" | "places" | "cameras" | "sync" | "reports" | "you" | "chevron" | "check" | "plus" | "flag" | "pin" | "qr" | "stop" | "back";
+export type IconName = "shoot" | "places" | "cameras" | "sync" | "reports" | "you" | "chevron" | "check" | "plus" | "flag" | "pin" | "qr" | "stop" | "back" | "close" | "pause" | "menu" | "share" | "trash";
 
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color: string }) {
   const p = { stroke: color, strokeWidth: 1.8, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -58,6 +58,16 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
         </>
       )}
       {name === "stop" && <Rect x={6} y={6} width={12} height={12} fill={color} />}
+      {name === "close" && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
+      {name === "pause" && (
+        <>
+          <Rect x={7} y={6} width={3.5} height={12} fill={color} />
+          <Rect x={13.5} y={6} width={3.5} height={12} fill={color} />
+        </>
+      )}
+      {name === "menu" && <Path d="M4 7h16M4 12h16M4 17h16" {...p} />}
+      {name === "share" && <Path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8" {...p} />}
+      {name === "trash" && <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...p} />}
     </Svg>
   );
 }

@@ -1,8 +1,9 @@
 import { decodeAvatar, DEFAULT_AVATAR, type ReportInput, type ShootyProfile } from "@shooty/core";
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon, type IconName } from "../brand/Icon";
 import { Actions, type Action } from "../brand/Actions";
+import { Glass } from "../brand/Glass";
 import { cased, useBrand } from "../brand/Theme";
 import { Character } from "../Character";
 import { useI18n } from "../i18n";
@@ -22,6 +23,10 @@ export function Session({
   onMarker,
   onClock,
   onStop,
+  paused,
+  onPause,
+  onResume,
+  onMenu,
 }: {
   session: ReportInput;
   profile: ShootyProfile;
@@ -31,6 +36,11 @@ export function Session({
   onMarker(): void;
   onClock(): void;
   onStop(): void;
+  paused: boolean;
+  onPause(): void;
+  onResume(): void;
+  /** The menu while recording keeps going (settings, places, event types). */
+  onMenu(): void;
 }) {
   const { t } = useI18n();
   const theme = useBrand();
@@ -54,9 +64,11 @@ export function Session({
   const gpsOk = access !== "denied";
   const num = { color: c.fg, fontFamily: theme.font.numbers };
 
+  // Stop asks: pause (come back to it), stop and keep the report, or keep going.
   const stop = () =>
     Alert.alert(t("phone.session.stopConfirm"), undefined, [
       { text: t("phone.session.keepGoing"), style: "cancel" },
+      { text: t("phone.session.pause"), onPress: onPause },
       { text: t("phone.session.stop"), style: "destructive", onPress: onStop },
     ]);
   // The four things to do while shooting.
@@ -64,7 +76,9 @@ export function Session({
     { key: "here", icon: "pin", label: t("phone.session.here"), count: named.length, onPress: () => setNaming("") },
     { key: "marker", icon: "flag", label: t("phone.session.marker"), count: markers, onPress: onMarker },
     { key: "clock", icon: "qr", label: t("phone.session.clockShort"), count: syncs, onPress: onClock },
-    { key: "stop", icon: "stop", label: t("phone.session.stop"), tone: "rec", onPress: stop },
+    paused
+      ? { key: "resume", icon: "shoot", label: t("phone.session.resume"), tone: "rec", onPress: onResume }
+      : { key: "stop", icon: "stop", label: t("phone.session.stop"), tone: "rec", onPress: stop },
   ];
 
   return (
@@ -73,10 +87,15 @@ export function Session({
       <View style={styles.top}>
         <View style={styles.rec}>
           <View style={[styles.dot, { backgroundColor: c.rec, opacity: blink ? 1 : 0.35 }]} />
-          <Text style={[styles.recText, { color: c.rec, fontFamily: theme.font.label }]}>REC</Text>
+          <Text style={[styles.recText, { color: c.rec, fontFamily: theme.font.label }]}>{paused ? "PAUSE" : "REC"}</Text>
           <Text style={[styles.tc, num]}>{tc}</Text>
         </View>
         <View style={styles.counters}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("phone.session.menu")} onPress={onMenu} hitSlop={8}>
+            <Glass style={styles.menuBtn} fallback={{ backgroundColor: c.panel, borderColor: c.line, borderWidth: 1 }}>
+              <Icon name="menu" size={20} color={c.fg} />
+            </Glass>
+          </Pressable>
           <Counter icon="pin" value={named.length} />
           <Counter icon="flag" value={markers} />
           <Counter icon="qr" value={syncs} />
@@ -186,6 +205,7 @@ const styles = StyleSheet.create({
   recText: { fontSize: 15, letterSpacing: 1 },
   tc: { fontSize: 22, fontVariant: ["tabular-nums"] },
   counters: { flexDirection: "row", alignItems: "center", gap: 12 },
+  menuBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   counter: { flexDirection: "row", alignItems: "center", gap: 4 },
   counterText: { fontSize: 15, fontVariant: ["tabular-nums"] },
   gps: { fontSize: 11, borderWidth: 1, paddingHorizontal: 4, paddingVertical: 1 },

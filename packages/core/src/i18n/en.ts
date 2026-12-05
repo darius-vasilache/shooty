@@ -669,4 +669,9 @@ export const en = {
   "phone.live.unavailable": "Not in this build: Live Activities need a build made on a Mac (not Expo Go). See docs/IOS.md.",
   "phone.live.ok": "Shows on the Lock Screen and in the Dynamic Island while recording.",
   "phone.live.problem": "Didn't start: {message}. Check Settings › Shooty › Live Activities, and that the build has the App Group (docs/IOS.md).",
+  "phone.session.pause": "Pause",
+  "phone.session.resume": "Resume",
+  "phone.session.menu": "Menu (recording goes on)",
+  "phone.session.back": "Back to recording",
+  "phone.preset.share": "Share this event type",
 } as const satisfies Catalog;

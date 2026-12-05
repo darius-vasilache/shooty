@@ -14,6 +14,8 @@ export interface PhoneState {
   reports: Array<{ file: string; name: string; at: number; places: number; points: number }>;
   /** Event types made or changed on this phone (a changed built-in keeps its id). */
   eventTypes: EventPreset[];
+  /** The session is paused: no places are noted until it's resumed. */
+  paused?: boolean;
 }
 
 export function loadState(): PhoneState {
@@ -25,7 +27,7 @@ export function loadState(): PhoneState {
       const parsed = eventPresetSchema.safeParse(e);
       return parsed.success ? [parsed.data] : [];
     });
-    return { profile: parseProfile(raw.profile) ?? emptyProfile(), session: raw.session ?? null, reports: raw.reports ?? [], eventTypes };
+    return { profile: parseProfile(raw.profile) ?? emptyProfile(), session: raw.session ?? null, reports: raw.reports ?? [], eventTypes, paused: raw.paused === true };
   } catch {
     return { profile: emptyProfile(), session: null, reports: [], eventTypes: [] };
   }

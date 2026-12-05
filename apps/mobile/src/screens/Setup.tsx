@@ -179,7 +179,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
           ))}
         </View>
       )}
-      <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         {body()}
       </ScrollView>
       <View style={styles.foot}>

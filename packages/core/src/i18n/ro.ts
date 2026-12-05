@@ -677,4 +677,9 @@ export const ro = {
   "phone.live.unavailable": "Nu în acest build: Live Activities cer un build făcut pe Mac (nu Expo Go). Vezi docs/IOS.md.",
   "phone.live.ok": "Apare pe ecranul blocat și în Dynamic Island cât înregistrezi.",
   "phone.live.problem": "N-a pornit: {message}. Verifică Configurări › Shooty › Live Activities și că build-ul are App Group-ul (docs/IOS.md).",
+  "phone.session.pause": "Pauză",
+  "phone.session.resume": "Continuă",
+  "phone.session.menu": "Meniu (înregistrarea continuă)",
+  "phone.session.back": "Înapoi la înregistrare",
+  "phone.preset.share": "Trimite tipul ăsta de eveniment",
 } as const satisfies Catalog<keyof typeof en>;

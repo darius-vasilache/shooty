@@ -18,6 +18,8 @@ export interface MenuPage {
   items: Item[];
   /** The page's main action (Start), drawn the camera's way. */
   action?: { label: string; onPress(): void };
+  /** A tab that opens its own screen straight away instead of a list (Sync). */
+  open?(): void;
 }
 
 /** Splits rows into pages of `size`, as cameras do; free content counts as its rows. */

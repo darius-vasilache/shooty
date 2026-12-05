@@ -25,6 +25,8 @@ export function Home({
   onSetup,
   presets,
   onEditPreset,
+  recording,
+  onBackToSession,
 }: {
   profile: ShootyProfile;
   reports: PhoneState["reports"];
@@ -37,6 +39,9 @@ export function Home({
   presets: EventPreset[];
   /** Opens an event type to read and change it; null makes a new one. */
   onEditPreset(p: EventPreset | null): void;
+  /** A session is recording: Start becomes "Back to recording". */
+  recording?: boolean;
+  onBackToSession?(): void;
 }) {
   const { t, locale } = useI18n();
   const [picked, setPicked] = useState(presets[0]!.id);
@@ -69,7 +74,7 @@ export function Home({
             { kind: "row", key: "edit", label: t("phone.preset.edit", { name: chosen.name }), help: explain(chosen, t).join(" · "), onPress: () => onEditPreset(chosen) },
             { kind: "row", key: "new", label: t("eventTypes.new"), help: t("phone.preset.newHint"), onPress: () => onEditPreset(null) },
           ],
-          action: { label: t("phone.home.start"), onPress: () => onStart(chosen) },
+          action: recording && onBackToSession ? { label: t("phone.session.back"), onPress: onBackToSession } : { label: t("phone.home.start"), onPress: () => onStart(chosen) },
         },
         {
           key: "places",
@@ -100,7 +105,8 @@ export function Home({
               kind: "row",
               key: b,
               label: t(`brand.${b}`),
-              value: b === main ? t("phone.cameras.mainShort") : brands.includes(b) ? "✓" : undefined,
+              // Icons, not words: a word gets cut in the narrower looks.
+              value: b === main ? "◎" : brands.includes(b) ? "✓" : undefined,
               help: b in THEMES ? t("phone.cameras.mainHint") : t("phone.cameras.noOwnLook"),
               selected: b === main,
               choice: true,
@@ -114,6 +120,7 @@ export function Home({
           title: t("phone.page.sync"),
           icon: "sync",
           items: [{ kind: "row", key: "sync", label: t("phone.home.sync"), value: "QR", help: t("phone.sync.why"), onPress: onSync }],
+          open: onSync,
         },
         {
           key: "reports",
