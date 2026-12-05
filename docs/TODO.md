@@ -327,6 +327,12 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 
 - [x] Pages slide side by side while swiping (a horizontal pager, like posts); Cameras moved from its own tab into You; reports have a Send button of their own and a hold menu (Send, Rename, Delete).
 
+- [x] One sheet for the whole app (`brand/Sheet.tsx`): rises above the keyboard, dragged down (or tapped outside) to cancel, buttons all the same size (SheetButton), Cancel a real button. Used by Save where I am, Rename, and what a sync scan found.
+- [x] Sync scan: the picture dims with a spinner for a moment when a code is read, then a sheet shows whose profile it is (character, name, team / places / cameras) with Combine with mine / Use this one instead / Cancel. Close is a centred full-width button.
+- [x] One corner radius per look, used by every shape (buttons, sheets, rows, icon buttons).
+- [x] Long press opens a menu right where the finger was (`brand/ContextMenu.tsx`), Liquid Glass where available.
+- [x] Desktop: the Receive tab starts the webcam by itself; no paste field. Data folder migration no longer renames "Previews" at every start (EPERM on Windows).
+
 ### Next for the phone (asked by the owner on 2026-12-05, not done yet)
 - [ ] **Read the timecode / clock from the camera's screen** with the phone camera (OCR) as a second way to sync a camera (report `syncs` already has `method: "ocr"` with `displayed: clock | timecode`). Use the device's text recognition (iOS Vision / Android ML Kit) through an Expo module.
 - [ ] **Backup and export settings** like the desktop (profile, event types, the phone's reports): one file out, one file in.

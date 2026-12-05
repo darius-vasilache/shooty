@@ -9,6 +9,7 @@ import { useI18n } from "../i18n";
 import { liveStatus } from "../live";
 import { PlaceCapture } from "../PlaceCapture";
 import { RenameSheet } from "../RenameSheet";
+import { ContextMenu, type ContextAction } from "../brand/ContextMenu";
 import { explain } from "../presets";
 import type { PhoneState } from "../store";
 
@@ -52,6 +53,7 @@ export function Home({
   const [picked, setPicked] = useState(presets[0]!.id);
   const [capturing, setCapturing] = useState(false);
   const [renaming, setRenaming] = useState<{ file: string; name: string } | null>(null);
+  const [menu, setMenu] = useState<{ y: number; title: string; actions: ContextAction[] } | null>(null);
   const chosen = presets.find((p) => p.id === picked) ?? presets[0]!;
   const fmt = new Intl.DateTimeFormat(locale === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const brands = profile.brands ?? [];
@@ -62,6 +64,7 @@ export function Home({
 
   return (
     <>
+    <ContextMenu at={menu?.y ?? null} title={menu?.title} actions={menu?.actions ?? []} onClose={() => setMenu(null)} />
     <RenameSheet
       value={renaming?.name ?? null}
       title={t("phone.report.rename")}
@@ -128,21 +131,25 @@ export function Home({
                 key: r.file,
                 label: r.name,
                 help: `${fmt.format(r.at)} · ${t("phone.report.places", { count: r.places })} · ${t("phone.report.holdHint")}`,
-                onLongPress: () =>
-                  Alert.alert(r.name, undefined, [
-                    { text: t("phone.report.sendShort"), onPress: () => onShare(r.file) },
-                    { text: t("phone.report.rename"), onPress: () => setRenaming({ file: r.file, name: r.name }) },
-                    {
-                      text: t("eventTypes.delete"),
-                      style: "destructive",
-                      onPress: () =>
-                        Alert.alert(r.name, t("phone.report.deleteAsk"), [
-                          { text: t("phone.capture.cancel"), style: "cancel" },
-                          { text: t("eventTypes.delete"), style: "destructive", onPress: () => onDeleteReport(r.file) },
-                        ]),
-                    },
-                    { text: t("phone.capture.cancel"), style: "cancel" },
-                  ]),
+                onLongPress: (y: number) =>
+                  setMenu({
+                    y,
+                    title: r.name,
+                    actions: [
+                      { label: t("phone.report.sendShort"), icon: "share", onPress: () => onShare(r.file) },
+                      { label: t("phone.report.rename"), icon: "reports", onPress: () => setRenaming({ file: r.file, name: r.name }) },
+                      {
+                        label: t("eventTypes.delete"),
+                        icon: "trash",
+                        danger: true,
+                        onPress: () =>
+                          Alert.alert(r.name, t("phone.report.deleteAsk"), [
+                            { text: t("phone.capture.cancel"), style: "cancel" },
+                            { text: t("eventTypes.delete"), style: "destructive", onPress: () => onDeleteReport(r.file) },
+                          ]),
+                      },
+                    ],
+                  }),
                 trailing: { label: t("phone.report.sendShort"), icon: "share", onPress: () => onShare(r.file) },
               }))
             : [note("empty", t("phone.home.noReports"))],

@@ -685,4 +685,11 @@ export const ro = {
   "phone.report.rename": "Redenumește",
   "phone.report.deleteAsk": "Ștergi raportul de pe telefon? Trimite-l întâi dacă nu e pe calculator.",
   "phone.report.holdHint": "ține apăsat pentru mai multe",
+  "phone.sync.found": "Profil găsit",
+  "phone.sync.foundTeam": { one: "1 membru în echipă", few: "{count} membri în echipă", other: "{count} de membri în echipă" },
+  "phone.sync.foundCameras": { one: "1 cameră", few: "{count} camere", other: "{count} de camere" },
+  "phone.sync.combine": "Combină cu al meu",
+  "phone.sync.useThis": "Folosește-l pe acesta",
+  "phone.sync.useThisHint": "Combină păstrează ce e mai nou de fiecare parte, inclusiv ștergerile. Folosește-l pe acesta înlocuiește profilul telefonului cu cel scanat.",
+  "phone.sync.replaced": "Gata: telefonul are acum profilul scanat.",
 } as const satisfies Catalog<keyof typeof en>;

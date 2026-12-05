@@ -8,7 +8,7 @@ import type { Page } from "./themes";
  * own way: pages of six or seven rows with numbers, a value column, a help line…
  */
 export type Item =
-  | { kind: "row"; key: string; label: string; value?: string; help?: string; selected?: boolean; disabled?: boolean; onPress?(): void; /** One of several to pick from: shows ✓ when picked, no ›. */ choice?: boolean; /** Held down: more actions. */ onLongPress?(): void; /** A button of its own at the right end (Send). */ trailing?: { label: string; icon: import("./Icon").IconName; onPress(): void } }
+  | { kind: "row"; key: string; label: string; value?: string; help?: string; selected?: boolean; disabled?: boolean; onPress?(): void; /** One of several to pick from: shows ✓ when picked, no ›. */ choice?: boolean; /** Held down: more actions, opened where the finger was (screen y). */ onLongPress?(y: number): void; /** A button of its own at the right end (Send). */ trailing?: { label: string; icon: import("./Icon").IconName; onPress(): void } }
   | { kind: "node"; key: string; node: ReactNode; /** How many rows it takes on a paged menu. */ rows?: number };
 
 export interface MenuPage {

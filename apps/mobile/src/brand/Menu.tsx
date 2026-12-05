@@ -218,7 +218,7 @@ export function MenuRow({
   /** One of several to pick from: ✓ on the picked one instead of ›. */
   choice?: boolean;
   picked?: boolean;
-  onLongPress?(): void;
+  onLongPress?(y: number): void;
   trailing?: { label: string; icon: IconName; onPress(): void };
 }) {
   const theme = useBrand();
@@ -282,7 +282,7 @@ export function MenuRow({
     );
   } else if (id === "fujifilm") {
     row = (
-      <View style={[styles.fujiRow, { borderBottomColor: c.line }, on && { backgroundColor: "#E4E4E4" }]}>
+      <View style={[styles.fujiRow, { borderBottomColor: c.line, borderRadius: theme.radius }, on && { backgroundColor: "#E4E4E4" }]}>
         {icon && <Icon name={icon} size={18} color={on ? "#111" : c.fg2} />}
         <Text numberOfLines={1} style={[styles.fujiLabel, { color: on ? "#111" : disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: on ? theme.font.menuBold : theme.font.menu }]}>
           {label.toLocaleUpperCase()}
@@ -293,7 +293,7 @@ export function MenuRow({
     );
   } else if (id === "panasonic") {
     row = (
-      <View style={[styles.lumixRow, { borderBottomColor: c.line }, on && { backgroundColor: c.accent }]}>
+      <View style={[styles.lumixRow, { borderBottomColor: c.line, borderRadius: theme.radius }, on && { backgroundColor: c.accent }]}>
         {icon && <Icon name={icon} size={18} color={on ? "#fff" : c.fg2} />}
         <Text numberOfLines={1} style={[styles.lumixLabel, { color: on ? "#fff" : disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: theme.font.menu }]}>
           {text(label)}
@@ -325,7 +325,7 @@ export function MenuRow({
       accessibilityState={{ selected: on, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      onLongPress={onLongPress}
+      onLongPress={onLongPress ? (e) => onLongPress(e.nativeEvent.pageY) : undefined}
       delayLongPress={350}
     >
       {({ pressed }) => <View style={pressed && { opacity: 0.7 }}>{row}</View>}
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   fujiTab: { height: 62, alignItems: "center", justifyContent: "center", gap: 3 },
   fujiTag: { fontSize: 10, letterSpacing: 0.5 },
   fujiList: { paddingHorizontal: 8, paddingTop: 4 },
-  fujiRow: { flexDirection: "row", alignItems: "center", gap: 10, height: 46, paddingHorizontal: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 3 },
+  fujiRow: { flexDirection: "row", alignItems: "center", gap: 10, height: 46, paddingHorizontal: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   fujiLabel: { flex: 1, fontSize: 16, letterSpacing: 0.5 },
   fujiValue: { fontSize: 15 },
   fujiHelp: { fontSize: 14, paddingHorizontal: 14, paddingVertical: 6 },
@@ -545,14 +545,14 @@ const styles = StyleSheet.create({
 
   // Panasonic
   lumixTabs: { width: 54, paddingTop: 6 },
-  lumixTab: { height: 54, alignItems: "center", justifyContent: "center", borderRadius: 2 },
+  lumixTab: { height: 54, alignItems: "center", justifyContent: "center" },
   lumixPages: { width: 34, paddingTop: 6, alignItems: "center", gap: 6, borderRightWidth: 1 },
   lumixPage: { width: 26, height: 30, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
   lumixPageText: { fontSize: 16 },
   lumixHead: { paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1 },
   lumixTitle: { fontSize: 19, letterSpacing: 0.5 },
   lumixList: { paddingHorizontal: 6, paddingTop: 4 },
-  lumixRow: { flexDirection: "row", alignItems: "center", gap: 10, height: 48, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 2 },
+  lumixRow: { flexDirection: "row", alignItems: "center", gap: 10, height: 48, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   lumixLabel: { flex: 1, fontSize: 18 },
   lumixValue: { fontSize: 16 },
   lumixHelp: { fontSize: 14, paddingHorizontal: 14, paddingVertical: 8 },

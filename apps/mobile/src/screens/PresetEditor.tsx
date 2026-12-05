@@ -71,7 +71,7 @@ export function PresetEditor({
     <View style={[styles.flex, { backgroundColor: c.bg }]}>
       <View style={[styles.head, { borderBottomColor: c.line }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("phone.back")} onPress={onClose} hitSlop={10}>
-          <Glass style={styles.backBtn} fallback={{ backgroundColor: c.panel, borderColor: c.line, borderWidth: 1 }}>
+          <Glass style={[styles.backBtn, { borderRadius: theme.radius }]} fallback={{ backgroundColor: c.panel, borderColor: c.line, borderWidth: 1 }}>
             <Icon name="back" size={20} color={c.fg} />
           </Glass>
         </Pressable>
@@ -212,7 +212,7 @@ export function PresetEditor({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   head: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  backBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   title: { flex: 1, fontSize: 20 },
   body: { padding: 16, paddingBottom: 24, gap: 6 },
   explain: { borderWidth: 1, padding: 12, gap: 4, marginBottom: 8 },

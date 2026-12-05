@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { MenuButton } from "./brand/Menu";
-import { cased, useBrand } from "./brand/Theme";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Sheet, SheetActions, SheetButton } from "./brand/Sheet";
+import { useBrand } from "./brand/Theme";
 import { useI18n } from "./i18n";
 import { watchHere } from "./location";
 
@@ -41,53 +41,42 @@ export function PlaceCapture({ open, onClose, onSave }: { open: boolean; onClose
   const canSave = !!fix && name.trim().length > 0 && (precise || waited);
   const status = !fix ? t("phone.capture.searching") : precise ? t("phone.capture.precise", { m: Math.round(accuracy!) }) : t("phone.capture.rough", { m: accuracy === null ? "?" : Math.round(accuracy) });
 
+  const save = () => {
+    if (!fix) return;
+    onSave({ name: name.trim(), lat: fix.lat, lon: fix.lon, radiusMeters: Math.max(80, Math.round((accuracy ?? 50) * 2)) });
+    setName("");
+    onClose();
+  };
   return (
-    <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: c.panel, borderTopColor: c.accent }]}>
-          <Text style={[styles.title, { color: c.fg, fontFamily: theme.font.display }]}>{cased(theme, t("phone.places.here"))}</Text>
-          <TextInput
-            autoFocus
-            value={name}
-            onChangeText={setName}
-            placeholder={t("desktop.place.name")}
-            placeholderTextColor={c.fg3}
-            style={[styles.input, { color: c.fg, borderBottomColor: c.accent, fontFamily: theme.font.menu }]}
-          />
-          {/* How precise the position is now. */}
-          <View style={styles.gps}>
-            <View style={[styles.dot, { backgroundColor: precise ? "#30D158" : fix ? "#FFD60A" : c.fg3 }]} />
-            <Text style={[styles.status, { color: c.fg2, fontFamily: theme.font.menu }]}>{status}</Text>
-          </View>
-          {fix ? <Text style={[styles.coords, { color: c.fg3, fontFamily: theme.font.numbers }]}>{`${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}`}</Text> : null}
-          <MenuButton
-            disabled={!canSave}
-            onPress={() => {
-              if (!fix) return;
-              onSave({ name: name.trim(), lat: fix.lat, lon: fix.lon, radiusMeters: Math.max(80, Math.round((accuracy ?? 50) * 2)) });
-              setName("");
-              onClose();
-            }}
-          >
-            {precise || !fix ? t("phone.session.hereSave") : t("phone.capture.saveRough")}
-          </MenuButton>
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.cancel}>
-            <Text style={{ color: c.fg2, fontFamily: theme.font.menu, fontSize: 16 }}>{t("phone.capture.cancel")}</Text>
-          </Pressable>
-        </View>
+    <Sheet open={open} onClose={onClose} title={t("phone.places.here")}>
+      <TextInput
+        autoFocus
+        value={name}
+        onChangeText={setName}
+        placeholder={t("desktop.place.name")}
+        placeholderTextColor={c.fg3}
+        returnKeyType="done"
+        onSubmitEditing={() => canSave && save()}
+        style={[styles.input, { color: c.fg, borderBottomColor: c.accent, fontFamily: theme.font.menu }]}
+      />
+      {/* How precise the position is now. */}
+      <View style={styles.gps}>
+        <View style={[styles.dot, { backgroundColor: precise ? "#30D158" : fix ? "#FFD60A" : c.fg3 }]} />
+        <Text style={[styles.status, { color: c.fg2, fontFamily: theme.font.menu }]}>{status}</Text>
       </View>
-    </Modal>
+      {fix ? <Text style={[styles.coords, { color: c.fg3, fontFamily: theme.font.numbers }]}>{`${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}`}</Text> : null}
+      <SheetActions>
+        <SheetButton primary disabled={!canSave} onPress={save} label={precise || !fix ? t("phone.session.hereSave") : t("phone.capture.saveRough")} />
+        <SheetButton onPress={onClose} label={t("phone.capture.cancel")} />
+      </SheetActions>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.55)" },
-  sheet: { borderTopWidth: 3, paddingTop: 20, paddingBottom: 36, gap: 10 },
-  title: { fontSize: 22, paddingHorizontal: 20 },
   input: { fontSize: 20, borderBottomWidth: 2, paddingVertical: 10, marginHorizontal: 20 },
-  gps: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingTop: 6 },
+  gps: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingTop: 12 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  status: { fontSize: 15 },
-  coords: { fontSize: 13, paddingHorizontal: 20 },
-  cancel: { alignItems: "center", paddingVertical: 8 },
+  status: { fontSize: 15, flexShrink: 1 },
+  coords: { fontSize: 13, paddingHorizontal: 20, paddingTop: 4 },
 });

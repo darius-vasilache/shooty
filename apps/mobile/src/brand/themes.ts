@@ -35,6 +35,10 @@ export interface BrandTheme {
   font: { display: string; menu: string; menuBold: string; label: string; numbers: string };
   /** Menu text in capitals (Nikon, Panasonic) or as written. */
   upper: boolean;
+  /**
+   * The one corner radius of the look, for everything with a shape: buttons, sheets, chips,
+   * rows, icon buttons. Nothing has corners of its own (dots and the clock QR excepted).
+   */
   radius: number;
   /** The session's live view: corner marks, a centre box, or none. */
   frame: "corners" | "brackets" | "grid" | "none";

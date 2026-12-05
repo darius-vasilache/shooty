@@ -92,7 +92,7 @@ export function Session({
         </View>
         <View style={styles.counters}>
           <Pressable accessibilityRole="button" accessibilityLabel={t("phone.session.menu")} onPress={onMenu} hitSlop={8}>
-            <Glass style={styles.menuBtn} fallback={{ backgroundColor: c.panel, borderColor: c.line, borderWidth: 1 }}>
+            <Glass style={[styles.menuBtn, { borderRadius: theme.radius }]} fallback={{ backgroundColor: c.panel, borderColor: c.line, borderWidth: 1 }}>
               <Icon name="menu" size={20} color={c.fg} />
             </Glass>
           </Pressable>
@@ -139,7 +139,7 @@ export function Session({
                 if (naming.trim()) onHere(naming.trim());
                 setNaming(null);
               }}
-              style={[styles.sheetSave, { color: c.onAccent, backgroundColor: c.accent, fontFamily: theme.font.menuBold, opacity: naming.trim() ? 1 : 0.4 }]}
+              style={[styles.sheetSave, { color: c.onAccent, backgroundColor: c.accent, fontFamily: theme.font.menuBold, opacity: naming.trim() ? 1 : 0.4, borderRadius: theme.radius }]}
             >
               {t("phone.session.hereSave")}
             </Text>
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   recText: { fontSize: 15, letterSpacing: 1 },
   tc: { fontSize: 22, fontVariant: ["tabular-nums"] },
   counters: { flexDirection: "row", alignItems: "center", gap: 12 },
-  menuBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  menuBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   counter: { flexDirection: "row", alignItems: "center", gap: 4 },
   counterText: { fontSize: 15, fontVariant: ["tabular-nums"] },
   gps: { fontSize: 11, borderWidth: 1, paddingHorizontal: 4, paddingVertical: 1 },
@@ -221,5 +221,5 @@ const styles = StyleSheet.create({
   sheetInput: { fontSize: 20, borderBottomWidth: 2, paddingVertical: 8 },
   sheetRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 20, paddingTop: 6 },
   sheetCancel: { fontSize: 16, paddingVertical: 10 },
-  sheetSave: { fontSize: 16, paddingVertical: 10, paddingHorizontal: 22, borderRadius: 10, overflow: "hidden" },
+  sheetSave: { fontSize: 16, paddingVertical: 10, paddingHorizontal: 22, overflow: "hidden" },
 });

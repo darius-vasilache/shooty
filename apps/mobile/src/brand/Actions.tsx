@@ -21,7 +21,7 @@ export interface Action {
 export function Actions({ actions }: { actions: Action[] }) {
   const theme = useBrand();
   const c = theme.color;
-  const radius = theme.id === "shooty" ? 14 : Math.max(theme.radius, 8);
+  const radius = theme.radius;
   const rows = [actions.slice(0, 2), actions.slice(2, 4)];
   return (
     <View style={styles.grid}>

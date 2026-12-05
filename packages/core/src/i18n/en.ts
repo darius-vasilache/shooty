@@ -677,4 +677,11 @@ export const en = {
   "phone.report.rename": "Rename",
   "phone.report.deleteAsk": "Delete this report from the phone? Send it first if the computer doesn't have it.",
   "phone.report.holdHint": "hold for more",
+  "phone.sync.found": "Profile found",
+  "phone.sync.foundTeam": { one: "1 team member", other: "{count} team members" },
+  "phone.sync.foundCameras": { one: "1 camera", other: "{count} cameras" },
+  "phone.sync.combine": "Combine with mine",
+  "phone.sync.useThis": "Use this one instead",
+  "phone.sync.useThisHint": "Combine keeps what's newer on each side, removals too. Use this one replaces this phone's profile with the one scanned.",
+  "phone.sync.replaced": "Done: this phone now has the scanned profile.",
 } as const satisfies Catalog;
