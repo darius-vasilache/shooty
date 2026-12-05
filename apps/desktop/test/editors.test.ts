@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { createAddOns, newer } from "../src/main/addons.js";
+import { createAddOns, installerChoices, newer } from "../src/main/addons.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { editSession, pathUrl, premiereXml, programFolder, resolveScript } from "../src/main/editors.js";
@@ -111,6 +111,14 @@ describe("add-ons, each with its own version", () => {
     }
     expect(newer("0.10.0", "0.9.2")).toBe(true);
     expect(newer("0.1.0", "0.1.0")).toBe(false);
+  });
+});
+
+describe("the installer's editing programs page", () => {
+  it("turns its ticks into settings", () => {
+    expect(installerChoices('{"resolve":1,"lightroom":0,"premiere":0}')).toEqual({ on: ["resolve"], addOnsOff: ["lightroom"], premiereXml: false });
+    expect(installerChoices('{"resolve":0,"lightroom":1,"premiere":1}')).toEqual({ on: ["lightroom"], addOnsOff: ["resolve"], premiereXml: true });
+    expect(installerChoices("not json")).toBeNull();
   });
 });
 

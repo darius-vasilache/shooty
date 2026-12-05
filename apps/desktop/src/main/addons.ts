@@ -127,3 +127,22 @@ export function createAddOns(places: AddOnPlaces) {
     },
   };
 }
+
+/** The file the Windows installer leaves with the programs ticked on its "editing programs" page. */
+export const INSTALLER_CHOICES = "installer-programs.json";
+
+/** The installer's ticks, as settings: add-ons left unticked stay off, Premiere's XML follows its tick. */
+export function installerChoices(text: string): { on: EditingProgram[]; addOnsOff: EditingProgram[]; premiereXml: boolean } | null {
+  try {
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    const ticked = (key: string) => raw[key] === 1 || raw[key] === true;
+    return {
+      on: PROGRAMS.filter((p) => ticked(p)),
+      addOnsOff: PROGRAMS.filter((p) => !ticked(p)),
+      premiereXml: ticked("premiere"),
+    };
+  } catch {
+    return null;
+  }
+}
+

@@ -13,6 +13,18 @@ newer one comes with the app, and can turn it off (Settings › Sessions › Edi
 They read the session Shooty hands over on its last screen ("Send to…"), a `shooty-edit` JSON file
 in Shooty's data folder (`Editors/session.json`).
 
+## Branches
+
+Each add-on has its own branch for its work, so its history stays apart:
+
+| Branch | For |
+|---|---|
+| `plugin/resolve` | the DaVinci Resolve script |
+| `plugin/lightroom` | the Lightroom Classic plugin |
+
+Work on an add-on happens on its branch and is merged into the main branch when it's ready
+(the app ships what the main branch has). Its versions are tagged `plugin-<name>-v<version>`.
+
 ## Changing one
 
 1. Edit it here; run `pnpm --filter @shooty/desktop test` (with `lua5.1` installed, the tests run

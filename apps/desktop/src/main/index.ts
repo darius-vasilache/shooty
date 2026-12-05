@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +33,7 @@ import type { FileFacts } from "./scan.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer, SCRUB_FRAMES } from "./thumbs.js";
 import { editSession, premiereXml, type EditorBin } from "./editors.js";
-import { createAddOns } from "./addons.js";
+import { createAddOns, INSTALLER_CHOICES, installerChoices } from "./addons.js";
 
 const THUMB_SCHEME = "shooty-thumb";
 const TILE_WIDTH = 480;
@@ -765,10 +765,21 @@ void app.whenReady().then(async () => {
   const settings = await loadSettings(settingsPath);
   previews = await openPreviewCache(storage.previews, { limitBytes: limitBytes(settings) });
   log("previews:", previews.stats());
+  // Just installed on Windows: the programs ticked in the installer get their add-on; the
+  // others stay out of sight. Read once.
+  const choices = await readFile(join(appFolder, INSTALLER_CHOICES), "utf8").then(installerChoices, () => null);
+  if (choices) {
+    await saveSettings(settingsPath, { ...(await loadSettings(settingsPath)), addOnsOff: choices.addOnsOff, premiereXml: choices.premiereXml });
+    for (const p of choices.on) await addOnsNow().install(p).catch((error: unknown) => log(`add-ons: could not install ${p}`, error));
+    for (const p of choices.addOnsOff) await addOnsNow().remove(p).catch(() => undefined);
+    await rm(join(appFolder, INSTALLER_CHOICES), { force: true });
+    log("add-ons: installer choices", choices);
+  }
   // An update may have brought newer add-ons: the installed ones follow, unless turned off.
-  if (settings.addOnsAutoUpdate) {
+  const afterChoices = choices ? await loadSettings(settingsPath) : settings;
+  if (afterChoices.addOnsAutoUpdate) {
     void addOnsNow()
-      .updateAll(settings.addOnsOff)
+      .updateAll(afterChoices.addOnsOff)
       .then((changed) => changed.length && log(`add-ons: updated at startup: ${changed.join(", ")}`))
       .catch((error: unknown) => log("add-ons: could not update", error));
   }
