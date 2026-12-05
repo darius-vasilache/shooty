@@ -15,7 +15,6 @@ export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProf
   const [mode, setMode] = useState<"send" | "receive">("send");
   const [qr, setQr] = useState("");
   const [status, setStatus] = useState<{ kind: "idle" | "scanning" | "done" | "error"; text?: string }>({ kind: "idle" });
-  const [pasted, setPasted] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
 
@@ -69,6 +68,12 @@ export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProf
     void tick();
   };
 
+  // Receive: the camera starts by itself, no button to press first.
+  useEffect(() => {
+    if (mode === "receive") void scan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
   return (
     <Modal open onClose={() => (stopCamera(), onClose())} labelledBy="sync-title" className="sync-modal">
       <div className="sync">
@@ -97,23 +102,9 @@ export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProf
         ) : (
           <div className="sync-receive">
             <video ref={video} className={`sync-video ${status.kind === "scanning" ? "on" : ""}`} muted playsInline />
-            {status.kind !== "scanning" && <TextAction onClick={() => void scan()}>{t("sync.scan")} ›</TextAction>}
+            {status.kind === "error" && <TextAction onClick={() => void scan()}>{t("sync.scan")} ›</TextAction>}
             {status.kind === "scanning" && <p className="meta">{t("sync.scanning")}</p>}
             <TextAction onClick={async () => void receive(await window.shooty.importProfile())}>{t("sync.openFile")} ›</TextAction>
-            <label className="field">
-              <span className="field-head">{t("sync.paste")}</span>
-              <input
-                className="text-input"
-                value={pasted}
-                spellCheck={false}
-                autoComplete="off"
-                placeholder="SHOOTYPROFILE1:…"
-                onChange={(e) => setPasted(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && pasted.trim()) void receive(decodeProfile(pasted));
-                }}
-              />
-            </label>
           </div>
         )}
         {status.text && (

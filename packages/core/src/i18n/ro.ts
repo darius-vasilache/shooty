@@ -435,7 +435,7 @@ export const ro = {
   "sync.send": "Trimite",
   "sync.receive": "Primește",
   "sync.qrAlt": "Codul profilului tău Shooty",
-  "sync.sendHint": "Pe celălalt dispozitiv: Shooty › Sincronizează › Primește, și scanează codul. Nu trece prin internet.",
+  "sync.sendHint": "Pe telefon: Shooty › Sincronizare › Scanează codul calculatorului, și îndreaptă-l spre cod. Nu trece prin internet.",
   "sync.saveFile": "Salvează ca fișier",
   "sync.scan": "Scanează codul cu camera",
   "sync.scanning": "Ține codul de pe celălalt dispozitiv în fața camerei…",

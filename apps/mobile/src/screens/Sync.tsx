@@ -1,6 +1,6 @@
 import { decodeProfile, encodeProfile, mergeProfiles, type ShootyProfile } from "@shooty/core";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { MenuButton, MenuNote, MenuRow } from "../brand/Menu";
 import { cased, useBrand } from "../brand/Theme";
@@ -21,6 +21,10 @@ export function Sync({ profile, onMerged, onClose }: { profile: ShootyProfile; o
   const [permission, requestPermission] = useCameraPermissions();
   const [note, setNote] = useState<"" | "merged" | "bad">("");
   const done = useRef(false);
+  // Scanning: ask for the camera straight away, so the picture is there without a button.
+  useEffect(() => {
+    if (tab === "scan" && permission && !permission.granted && permission.canAskAgain) void requestPermission();
+  }, [tab, permission, requestPermission]);
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>

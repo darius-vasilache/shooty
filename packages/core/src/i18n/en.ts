@@ -427,7 +427,7 @@ export const en = {
   "sync.send": "Send",
   "sync.receive": "Receive",
   "sync.qrAlt": "Your Shooty profile's code",
-  "sync.sendHint": "On the other device: Shooty › Sync › Receive, and scan the code. It doesn't go through the internet.",
+  "sync.sendHint": "On the phone: Shooty › Sync › Scan the computer's code, and point it at this code. It doesn't go through the internet.",
   "sync.saveFile": "Save as a file",
   "sync.scan": "Scan the code with the camera",
   "sync.scanning": "Hold the other device's code up to the camera…",
