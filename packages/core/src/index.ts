@@ -1,3 +1,5 @@
+export * from "./avatar.js";
+export * from "./buddy.js";
 export * from "./clock.js";
 export * from "./cluster.js";
 export * from "./geo.js";
