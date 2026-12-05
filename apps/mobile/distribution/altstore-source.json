@@ -1,0 +1,41 @@
+{
+  "name": "Shooty",
+  "identifier": "app.shooty.source",
+  "subtitle": "Sort photos and clips by place, offline.",
+  "description": "Shooty for iPhone notes where you are during a shoot and syncs your cameras' clocks; Shooty for the computer sorts every file by place. Open source, offline, no account.",
+  "iconURL": "https://raw.githubusercontent.com/darius-vasilache/shooty/main/apps/mobile/assets/icon.png",
+  "website": "https://github.com/darius-vasilache/shooty",
+  "tintColor": "#FF453A",
+  "apps": [
+    {
+      "name": "Shooty",
+      "bundleIdentifier": "app.shooty.mobile",
+      "marketplaceID": "REPLACE: the app's Apple ID from App Store Connect › App Information",
+      "developerName": "REPLACE: your name as in the developer account",
+      "subtitle": "Your shoot, sorted by place.",
+      "localizedDescription": "Pick what you're shooting and press Start. Shooty notes places in the background, shows a live clock code for your cameras, and hands a report to Shooty on your computer. Everything stays on your devices.",
+      "iconURL": "https://raw.githubusercontent.com/darius-vasilache/shooty/main/apps/mobile/assets/icon.png",
+      "tintColor": "#FF453A",
+      "category": "photo-video",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "REPLACE: release date, e.g. 2027-01-15",
+          "localizedDescription": "First version.",
+          "downloadURL": "REPLACE: where this version's Alternative Distribution Package is hosted",
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocationWhenInUseUsageDescription": "Notes where you are during a shoot; stays on the phone.",
+          "NSLocationAlwaysAndWhenInUseUsageDescription": "Keeps noting places with the phone in your pocket, between Start and Stop.",
+          "NSCameraUsageDescription": "Reads the code Shooty on the computer shows, to share your profile."
+        }
+      }
+    }
+  ],
+  "news": []
+}

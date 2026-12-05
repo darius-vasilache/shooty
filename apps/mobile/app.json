@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Shooty",
+    "slug": "shooty",
+    "scheme": "shooty",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#000000",
+    "icon": "./assets/icon.png",
+    "splash": { "backgroundColor": "#000000", "image": "./assets/splash.png", "resizeMode": "contain" },
+    "ios": {
+      "bundleIdentifier": "app.shooty.mobile",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Shooty notes where you are during a shoot, so your photos and clips sort themselves by place at home. It stays on your phone.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "To keep noting places while the phone is in your pocket during a shoot. Only between Start and Stop; it stays on your phone.",
+        "NSCameraUsageDescription": "To read the code Shooty on your computer shows, so both share your profile.",
+        "UIBackgroundModes": ["location"],
+        "CFBundleAllowMixedLocalizations": true,
+        "CFBundleLocalizations": ["en", "ro"]
+      }
+    },
+    "android": {
+      "package": "app.shooty.mobile",
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_LOCATION", "CAMERA"]
+    },
+    "plugins": [
+      "expo-status-bar",
+      "expo-sharing",
+      "expo-font",
+      "expo-localization",
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "locationAlwaysAndWhenInUsePermission": "To keep noting places while the phone is in your pocket during a shoot. Only between Start and Stop; it stays on your phone."
+        }
+      ],
+      ["expo-camera", { "cameraPermission": "To read the code Shooty on your computer shows, so both share your profile.", "recordAudioAndroid": false }]
+    ]
+  }
+}

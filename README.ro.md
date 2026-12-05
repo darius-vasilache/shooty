@@ -17,7 +17,7 @@ Telefonul ține minte *unde* ai fost. Calculatorul sortează *ce* ai filmat.
 
 ---
 
-> **🚧 Alpha.** Shooty Desktop sortează deja carduri reale (poze și clipuri) pe Windows și macOS; urmează aplicația de telefon. Citește [specificația](docs/SPEC.md) (în engleză), deschide un issue sau dă-i o stea ca să urmărești proiectul.
+> **🚧 Alpha.** Shooty Desktop sortează deja carduri reale (poze și clipuri) pe Windows și macOS; aplicația de iPhone e un prim prototip. Citește [specificația](docs/SPEC.md) (în engleză), deschide un issue sau dă-i o stea ca să urmărești proiectul.
 
 ![Shooty Desktop: verificare](docs/images/desktop-review-ro.jpg)
 
@@ -123,7 +123,7 @@ Pe Windows aplicația se actualizează singură. Pe macOS îți spune când apar
 
 Aplicațiile nu sunt încă semnate cu certificate plătite, așa că la prima pornire e nevoie de un clic în plus. Pagina release-ului explică cum.
 
-Aplicația de telefon pentru iOS și Android urmează.
+Aplicația de iPhone e deocamdată un prototip: o construiești pe un Mac ([docs/IOS.md](docs/IOS.md), în engleză); în UE se poate instala și fără App Store, prin AltStore PAL. Android vine mai târziu.
 
 ## Structura proiectului
 
@@ -132,7 +132,7 @@ shooty/
 ├── packages/core           # ✅ TypeScript comun: raport, sincronizare, grupare, profil și sync, tipuri de evenimente, traduceri
 ├── packages/design-tokens  # ✅ culori, fonturi, spațieri, animații pentru toate aplicațiile
 ├── apps/desktop            # ✅ Electron (macOS și Windows)
-├── apps/mobile             # 🔜 React Native + Expo (iOS și Android)
+├── apps/mobile             # 🧪 React Native + Expo: prototip pentru iPhone (Android mai târziu)
 ├── plugins/                # 🔜 DaVinci Resolve, Premiere Pro, Lightroom Classic
 └── docs/                   # specificație, de făcut, release-uri, personajul
 ```
@@ -160,7 +160,7 @@ Pașii detaliați (în engleză) sunt în [apps/desktop/README.md](apps/desktop/
 - [x] **PC: confort.** Hărți și nume de locuri offline, proiecte recente, cache de previzualizări, șabloane pentru foldere și nume, actualizări
 - [x] **Un singur profil.** Configurare la prima pornire și sincronizare între dispozitive, personajul tău
 - [ ] **Primul alpha public** al aplicației de PC (Windows, macOS): acum în test
-- [ ] **Aplicația de telefon**: jurnal de locații, sincronizarea ceasului prin QR, aceeași configurare, sincronizare și personaj
+- [ ] **Aplicația de telefon**: jurnal de locații, sincronizarea ceasului prin QR, aceeași configurare, sincronizare și personaj *(prototip pentru iPhone: [docs/IOS.md](docs/IOS.md), în UE și prin AltStore PAL)*
 - [ ] **Notițe**: markere, notițe, in/out, good/bad de pe telefon, puse pe filmări
 - [ ] **Programe de montaj**: XML pentru Premiere, script pentru Resolve, colecții în Lightroom, apoi pluginuri complete
 - [ ] **Echipe și confort**: echipe cu aceeași cameră, editor de tipuri de evenimente, căutarea locurilor pe hartă după nume, transfer pe Wi-Fi local, citirea ecranului camerei

@@ -93,3 +93,22 @@ describe("startSession", () => {
     expect(plan.groups[0]).toMatchObject({ name: "Ceremonie", kind: "predefined" });
   });
 });
+
+describe("a report as the phone writes it", () => {
+  it("passes the computer's checks, with places, markers, clock syncs and the track", async () => {
+    const { builtInPresets, startSession, parseReport, encodeSyncPayload, decodeSyncPayload } = await import("../src/index.js");
+    const start = Date.UTC(2026, 5, 14, 9, 0);
+    const s = startSession(builtInPresets("ro")[0]!, { sessionId: "Abc123xyz789", now: start, utcOffsetMinutes: 180, appVersion: "0.1.0", platform: "ios", operatorName: "Darius" });
+    const report = parseReport({
+      ...s,
+      places: [...(s.places ?? []), { id: "place-x", name: "Biserica", origin: "manual", lat: 44.43, lon: 26.1 }],
+      locationEvents: [{ type: "set", t: start + 60_000, placeId: "place-x" }],
+      logs: [{ id: "log-1", t: start + 90_000, type: "marker" }],
+      syncs: [{ method: "qr", id: "sync-1", t: start + 30_000 }],
+      track: [{ t: start, lat: 44.43, lon: 26.1, accuracyMeters: 12 }],
+    });
+    expect(report.event?.name).toBe("Nuntă");
+    expect(report.operator?.name).toBe("Darius");
+    expect(decodeSyncPayload(encodeSyncPayload({ sessionId: report.sessionId, phoneTime: start + 30_000 }))).toEqual({ sessionId: "Abc123xyz789", phoneTime: start + 30_000 });
+  });
+});

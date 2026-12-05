@@ -1,0 +1,87 @@
+import type { TrackPoint } from "@shooty/core";
+import { readText, removeText, writeText } from "./files";
+import * as Location from "expo-location";
+import * as TaskManager from "expo-task-manager";
+
+/**
+ * Where you've been during a session: iOS wakes the app with new positions (also with the phone
+ * in a pocket, between Start and Stop only), and they're appended to a file on the phone.
+ */
+export const LOCATION_TASK = "shooty-session-location";
+const TRACK = "track.jsonl";
+
+function append(points: Array<{ t: number; lat: number; lon: number; accuracyMeters?: number }>): void {
+  if (!points.length) return;
+  writeText(TRACK, (readText(TRACK) ?? "") + points.map((p) => JSON.stringify(p)).join("\n") + "\n");
+}
+
+try {
+  TaskManager.defineTask<{ locations: Location.LocationObject[] }>(LOCATION_TASK, async ({ data, error }) => {
+    if (error || !data) return;
+    append(
+      data.locations.map((l) => ({
+        t: Math.round(l.timestamp),
+        lat: l.coords.latitude,
+        lon: l.coords.longitude,
+        ...(l.coords.accuracy != null ? { accuracyMeters: Math.round(l.coords.accuracy) } : {}),
+      })),
+    );
+  });
+} catch {
+  // No background tasks here (the web preview): positions are taken in the foreground.
+}
+
+export type LocationAccess = "always" | "whenInUse" | "denied";
+
+/** Asks for location (then, for the pocket, "Always"); starts noting positions. */
+export async function startTracking(): Promise<LocationAccess> {
+  const fg = await Location.requestForegroundPermissionsAsync();
+  if (fg.status !== "granted") return "denied";
+  const bg = await Location.requestBackgroundPermissionsAsync().catch(() => ({ status: "denied" as const }));
+  const options: Location.LocationTaskOptions = {
+    accuracy: Location.Accuracy.Balanced,
+    // A place change is tens of metres: no need to wake the phone more often.
+    distanceInterval: 25,
+    deferredUpdatesDistance: 50,
+    pausesUpdatesAutomatically: false,
+    activityType: Location.ActivityType.Other,
+    showsBackgroundLocationIndicator: true,
+    foregroundService: { notificationTitle: "Shooty", notificationBody: "Noting places for your shoot" },
+  };
+  try {
+    await Location.startLocationUpdatesAsync(LOCATION_TASK, options);
+  } catch {
+    // Web and simulators without the task: note where we are now, at least.
+  }
+  const now = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+  if (now) append([{ t: Math.round(now.timestamp), lat: now.coords.latitude, lon: now.coords.longitude }]);
+  return bg.status === "granted" ? "always" : "whenInUse";
+}
+
+export async function stopTracking(): Promise<void> {
+  if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
+}
+
+/** The positions noted since Start. */
+export function readTrack(): TrackPoint[] {
+  return (readText(TRACK) ?? "")
+    .split("\n")
+    .filter(Boolean)
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line) as TrackPoint];
+      } catch {
+        return [];
+      }
+    });
+}
+
+export function clearTrack(): void {
+  removeText(TRACK);
+}
+
+/** Where the phone is now, for "This place". */
+export async function here(): Promise<{ lat: number; lon: number } | null> {
+  const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
+  return p ? { lat: p.coords.latitude, lon: p.coords.longitude } : null;
+}

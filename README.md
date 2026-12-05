@@ -17,7 +17,7 @@ Your phone remembers *where* you were. Your computer sorts *what* you shot.
 
 ---
 
-> **🚧 Alpha.** Shooty Desktop already sorts real cards (photos and clips) on Windows and macOS; the phone app is next. Read the [spec](docs/SPEC.md), open an issue, or star the repo to follow along.
+> **🚧 Alpha.** Shooty Desktop already sorts real cards (photos and clips) on Windows and macOS; the iPhone app is a first prototype. Read the [spec](docs/SPEC.md), open an issue, or star the repo to follow along.
 
 ![Shooty Desktop: review](docs/images/desktop-review-en.jpg)
 
@@ -122,7 +122,7 @@ On Windows the app updates itself. On macOS it tells you when there's a new vers
 
 The apps aren't signed with paid certificates yet, so the first launch needs one extra click. The release page explains how.
 
-The phone app for iOS and Android is coming next.
+The iPhone app is a prototype for now: build it on a Mac ([docs/IOS.md](docs/IOS.md)); in the EU it can be installed without the App Store through AltStore PAL. Android comes later.
 
 ## Project structure
 
@@ -131,7 +131,7 @@ shooty/
 ├── packages/core           # ✅ shared TypeScript: report format, clock sync, grouping, profile & sync, event types, i18n
 ├── packages/design-tokens  # ✅ colors, type, spacing, motion for every app
 ├── apps/desktop            # ✅ Electron (macOS & Windows)
-├── apps/mobile             # 🔜 React Native + Expo (iOS & Android)
+├── apps/mobile             # 🧪 React Native + Expo: iPhone prototype (Android later)
 ├── plugins/                # 🔜 DaVinci Resolve, Premiere Pro, Lightroom Classic
 └── docs/                   # spec, to-do, releasing, the character
 ```
@@ -159,7 +159,7 @@ See [apps/desktop/README.md](apps/desktop/README.md) for a walkthrough, [docs/RE
 - [x] **Desktop: comfort.** Offline maps and place names, recent projects, preview cache, folder and file name templates, updates
 - [x] **One profile.** First-start setup and device-to-device sync, your character
 - [ ] **First public alpha** of the desktop app (Windows, macOS): testing now
-- [ ] **Phone app**: location log, QR clock sync, the same setup, sync and character
+- [ ] **Phone app**: location log, QR clock sync, the same setup, sync and character *(iPhone prototype: [docs/IOS.md](docs/IOS.md), EU sideloading with AltStore PAL)*
 - [ ] **Logging**: markers, notes, in/out, good/bad from the phone onto your footage
 - [ ] **Editors**: Premiere XML, Resolve script, Lightroom collections, then full plugins
 - [ ] **Teams & comfort**: same-camera teams, event type editor, map search by name, local Wi-Fi transfer, screen OCR

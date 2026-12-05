@@ -64,6 +64,8 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Lightroom Classic: Install, restart Lightroom (File › Plug-in Manager lists "Shooty"); sort a shoot, Done › Send to Lightroom Classic; Library › Plug-in Extras › Import the last Shooty session: a collection per place, keywords, stars, picks, labels.
 - [ ] Add-ons: turn DaVinci Resolve off in Settings › Sessions (Workspace › Scripts › Shooty disappears after restarting Resolve), on again (back); after an app update with a newer add-on, it updates by itself at start.
 - [ ] Windows installer: the page "Your editing programs" shows after the folder, in Romanian when the installer is; untick Premiere Pro: it doesn't appear anywhere in Shooty; tick Resolve: Workspace › Scripts › Shooty is there after the first start.
+- [ ] iPhone app on your iPhone (docs/IOS.md, `npx expo run:ios --device` on the Mac): first start, Start a wedding, put the phone in a pocket and walk around (Always location), This place, Marker, Sync a camera (photograph the code with the Canon), Stop, AirDrop the report to the computer and sort with it: places come from the phone, the camera's clock is fixed from the QR photo.
+- [ ] Phone ↔ computer sync: Sync with the other device on both; the name, character, places and cameras end up the same.
 
 ## Decided
 
@@ -293,6 +295,16 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] The profile is used: new sessions start with you and the team; saved places catch files (and name the place); camera nicknames show in the review.
 - [ ] Phone app: the same steps and the same "Sync with the other device" (scan the computer's QR, show its own); put the profile in reports.
 - [x] Settings › Sessions: "My places" (rename, add, remove) and "My cameras" (nickname, owner from the team, read a card, remove), the same lists as in the setup; removals travel with Sync. "Set its position…" moves a saved place (coordinates, map link or pin).
+
+## iPhone app (prototype, `apps/mobile`)
+
+- [x] Expo / React Native app sharing core (report, clock QR, profile and sync, event types, character, EN / RO). The character and its state machine moved into core for it.
+- [x] First start (name, character, or take everything from the computer by scanning its code); home with event types and Start; session with background location (Always), This place, Marker, Sync a camera (live clock QR, 5 times a second, screen kept on), Stop; the `.shooty` report (with the profile) to the computer through the share sheet; Sync with the other device both ways.
+- [x] docs/IOS.md: on your own iPhone (Xcode, free or paid account), TestFlight, and EU sideloading through AltStore PAL (Alternative Terms Addendum, notarization, ADP hosting, source); `apps/mobile/distribution/altstore-source.json` to fill in.
+- [ ] Character editor like the desktop's (now: "Surprise me" and the code); event type editor; places list from the profile; camera sync by reading the camera's screen (OCR); in / out, good / bad.
+- [ ] Recording state across app restarts tested on a device; battery use over a whole wedding day.
+- [ ] Android.
+- [ ] App icon and splash in the phone's sizes; App Store Connect record; first TestFlight build.
 
 ## Your character
 

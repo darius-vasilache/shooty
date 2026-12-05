@@ -1,0 +1,22 @@
+# Shooty for iPhone (prototype)
+
+Expo / React Native. Shares `packages/core` with the desktop: the report format, the clock QR,
+the profile and its sync, event types, the character and its animation, English and Romanian.
+
+**What it does now**
+- First start: your name and character, or "I already use Shooty on my computer" (scan its code).
+- Pick an event type and press **Start**: places are noted in the background (also in a pocket,
+  with "Always" location), until **Stop**.
+- **This place** names where you are; **Marker** notes a moment; **Sync a camera** shows the live
+  clock QR each camera photographs (the desktop reads it and fixes that camera's clock).
+- **Stop** writes a `.shooty` report (with your profile in it) and **Send to the computer** opens
+  the share sheet: AirDrop, Files, a cable.
+- **Sync with the other device**: show your profile as a QR for the computer, or scan the computer's.
+
+Running it on an iPhone, TestFlight, and EU sideloading (AltStore PAL): see [docs/IOS.md](../../docs/IOS.md).
+
+```bash
+pnpm --filter @shooty/core build   # the app uses core's build
+pnpm --filter @shooty/mobile web    # the screens in a browser (no background location there)
+npx expo run:ios --device          # from apps/mobile, on a Mac with Xcode
+```
