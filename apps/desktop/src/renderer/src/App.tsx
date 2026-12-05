@@ -217,7 +217,7 @@ export function App() {
           />
         )}
         {screen === "setup" && appSettings?.onboarded && !setupOpen && <Setup operators={operators} onChange={setOperators} onAnalyze={() => void analyze()} onOpenProject={(id) => void openProject(id)} avatar={avatar} />}
-        {screen === "scanning" && <Working progress={progress} onCancel={cancelScan} title={t("desktop.scan.title")} />}
+        {screen === "scanning" && <Working progress={progress} onCancel={cancelScan} title={t("desktop.scan.title")} avatar={avatar} />}
         {screen === "review" && scan && (
           <Review
             key={projectId ?? "new"}
@@ -231,9 +231,9 @@ export function App() {
             onApply={(r, g) => void apply(r, g)}
           />
         )}
-        {screen === "applying" && <Working progress={progress} title={progress?.phase === "undoing" ? t("desktop.undoing") : t("desktop.moving")} />}
+        {screen === "applying" && <Working progress={progress} title={progress?.phase === "undoing" ? t("desktop.undoing") : t("desktop.moving")} avatar={avatar} />}
         {screen === "done" && result && (
-          <Done result={result.apply} groups={result.groups} undo={undo} onUndo={() => void undoAll()} onNew={reset} />
+          <Done result={result.apply} groups={result.groups} undo={undo} onUndo={() => void undoAll()} onNew={reset} avatar={avatar} />
         )}
       </div>
       </Crash>

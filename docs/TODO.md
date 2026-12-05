@@ -42,6 +42,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] First start of the new version moves the old folders into `Shooty/` (Projects, Previews, Maps, Index, Logs, Chromium) without losing anything.
 - [ ] Settings › Advanced: move Previews to another drive and back.
 - [ ] Your character: shows right of the first screen at your window size, editor, reduced motion stops it.
+- [ ] Its animations: breathes, blinks, looks around, takes pictures; waves on hover, hops and shoots on click; falls asleep after a minute and yawns awake; walks while files are read or moved; cheers when done.
 
 ## Decided
 
@@ -267,4 +268,5 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] A pixel photographer on the first screen (24 × 30 grid, drawn in code): breathes, blinks, takes a picture now and then (flash, red light), hops and shoots on click; says what comes next. Still with reduced motion.
 - [x] Settings › General › Your character: skin, hair (5 styles, 7 colours), top, trousers, camera (photo / cinema / phone), extra (cap, beanie, glasses, headphones), "Surprise me". A short code (`s1h0c1t0p0k0x0`) carries it.
 - [ ] Phone app: the same character from that code (or in the sync QR), so both show the same person.
-- [ ] More moods: running while files are read, cheering when they're moved, sleepy on the empty review.
+- [x] Animated by a state machine (renderer/src/buddy.ts): a mode from the app (idle on the first screen, working while files are read or moved, happy when done) sets the base loop (breathe / walk); one-offs play on top, at random (blink, look around, take a picture, wave, nod, cheer) or on events (hover: wave; click: hop and take a picture; greet on the welcome screen). Left alone for a minute it falls asleep ("z"s) and wakes with a yawn. Every pose is drawn from the character's options, so any look animates the same way.
+- [ ] More: a shrug on errors, looking at the pointer, walking across while moving files.

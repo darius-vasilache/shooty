@@ -1,5 +1,7 @@
 import type { MessageKey } from "@shooty/core";
-import type { Progress } from "../../../shared/types";
+import type { AvatarOptions, Progress } from "../../../shared/types";
+import { DEFAULT_AVATAR } from "../avatar";
+import { Buddy } from "./Buddy";
 import { useI18n } from "../i18n";
 import { Button, ProgressLine, Reveal } from "../ui";
 
@@ -11,7 +13,7 @@ const LABELS: Record<Progress["phase"], MessageKey> = {
   undoing: "desktop.undoing",
 };
 
-export function Working({ progress, title, onCancel }: { progress: Progress | null; title: string; onCancel?: () => void }) {
+export function Working({ progress, title, onCancel, avatar }: { progress: Progress | null; title: string; onCancel?: () => void; avatar?: AvatarOptions }) {
   const { t, intlLocale } = useI18n();
   const value = progress && progress.total > 0 ? progress.done / progress.total : null;
   const fmt = new Intl.NumberFormat(intlLocale);
@@ -25,6 +27,10 @@ export function Working({ progress, title, onCancel }: { progress: Progress | nu
       <ProgressLine value={value} />
       <p className="meta">{progress ? t(LABELS[progress.phase]) : "…"}</p>
       {onCancel && <Button onClick={onCancel}>{t("desktop.scan.cancel")}</Button>}
+      {/* The photographer walks along, eyes on its camera, while the files are read or moved. */}
+      <aside className="buddy-aside" aria-hidden="true">
+        <Buddy avatar={avatar ?? DEFAULT_AVATAR} label={t("buddy.label")} mode="working" />
+      </aside>
     </div>
   );
 }

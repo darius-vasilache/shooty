@@ -137,6 +137,12 @@ const QR_PREFIX = "SHOOTYPROFILE1:";
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
+/** UTF-8 from the runtime (browsers, Node and React Native all have it); core's types don't assume a DOM. */
+const runtime = globalThis as unknown as {
+  TextEncoder: new () => { encode(text: string): Uint8Array };
+  TextDecoder: new () => { decode(bytes: Uint8Array): string };
+};
+
 function toBase64Url(bytes: Uint8Array): string {
   let out = "";
   for (let i = 0; i < bytes.length; i += 3) {
@@ -173,7 +179,7 @@ export function encodeProfile(profile: ShootyProfile, now = Date.now()): string 
   const month = 30 * 24 * 3600_000;
   const recent = <T extends { deleted?: boolean; updatedAt: number }>(list: readonly T[]) => list.filter((x) => !x.deleted || now - x.updatedAt < month);
   const slim = { ...profile, team: recent(profile.team), cameras: recent(profile.cameras), places: recent(profile.places) };
-  return QR_PREFIX + toBase64Url(new TextEncoder().encode(JSON.stringify(slim)));
+  return QR_PREFIX + toBase64Url(new runtime.TextEncoder().encode(JSON.stringify(slim)));
 }
 
 export function decodeProfile(text: string): ShootyProfile | null {
@@ -189,7 +195,7 @@ export function decodeProfile(text: string): ShootyProfile | null {
   const bytes = fromBase64Url(t.slice(QR_PREFIX.length));
   if (!bytes) return null;
   try {
-    return parseProfile(JSON.parse(new TextDecoder().decode(bytes)));
+    return parseProfile(JSON.parse(new runtime.TextDecoder().decode(bytes)));
   } catch {
     return null;
   }

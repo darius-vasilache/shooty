@@ -1,4 +1,6 @@
-import type { ApplyResult, UndoResult } from "../../../shared/types";
+import type { ApplyResult, AvatarOptions, UndoResult } from "../../../shared/types";
+import { DEFAULT_AVATAR } from "../avatar";
+import { Buddy } from "./Buddy";
 import { useI18n } from "../i18n";
 import { Button, Reveal, TextAction, useCountUp } from "../ui";
 
@@ -8,12 +10,14 @@ export function Done({
   undo,
   onUndo,
   onNew,
+  avatar,
 }: {
   result: ApplyResult;
   groups: number;
   undo: UndoResult | null;
   onUndo(): void;
   onNew(): void;
+  avatar?: AvatarOptions;
 }) {
   const { t, intlLocale } = useI18n();
   const fmt = new Intl.NumberFormat(intlLocale);
@@ -63,6 +67,10 @@ export function Done({
         {!undo && <TextAction onClick={onUndo}>{t("desktop.done.undo")} ›</TextAction>}
         <TextAction onClick={onNew}>{t("desktop.done.new")} ›</TextAction>
       </div>
+      {/* Done: the photographer cheers (and just waits after an undo). */}
+      <aside className="buddy-aside" aria-hidden="true">
+        <Buddy avatar={avatar ?? DEFAULT_AVATAR} label={t("buddy.label")} mode={undo ? "idle" : "happy"} />
+      </aside>
     </div>
   );
 }

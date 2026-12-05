@@ -84,7 +84,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
       case "welcome":
         return (
           <div className="ob-welcome">
-            <Buddy avatar={avatar} scale={10} label={t("buddy.label")} />
+            <Buddy avatar={avatar} scale={10} label={t("buddy.label")} greet />
             <div>
               <Reveal as="h1" className="display" text={t("ob.welcome.title")} />
               <p className="lede">{t("ob.welcome.text")}</p>
@@ -283,7 +283,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
       case "done":
         return (
           <div className="ob-welcome">
-            <Buddy avatar={avatar} scale={10} label={t("buddy.label")} />
+            <Buddy avatar={avatar} scale={10} label={t("buddy.label")} mode="happy" />
             <div>
               <Reveal as="h1" className="display" text={t("ob.done.title")} />
               <p className="lede">{t("ob.done.text")}</p>

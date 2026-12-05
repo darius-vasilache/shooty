@@ -449,7 +449,9 @@ button:disabled {
 }
 
 /* The pixel photographer, right of the people on the first screen */
-.setup {
+.setup,
+.working,
+.done {
   position: relative;
 }
 

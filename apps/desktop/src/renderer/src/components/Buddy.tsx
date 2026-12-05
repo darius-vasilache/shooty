@@ -1,84 +1,94 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { AvatarOptions } from "../../../shared/types";
-import { AVATAR_H, AVATAR_W, drawAvatar, type Frame } from "../avatar";
+import { AVATAR_H, AVATAR_TOP, AVATAR_W, drawAvatar, REST, type Pose } from "../avatar";
+import { createBuddy, type BuddyMode } from "../buddy";
 import { useReducedMotion } from "../ui";
 
 /**
- * The pixel photographer, alive: breathes, blinks, and now and then takes a picture (flash,
- * red light). A click makes it hop and shoot. Still when motion is reduced.
+ * The pixel photographer, alive: a state machine (see buddy.ts) picks what it does from the
+ * app's mode and from you (hover: it waves; click: it hops and takes a picture), and every
+ * pose is drawn from your character's options. Still when motion is reduced.
  */
-export function Buddy({ avatar, scale = 8, hint, label }: { avatar: AvatarOptions; scale?: number; hint?: string; label: string }) {
+export function Buddy({
+  avatar,
+  scale = 8,
+  hint,
+  label,
+  mode = "idle",
+  greet = false,
+}: {
+  avatar: AvatarOptions;
+  scale?: number;
+  hint?: string;
+  label: string;
+  mode?: BuddyMode;
+  /** Wave once when it appears (welcome screens). */
+  greet?: boolean;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
-  const [frame, setFrame] = useState<Frame>({ bob: 0, blink: false, flash: false, rec: true });
-  const [hop, setHop] = useState(0);
-  const shootNow = useRef<() => void>(() => {});
+  const machine = useRef(createBuddy());
+  const look = useRef(avatar);
+  look.current = avatar;
+  const lastDrawn = useRef("");
 
-  // The clock: a beat every 600 ms for breathing; blinks and shots at loose intervals.
-  useEffect(() => {
-    if (reduced) {
-      setFrame({ bob: 0, blink: false, flash: false, rec: true });
-      return;
-    }
-    let tick = 0;
-    let nextBlink = 5 + Math.floor(Math.random() * 4);
-    let nextShot = 10 + Math.floor(Math.random() * 6);
-    const timers = new Set<number>();
-    const later = (fn: () => void, ms: number) => {
-      const id = window.setTimeout(() => {
-        timers.delete(id);
-        fn();
-      }, ms);
-      timers.add(id);
-    };
-    const shoot = () => {
-      setFrame((f) => ({ ...f, flash: true }));
-      later(() => setFrame((f) => ({ ...f, flash: false })), 140);
-    };
-    shootNow.current = shoot;
-    const beat = window.setInterval(() => {
-      tick++;
-      const blink = tick === nextBlink;
-      if (blink) {
-        nextBlink = tick + 5 + Math.floor(Math.random() * 5);
-        later(() => setFrame((f) => ({ ...f, blink: false })), 150);
-      }
-      if (tick === nextShot) {
-        nextShot = tick + 12 + Math.floor(Math.random() * 10);
-        later(shoot, 200);
-      }
-      setFrame((f) => ({ ...f, bob: tick % 2, blink: blink || f.blink, rec: tick % 4 !== 3 }));
-    }, 600);
-    return () => {
-      window.clearInterval(beat);
-      for (const id of timers) window.clearTimeout(id);
-    };
-  }, [reduced]);
-
-  // Draw the frame.
-  useEffect(() => {
+  const draw = (pose: Pose) => {
+    const key = JSON.stringify(pose) + JSON.stringify(look.current);
+    if (key === lastDrawn.current) return;
+    lastDrawn.current = key;
     const c = canvas.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
-    for (const [x, y, color] of drawAvatar(avatar, frame)) {
+    for (const [x, y, color] of drawAvatar(look.current, pose)) {
       ctx.fillStyle = color;
-      ctx.fillRect(x * scale, (y - hop) * scale + scale, scale, scale);
+      ctx.fillRect(x * scale, (y + AVATAR_TOP) * scale, scale, scale);
     }
-  }, [avatar, frame, hop, scale]);
-
-  const click = () => {
-    if (reduced) return;
-    setHop(2);
-    window.setTimeout(() => setHop(1), 90);
-    window.setTimeout(() => setHop(0), 200);
-    window.setTimeout(() => shootNow.current(), 120);
   };
+
+  useEffect(() => {
+    machine.current.send({ type: "mode", mode });
+  }, [mode]);
+
+  useEffect(() => {
+    if (greet) machine.current.send({ type: "greet" });
+  }, [greet]);
+
+  // The clock: the machine moves on every frame; drawing only happens when the pose changes.
+  useEffect(() => {
+    if (reduced) {
+      draw(REST);
+      return;
+    }
+    let raf = 0;
+    let last = performance.now();
+    const frame = (now: number) => {
+      draw(machine.current.tick(Math.min(100, now - last)));
+      last = now;
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced, scale]);
+
+  // A new look shows at once, even while still.
+  useEffect(() => {
+    lastDrawn.current = "";
+    draw(reduced ? REST : machine.current.tick(0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [avatar]);
 
   return (
     <figure className="buddy">
-      <button type="button" className="buddy-button" onClick={click} aria-label={label}>
-        <canvas ref={canvas} width={AVATAR_W * scale} height={(AVATAR_H + 2) * scale} />
+      <button
+        type="button"
+        className="buddy-button"
+        aria-label={label}
+        onPointerEnter={() => machine.current.send({ type: "hover" })}
+        onClick={() => machine.current.send({ type: "click" })}
+      >
+        <canvas ref={canvas} width={AVATAR_W * scale} height={(AVATAR_H + AVATAR_TOP) * scale} />
       </button>
       {hint && (
         <figcaption className="buddy-hint label" aria-live="polite">

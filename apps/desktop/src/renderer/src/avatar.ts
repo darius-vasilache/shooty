@@ -20,15 +20,32 @@ export const ACCESSORIES = ["none", "cap", "beanie", "glasses", "headphones"] as
 
 export const DEFAULT_AVATAR: AvatarOptions = { skin: 1, hair: "short", hairColor: 1, top: 0, pants: 0, camera: "dslr", accessory: "none" };
 
-export interface Frame {
-  /** 0 or 1: the body breathes up and down a pixel. */
-  bob: number;
-  blink: boolean;
+/**
+ * One drawing of the character. Animations are sequences of poses; every part is drawn from
+ * the pose and the character's own options, so any look moves the same way.
+ */
+export interface Pose {
+  /** Breathing: everything above the legs sinks this many pixels (0 or 1). */
+  body: number;
+  /** Jumping: the whole figure rises this many pixels; the shadow shrinks. */
+  lift: number;
+  legs: "stand" | "stepL" | "stepR";
+  /** hold: camera at the chest · raise: at the eye · low: looking at its screen · cheer: arms up · wave1/2: right hand waving. */
+  arms: "hold" | "raise" | "low" | "cheer" | "wave1" | "wave2";
+  eyes: "open" | "closed" | "happy" | "left" | "right" | "down";
+  mouth: "neutral" | "smile" | "open";
   /** The shutter: the lens lights up and the flash fires. */
   flash: boolean;
   /** The red recording light. */
   rec: boolean;
+  /** Sleeping: which of the rising "z"s show (0–2), or -1 for none. */
+  z: number;
 }
+
+export const REST: Pose = { body: 0, lift: 0, legs: "stand", arms: "hold", eyes: "open", mouth: "neutral", flash: false, rec: true, z: -1 };
+
+/** Rows above the figure kept free for jumps and sleep "z"s. */
+export const AVATAR_TOP = 5;
 
 type Pixel = [x: number, y: number, color: string];
 
@@ -39,8 +56,9 @@ function shade(hex: string, amount: number): string {
   return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => c(v).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Every pixel of one frame, back to front. */
-export function drawAvatar(o: AvatarOptions, f: Frame): Pixel[] {
+/** Every pixel of one pose, back to front. Rows may go above 0 (up to -AVATAR_TOP) when jumping. */
+export function drawAvatar(o: AvatarOptions, pose: Partial<Pose> = {}): Pixel[] {
+  const p: Pose = { ...REST, ...pose };
   const px: Pixel[] = [];
   const rect = (x: number, y: number, w: number, h: number, color: string, dy = 0) => {
     for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) px.push([x + i, y + j + dy, color]);
@@ -51,46 +69,75 @@ export function drawAvatar(o: AvatarOptions, f: Frame): Pixel[] {
   const hair = HAIR_COLORS[o.hairColor] ?? HAIR_COLORS[1];
   const top = TOPS[o.top] ?? TOPS[0];
   const pants = PANTS[o.pants] ?? PANTS[0];
-  const b = f.bob;
+  const legs = -p.lift;
+  const b = p.body - p.lift;
 
-  // Ground shadow, legs and shoes stay put; everything above breathes.
-  rect(7, 29, 10, 1, "#141414");
-  rect(8, 24, 3, 4, pants);
-  rect(13, 24, 3, 4, pants);
-  rect(10, 24, 1, 4, shade(pants, 0.8));
-  rect(7, 28, 4, 1, "#3a3a3a");
-  rect(13, 28, 4, 1, "#3a3a3a");
+  // Shadow on the ground: smaller the higher the jump.
+  const shadow = Math.max(4, 10 - p.lift * 2);
+  rect(12 - shadow / 2, 29, shadow, 1, "#141414");
 
-  // Long hair falls behind the shoulders.
+  // Legs: a step lifts one foot a pixel.
+  const leg = (x: number, up: boolean) => {
+    rect(x, 24, 3, up ? 3 : 4, pants, legs);
+    rect(x - (x < 12 ? 1 : 0), up ? 27 : 28, 4, 1, "#3a3a3a", legs);
+  };
+  leg(8, p.legs === "stepL");
+  leg(13, p.legs === "stepR");
+  rect(10, 24, 1, p.legs === "stepL" ? 3 : 4, shade(pants, 0.8), legs);
+
   if (o.hair === "long") {
     rect(6, 9, 1, 10, hair, b);
     rect(17, 9, 1, 10, hair, b);
   }
 
-  // Torso, collar, arms.
+  // Torso.
   rect(7, 17, 10, 7, top, b);
   rect(16, 17, 1, 7, shade(top, 0.78), b);
   rect(11, 17, 2, 1, shade(skin, 0.85), b);
-  rect(6, 18, 1, 4, top, b);
-  rect(17, 18, 1, 4, shade(top, 0.78), b);
   rect(11, 16, 2, 1, shade(skin, 0.85), b);
 
-  // Head.
+  // Arms that stay low are drawn behind the camera; raised ones after it (below).
+  const sleeveL = top;
+  const sleeveR = shade(top, 0.78);
+  if (p.arms === "hold" || p.arms === "low") {
+    rect(6, 18, 1, p.arms === "low" ? 5 : 4, sleeveL, b);
+    rect(17, 18, 1, p.arms === "low" ? 5 : 4, sleeveR, b);
+  }
+  if (p.arms === "wave1" || p.arms === "wave2") rect(6, 18, 1, 4, sleeveL, b);
+
+  // Head and face.
   rect(7, 7, 10, 9, skin, b);
   rect(16, 8, 1, 7, shade(skin, 0.88), b);
   dot(8, 13, shade(skin, 0.86), b);
   dot(15, 13, shade(skin, 0.86), b);
-  rect(11, 14, 2, 1, shade(skin, 0.82), b);
-  // Eyes (a line when blinking).
-  if (f.blink) {
-    rect(9, 12, 1, 1, "#141414", b);
-    rect(14, 12, 1, 1, "#141414", b);
-  } else {
-    rect(9, 11, 1, 2, "#141414", b);
-    rect(14, 11, 1, 2, "#141414", b);
-    dot(9, 11, "#3a3a3a", b);
-    dot(14, 11, "#3a3a3a", b);
+  const ink = "#141414";
+  switch (p.eyes) {
+    case "closed":
+      dot(9, 12, ink, b);
+      dot(14, 12, ink, b);
+      break;
+    case "happy":
+      for (const x of [8, 13]) {
+        dot(x, 12, ink, b);
+        dot(x + 1, 11, ink, b);
+        dot(x + 2, 12, ink, b);
+      }
+      break;
+    default: {
+      const dx = p.eyes === "left" ? -1 : p.eyes === "right" ? 1 : 0;
+      const dy = p.eyes === "down" ? 1 : 0;
+      for (const x of [9 + dx, 14 + dx]) {
+        rect(x, 11 + dy, 1, 2, ink, b);
+        dot(x, 11 + dy, "#3a3a3a", b);
+      }
+    }
   }
+  if (p.mouth === "smile") {
+    dot(10, 14, shade(skin, 0.7), b);
+    dot(13, 14, shade(skin, 0.7), b);
+    rect(11, 15, 2, 1, shade(skin, 0.7), b);
+  } else if (p.mouth === "open") rect(11, 14, 2, 2, "#5a2a2a", b);
+  else rect(11, 14, 2, 1, shade(skin, 0.82), b);
 
   // Hair.
   const fringe = () => {
@@ -159,49 +206,96 @@ export function drawAvatar(o: AvatarOptions, f: Frame): Pixel[] {
       break;
   }
 
-  // The camera, held in front, and the hands around it.
-  const glass = f.flash ? "#ffffff" : "#6f8fbf";
+  // The camera: at the chest, raised to the eye, or lowered to look at its screen.
+  const ay = p.arms === "raise" ? 10 : p.arms === "low" ? 21 : 19;
+  const ax = 8;
+  const glass = p.flash ? "#ffffff" : "#6f8fbf";
   switch (o.camera) {
     case "dslr":
-      rect(8, 19, 8, 4, "#2a2a2a", b);
-      rect(10, 18, 3, 1, "#2a2a2a", b);
-      dot(8, 19, "#555555", b);
-      rect(10, 20, 4, 3, "#444444", b);
-      rect(11, 21, 2, 1, glass, b);
-      if (f.rec) dot(15, 19, "#ff453a", b);
+      rect(ax, ay, 8, 4, "#2a2a2a", b);
+      rect(ax + 2, ay - 1, 3, 1, "#2a2a2a", b);
+      dot(ax, ay, "#555555", b);
+      rect(ax + 2, ay + 1, 4, 3, "#444444", b);
+      rect(ax + 3, ay + 2, 2, 1, glass, b);
+      if (p.rec) dot(ax + 7, ay, "#ff453a", b);
       break;
     case "cinema":
-      rect(9, 15, 6, 1, "#3a3a3a", b);
-      dot(9, 16, "#3a3a3a", b);
-      dot(14, 16, "#3a3a3a", b);
-      rect(7, 18, 10, 5, "#2a2a2a", b);
-      rect(11, 19, 4, 4, "#444444", b);
-      rect(12, 20, 2, 2, glass, b);
-      if (f.rec) dot(16, 18, "#ff453a", b);
+      rect(ax + 1, ay - 4, 6, 1, "#3a3a3a", b);
+      dot(ax + 1, ay - 3, "#3a3a3a", b);
+      dot(ax + 6, ay - 3, "#3a3a3a", b);
+      rect(ax - 1, ay - 1, 10, 5, "#2a2a2a", b);
+      rect(ax + 3, ay, 4, 4, "#444444", b);
+      rect(ax + 4, ay + 1, 2, 2, glass, b);
+      if (p.rec) dot(ax + 8, ay - 1, "#ff453a", b);
       break;
     case "phone":
-      rect(9, 18, 6, 5, "#1c1c1c", b);
-      rect(10, 19, 2, 2, "#3a3a3a", b);
-      dot(10, 19, f.flash ? "#ffffff" : "#555555", b);
-      if (f.rec) dot(13, 19, "#ff453a", b);
+      rect(ax + 1, ay - 1, 6, 5, "#1c1c1c", b);
+      rect(ax + 2, ay, 2, 2, "#3a3a3a", b);
+      dot(ax + 2, ay, p.flash ? "#ffffff" : "#555555", b);
+      if (p.rec) dot(ax + 5, ay, "#ff453a", b);
       break;
   }
-  rect(7, 21, 1, 2, skin, b);
-  rect(16, 21, 1, 2, skin, b);
+
+  // Hands and raised arms, in front.
+  switch (p.arms) {
+    case "hold":
+    case "low":
+      rect(7, ay + 2, 1, 2, skin, b);
+      rect(16, ay + 2, 1, 2, skin, b);
+      break;
+    case "raise":
+      rect(6, 14, 1, 5, sleeveL, b);
+      rect(17, 14, 1, 5, sleeveR, b);
+      rect(7, 12, 1, 2, skin, b);
+      rect(16, 12, 1, 2, skin, b);
+      break;
+    case "cheer":
+      rect(5, 11, 1, 7, sleeveL, b);
+      rect(18, 11, 1, 7, sleeveR, b);
+      rect(5, 9, 1, 2, skin, b);
+      rect(18, 9, 1, 2, skin, b);
+      break;
+    case "wave1":
+    case "wave2": {
+      rect(7, ay + 2, 1, 2, skin, b);
+      const out = p.arms === "wave2" ? 1 : 0;
+      rect(17 + out, 13, 1, 5, sleeveR, b);
+      rect(17 + out, 11, 1, 2, skin, b);
+      dot(18 + out, 11, skin, b);
+      break;
+    }
+  }
 
   // Flash: a short burst of light off the camera's top corner.
-  if (f.flash) {
+  if (p.flash) {
+    const fx = 19;
+    const fy = ay - 3;
     for (const [x, y] of [
-      [19, 16],
-      [20, 15],
-      [21, 14],
-      [19, 14],
-      [21, 16],
-      [20, 17],
-      [22, 15],
-      [18, 15],
+      [0, 1],
+      [1, 0],
+      [2, -1],
+      [0, -1],
+      [2, 1],
+      [1, 2],
+      [3, 0],
+      [-1, 0],
     ] as const)
-      dot(x, y, "#ffffff", b);
+      dot(fx + x, fy + y, "#ffffff", b);
+  }
+
+  // Sleeping: little "z"s drifting up and to the right.
+  if (p.z >= 0) {
+    // Big enough for the diagonal to read as a "z" (4 px), growing as they rise.
+    const zs: Array<[number, number, number]> = [
+      [18, 5, 3],
+      [18, 0, 4],
+      [20, -5, 4],
+    ];
+    zs.slice(0, p.z + 1).forEach(([x, y, size]) => {
+      rect(x, y, size, 1, "#8c8c8c");
+      rect(x, y + size - 1, size, 1, "#8c8c8c");
+      for (let i = 1; i < size - 1; i++) dot(x + size - 1 - i, y + i, "#8c8c8c");
+    });
   }
   return px;
 }
