@@ -1,4 +1,4 @@
-import type { AvatarOptions } from "../../shared/types";
+import type { AvatarOptions } from "../../shared/types.js";
 
 /**
  * Shooty's little photographer, drawn in code on a 24 × 30 pixel grid: each part (hair,
