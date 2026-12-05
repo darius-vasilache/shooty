@@ -25,6 +25,10 @@ Releases are built by GitHub Actions ([`.github/workflows/release.yml`](../.gith
 
 4. Open **Releases** on GitHub. You'll find a **draft** with the files attached and download instructions in English and Romanian ([template](../.github/release-notes.md)). Write what changed at the top, then press **Publish release**. Only published releases reach the app's updater: until then, nobody is offered the new version.
 
+## Windows installer notes
+
+- `nsis.warningsAsErrors` is off: NSIS's Romanian language file lacks one string (the title of the "install for me / for everyone" page), and electron-builder would otherwise stop on the warning. That one title shows in English; everything else is Romanian.
+
 ## Updates
 
 The app looks for a new version a few seconds after it starts (Settings › Updates can turn that off, or check by hand). It asks GitHub only for the release list; nothing about the user is sent.

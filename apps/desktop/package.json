@@ -139,7 +139,8 @@
       "installerHeader": "build/installer-header.bmp",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "warningsAsErrors": false
     },
     "linux": {
       "icon": "build/icon.png",
