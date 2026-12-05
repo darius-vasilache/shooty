@@ -1,4 +1,4 @@
-import { LOCALE_NAMES, LOCALES, type LocalePreference } from "@shooty/core";
+import { LOCALE_NAMES, LOCALES, type LocalePreference, type ShootyProfile } from "@shooty/core";
 import { useEffect, useState } from "react";
 import { PREVIEW_LIMITS_GB, type AppInfo, type AppSettings, type PreviewStats } from "../../../shared/types";
 import { formatBytes, shortPath } from "../format";
@@ -8,6 +8,7 @@ import { AvatarSettings } from "./AvatarSettings";
 import { MadeIn } from "./MadeIn";
 import { SyncDialog } from "./SyncDialog";
 import { MapSettings } from "./MapSettings";
+import { MyCameras, MyPlaces } from "./ProfileLists";
 import { SessionDefaultsSettings } from "./SessionDefaults";
 import { StorageSettings } from "./StorageSettings";
 import { PerformanceSettings, UpdateSettings } from "./SystemSettings";
@@ -47,6 +48,11 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
   const change = async (patch: Partial<AppSettings>) => {
     setStored(await window.shooty.setSettings(patch));
     setStats(await window.shooty.previewStats());
+  };
+  // Typing in a name shows at once; the file is written behind it.
+  const saveProfile = (profile: ShootyProfile) => {
+    setStored((s) => (s ? { ...s, profile } : s));
+    void window.shooty.setSettings({ profile });
   };
   const limit = stored ? (stored.previewLimitGb === null ? "none" : String(stored.previewLimitGb)) : "5";
 
@@ -124,7 +130,25 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
             </>
           )}
 
-          {tab === "sessions" && <SessionDefaultsSettings stored={stored} onChange={(patch) => void change(patch)} />}
+          {tab === "sessions" && (
+            <>
+              {stored && (
+                <>
+                  <section className="my-places">
+                    <h3 className="label">{t("settings.places")}</h3>
+                    <p className="meta settings-hint">{t("settings.places.hint")}</p>
+                    <MyPlaces profile={stored.profile} editable onChange={saveProfile} />
+                  </section>
+                  <section className="my-cameras">
+                    <h3 className="label">{t("settings.cameras")}</h3>
+                    <p className="meta settings-hint">{t("settings.cameras.hint")}</p>
+                    <MyCameras profile={stored.profile} owners onChange={saveProfile} />
+                  </section>
+                </>
+              )}
+              <SessionDefaultsSettings stored={stored} onChange={(patch) => void change(patch)} />
+            </>
+          )}
 
           {tab === "maps" && <MapSettings open={open} />}
 

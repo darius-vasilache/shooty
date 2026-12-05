@@ -10,7 +10,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 
 **Install and updates**
 - [ ] Update end to end: install v0.1.0-alpha.3, it finds alpha.4, downloads, "Restart and install" (tags still to push).
-- [ ] Uninstall on Windows: app gone, `%APPDATA%\Shooty` kept.
+- [x] Uninstall on Windows: app gone, `%APPDATA%\Shooty` kept. (Build, install and uninstall confirmed 2026-12-05.)
 - [ ] Mac: open the DMG, drag to Applications, "Open Anyway", app runs (untested on a real Mac).
 - [ ] Settings › Updates says "You have the latest version" (no more "fetch failed" / "autoDownload").
 
@@ -53,6 +53,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Drag photos (or a selection) from the list onto a place or "To check" in the left rail.
 - [ ] Recent projects: clicking the name opens the project, like the button.
 - [ ] Setup › your name: adding a second member changes the hint smoothly, no jump.
+- [ ] Settings › Sessions: rename a saved place, give a camera a nickname and an owner; the review shows them, and Sync carries them to the other device.
 
 ## Decided
 
@@ -271,7 +272,7 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Sync without account or server: show a QR, read one with the webcam, save / open a `.shooty-profile` file, paste the code; profile from a phone report too.
 - [x] The profile is used: new sessions start with you and the team; saved places catch files (and name the place); camera nicknames show in the review.
 - [ ] Phone app: the same steps and the same "Sync with the other device" (scan the computer's QR, show its own); put the profile in reports.
-- [ ] Settings › Sessions: edit "My places" and "My cameras" there too (now through Run setup again).
+- [x] Settings › Sessions: "My places" (rename, add, remove) and "My cameras" (nickname, owner from the team, read a card, remove), the same lists as in the setup; removals travel with Sync. *Still to do:* move a saved place on the map.
 
 ## Your character
 

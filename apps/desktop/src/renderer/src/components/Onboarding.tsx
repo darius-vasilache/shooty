@@ -12,9 +12,7 @@ import {
   setProfile,
   upsertItem,
   type LocalePreference,
-  type ProfileCamera,
   type ProfileMember,
-  type ProfilePlace,
   type ShootyProfile,
 } from "@shooty/core";
 import { useState } from "react";
@@ -22,9 +20,9 @@ import type { AppSettings, AvatarOptions, SessionDefaults } from "../../../share
 import { DEFAULT_AVATAR } from "../avatar";
 import { useI18n } from "../i18n";
 import { Button, IconButton, Reveal, Segmented, TextAction } from "../ui";
-import { AddPlace } from "./AddPlace";
 import { AvatarSettings } from "./AvatarSettings";
 import { Buddy } from "./Buddy";
+import { MyCameras, MyPlaces } from "./ProfileLists";
 import { SyncDialog } from "./SyncDialog";
 
 const STEPS = ["welcome", "you", "work", "cameras", "places", "editor", "done"] as const;
@@ -56,8 +54,6 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
   const [profile, setProfileState] = useState<ShootyProfile>(settings.profile);
   const [avatar, setAvatar] = useState<AvatarOptions>(settings.avatar ?? DEFAULT_AVATAR);
   const [syncing, setSyncing] = useState(false);
-  const [addingPlace, setAddingPlace] = useState(false);
-  const [probing, setProbing] = useState(false);
 
   // Kept as it's filled, so a sync half-way shows the other device what's there.
   const save = (next: ShootyProfile, nextAvatar = avatar) => {
@@ -190,39 +186,8 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
                 );
               })}
             </div>
-            <div className="ob-list">
-              <h3 className="label">{t("ob.cameras.mine")}</h3>
-              {cameras.map((c) => (
-                <div key={c.id} className="ob-row">
-                  <span className="ob-camera">{c.label}</span>
-                  <input
-                    className="text-input"
-                    value={c.nickname ?? ""}
-                    placeholder={t("ob.cameras.nickname")}
-                    aria-label={`${t("ob.cameras.nickname")}: ${c.label}`}
-                    onChange={(e) => save({ ...profile, cameras: upsertItem<ProfileCamera>(profile.cameras, { ...c, nickname: e.target.value }) })}
-                  />
-                  <IconButton icon="x" size={13} label={t("desktop.operator.remove")} onClick={() => save({ ...profile, cameras: removeItem(profile.cameras, c.id) })} />
-                </div>
-              ))}
-              <TextAction
-                disabled={probing}
-                onClick={async () => {
-                  const [folder] = await window.shooty.pickFolders();
-                  if (!folder) return;
-                  setProbing(true);
-                  try {
-                    let list = profile.cameras;
-                    for (const body of await window.shooty.probeCameras(folder)) if (!list.some((c) => c.id === body.id && !c.deleted)) list = upsertItem<ProfileCamera>(list, { id: body.id, label: body.label });
-                    save({ ...profile, cameras: list });
-                  } finally {
-                    setProbing(false);
-                  }
-                }}
-              >
-                {probing ? t("ob.cameras.reading") : `${t("ob.cameras.fromCard")} ›`}
-              </TextAction>
-            </div>
+            <h3 className="label ob-sub">{t("ob.cameras.mine")}</h3>
+            <MyCameras profile={profile} onChange={(next) => save(next)} />
           </>
         );
       case "places":
@@ -230,34 +195,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
           <>
             <h2 className="display">{t("ob.places.title")}</h2>
             <p className="lede">{t("ob.places.text")}</p>
-            <div className="ob-list">
-              {places.map((p) => (
-                <div key={p.id} className="ob-row">
-                  <span className="ob-place">
-                    {p.name}
-                    <span className="meta num">{p.lat !== undefined ? ` · ${p.lat.toFixed(4)}, ${p.lon!.toFixed(4)} · ${p.radiusMeters} m` : ` · ${t("ob.places.noPosition")}`}</span>
-                  </span>
-                  <IconButton icon="x" size={13} label={t("desktop.operator.remove")} onClick={() => save({ ...profile, places: removeItem(profile.places, p.id) })} />
-                </div>
-              ))}
-              <TextAction onClick={() => setAddingPlace(true)}>+ {t("desktop.place.add")}</TextAction>
-            </div>
-            <AddPlace
-              open={addingPlace}
-              defaultRadius={150}
-              onClose={() => setAddingPlace(false)}
-              onAdd={(p) =>
-                save({
-                  ...profile,
-                  places: upsertItem<ProfilePlace>(profile.places, {
-                    id: crypto.randomUUID(),
-                    name: p.name,
-                    radiusMeters: p.radiusMeters,
-                    ...(p.position ? { lat: p.position.lat, lon: p.position.lon } : {}),
-                  }),
-                })
-              }
-            />
+            <MyPlaces profile={profile} onChange={(next) => save(next)} />
           </>
         );
       case "editor":

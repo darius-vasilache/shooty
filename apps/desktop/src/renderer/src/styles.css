@@ -3455,3 +3455,30 @@ button:disabled {
   color: var(--rec);
 }
 
+/* My places / My cameras (setup and Settings › Sessions). */
+.ob-sub {
+  margin-top: var(--space-5);
+}
+
+.ob-row.camera-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.ob-row.camera-row.with-owner {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
+}
+
+.place-edit {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.sheet .ob-list {
+  max-width: none;
+}
+
+.ob-list > .actions {
+  margin-top: var(--space-2);
+}
+
