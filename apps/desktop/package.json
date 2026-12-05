@@ -12,7 +12,7 @@
     "build": "electron-vite build",
     "start": "pnpm electron:ensure && electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "vitest run",
+    "test": "pnpm electron:ensure && vitest run",
     "dist:mac": "electron-vite build && electron-builder --mac --publish never",
     "dist:win": "electron-vite build && electron-builder --win --publish never",
     "demo": "node scripts/make-demo.mjs",
