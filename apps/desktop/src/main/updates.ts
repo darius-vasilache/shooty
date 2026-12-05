@@ -2,6 +2,8 @@ import { app, shell, type Session } from "electron";
 import type { UpdateState } from "../shared/types.js";
 import { log } from "./log.js";
 
+type AutoUpdater = typeof import("electron-updater").autoUpdater;
+
 /**
  * New versions, from the project's GitHub Releases.
  * - Windows (installed app): electron-updater downloads the new installer in the background
@@ -74,11 +76,15 @@ export function createUpdater(send: (state: UpdateState) => void, network: Sessi
     send(state);
   };
   const canInstall = process.platform === "win32" && app.isPackaged;
-  let updater: typeof import("electron-updater").autoUpdater | null = null;
+  let updater: AutoUpdater | null = null;
 
   const setupAutoUpdater = async () => {
     if (updater) return updater;
-    const { autoUpdater } = await import("electron-updater");
+    // electron-updater is CommonJS and defines autoUpdater with a getter, which an ES module
+    // import can't see as a named export: take it from the module object.
+    const mod = (await import("electron-updater")) as unknown as { autoUpdater?: AutoUpdater; default?: { autoUpdater?: AutoUpdater } };
+    const autoUpdater = mod.default?.autoUpdater ?? mod.autoUpdater;
+    if (!autoUpdater) throw new Error("The updater could not be loaded");
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.allowPrerelease = app.getVersion().includes("-");

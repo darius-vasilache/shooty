@@ -36,6 +36,11 @@ export function PhotoViewer({
   const fullSrc = window.shooty.photoUrl(item.id);
   const [imageSrc, setImageSrc] = useState(fullSrc);
   const [failed, setFailed] = useState(false);
+  // The viewer stays open across photos (the strip keeps its scroll); only the picture resets.
+  useEffect(() => {
+    setImageSrc(fullSrc);
+    setFailed(false);
+  }, [fullSrc]);
   const currentThumb = useRef<HTMLButtonElement>(null);
   const date = new Intl.DateTimeFormat(intlLocale, {
     dateStyle: "medium",
@@ -54,8 +59,12 @@ export function PhotoViewer({
   ];
   const visibleMetadata = metadata.filter((entry): entry is [string, string] => Boolean(entry[1]));
   // The strip scrolls; it holds a wide window around the current photo (all of them, up to a few hundred).
+  // Its window only shifts when the photo gets near an edge, so the strip doesn't jump.
   const STRIP = 400;
-  const stripStart = Math.max(0, Math.min(index - STRIP / 2, ids.length - STRIP));
+  const [stripStart, setStripStart] = useState(() => Math.max(0, Math.min(index - STRIP / 2, ids.length - STRIP)));
+  useEffect(() => {
+    if (index < stripStart + 20 || index > stripStart + STRIP - 20) setStripStart(Math.max(0, Math.min(index - STRIP / 2, ids.length - STRIP)));
+  }, [index, stripStart, ids.length]);
   const visibleIds = ids.slice(stripStart, stripStart + STRIP);
   const destinations = places.filter((place) => place.id !== currentPlaceId);
   const previous = ids[index - 1];

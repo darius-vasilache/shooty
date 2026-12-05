@@ -1093,7 +1093,6 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
         <ContextMenu at={contextAt} items={selectionActions(selectedIds)} label={t("desktop.select.menu")} backLabel={t("desktop.menu.back")} onClose={() => setContextAt(null)} />
         {viewerId && viewerIds.includes(viewerId) && (
           <PhotoViewer
-            key={viewerId}
             item={media.get(viewerId)!}
             ids={viewerIds}
             files={media}
@@ -1244,6 +1243,8 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
             </div>
           </section>
 
+          {/* Only when something will move: an empty heading says nothing. */}
+          {folderPreview.length > 0 && (
           <section className="rise" style={{ ["--d" as string]: "320ms" }}>
             <h3 className="label">{t("desktop.output.preview")}</h3>
             <ul className="tree">
@@ -1256,6 +1257,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
               {folderPreview.length > 14 && <li className="label">…</li>}
             </ul>
           </section>
+          )}
         </div>
 
         <div className="cta-wrap rise" style={{ ["--d" as string]: "400ms" }}>
