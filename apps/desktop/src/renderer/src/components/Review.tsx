@@ -63,9 +63,14 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   const [cameraTargets, setCameraTargets] = useState<string[]>([]);
   const [newCameraName, setNewCameraName] = useState("");
   // Camera names and clock corrections typed during review, keyed by camera body.
-  // Nicknames from "My cameras" first; names given in this session win.
+  // Nicknames from "My cameras" (or the model and its owner) first; names given in this session win.
   const [cameraNames, setCameraNames] = useState<Record<string, string>>(() => ({
-    ...Object.fromEntries(live(profile?.cameras ?? []).flatMap((c) => (c.nickname?.trim() ? [[c.id, c.nickname.trim()]] : []))),
+    ...Object.fromEntries(
+      live(profile?.cameras ?? []).flatMap((c) => {
+        const name = c.nickname?.trim() || (c.owner?.trim() ? `${c.label} · ${c.owner.trim()}` : "");
+        return name ? [[c.id, name]] : [];
+      }),
+    ),
     ...(initial?.cameraNames ?? {}),
   }));
   const [clockFix, setClockFix] = useState<Record<string, number>>(initial?.clockFix ?? {});
