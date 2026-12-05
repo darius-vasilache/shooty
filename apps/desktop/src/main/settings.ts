@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { isLocale } from "@shooty/core";
 import { isAbsolute } from "node:path";
 import { fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES } from "@shooty/core";
-import { PREVIEW_LIMITS_GB, type AppSettings, type SessionDefaults } from "../shared/types.js";
+import { PREVIEW_LIMITS_GB, type AppSettings, type AvatarOptions, type SessionDefaults } from "../shared/types.js";
 
 export const DEFAULT_SESSION: SessionDefaults = {
   radiusMeters: 200,
@@ -38,7 +38,24 @@ const DEFAULTS: AppSettings = {
   checkForUpdates: true,
   defaults: DEFAULT_SESSION,
   folders: {},
+  avatar: { skin: 1, hair: "short", hairColor: 1, top: 0, pants: 0, camera: "dslr", accessory: "none" },
 };
+
+/** Keeps only a well-formed character (indices within the palettes' sizes). */
+function sanitizeAvatar(a: Partial<AvatarOptions> | undefined): AvatarOptions {
+  const fallback = DEFAULTS.avatar;
+  const n = (v: unknown, max: number, d: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < max ? (v as number) : d);
+  const one = <T extends string>(v: unknown, list: readonly T[], d: T) => (list.includes(v as T) ? (v as T) : d);
+  return {
+    skin: n(a?.skin, 5, fallback.skin),
+    hair: one(a?.hair, ["short", "long", "bun", "curly", "buzz"] as const, fallback.hair),
+    hairColor: n(a?.hairColor, 7, fallback.hairColor),
+    top: n(a?.top, 8, fallback.top),
+    pants: n(a?.pants, 4, fallback.pants),
+    camera: one(a?.camera, ["dslr", "cinema", "phone"] as const, fallback.camera),
+    accessory: one(a?.accessory, ["none", "cap", "beanie", "glasses", "headphones"] as const, fallback.accessory),
+  };
+}
 
 /** Read before the app is ready, for what must be decided at startup (hardware acceleration). */
 export function loadSettingsSync(path: string): AppSettings {
@@ -84,6 +101,7 @@ export function sanitize(settings: Partial<AppSettings>): AppSettings {
     checkForUpdates,
     defaults: sanitizeDefaults(settings.defaults),
     folders,
+    avatar: sanitizeAvatar(settings.avatar),
   };
 }
 

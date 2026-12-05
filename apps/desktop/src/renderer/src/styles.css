@@ -448,6 +448,113 @@ button:disabled {
   color: var(--fg-3);
 }
 
+/* The pixel photographer, right of the people on the first screen */
+.setup {
+  position: relative;
+}
+
+.buddy-aside {
+  position: absolute;
+  top: 50%;
+  /* Centred in the free space right of the 1040 px column (the canvas is 192 px wide). */
+  right: max(var(--pad), calc((100% - 1040px - var(--pad) - 192px) / 2));
+  transform: translateY(-58%);
+  display: none;
+  pointer-events: none;
+}
+
+@media (min-width: 1360px) {
+  .buddy-aside {
+    display: block;
+  }
+}
+
+.buddy {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+.buddy-button {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.buddy-button canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.buddy-button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 6px;
+}
+
+.buddy-hint {
+  max-width: 220px;
+  text-align: center;
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+
+/* Settings › Your character */
+.avatar-layout {
+  display: grid;
+  gap: 14px;
+}
+
+.avatar-layout > .buddy {
+  justify-self: center;
+}
+
+/* The sheet is narrow: each label sits above its choices. */
+.avatar-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+
+.avatar-row .segmented {
+  justify-self: start;
+  flex-wrap: wrap;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.swatch-button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+}
+
+.swatch-button.on {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.swatch-button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.avatar-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: baseline;
+  margin-top: 10px;
+}
+
 /* --------------------------------------------------------- controls */
 
 .btn {

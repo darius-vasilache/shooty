@@ -213,3 +213,10 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Installer in the app's look: Windows sidebar and header artwork, a disk image background on macOS; one Windows installer for x64 and ARM.
 - [ ] Test the Windows update end to end with two real releases (e.g. v0.1.0-alpha.1 → alpha.2).
 - [ ] macOS: Developer ID + notarization, then a `zip` target so the Mac app updates itself too.
+
+## Your character
+
+- [x] A pixel photographer on the first screen (24 × 30 grid, drawn in code): breathes, blinks, takes a picture now and then (flash, red light), hops and shoots on click; says what comes next. Still with reduced motion.
+- [x] Settings › General › Your character: skin, hair (5 styles, 7 colours), top, trousers, camera (photo / cinema / phone), extra (cap, beanie, glasses, headphones), "Surprise me". A short code (`s1h0c1t0p0k0x0`) carries it.
+- [ ] Phone app: the same character from that code (or in the sync QR), so both show the same person.
+- [ ] More moods: running while files are read, cheering when they're moved, sleepy on the empty review.

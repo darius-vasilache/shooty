@@ -141,6 +141,19 @@ export interface AppSettings {
   defaults: SessionDefaults;
   /** Data folders moved out of the app's own folder (Settings › Advanced); absent = default. */
   folders: Partial<Record<StorageName, string>>;
+  /** The little pixel photographer on the first screen. */
+  avatar: AvatarOptions;
+}
+
+/** The pixel character: palette indices and styles (see renderer/src/avatar.ts). */
+export interface AvatarOptions {
+  skin: number;
+  hair: "short" | "long" | "bun" | "curly" | "buzz";
+  hairColor: number;
+  top: number;
+  pants: number;
+  camera: "dslr" | "cinema" | "phone";
+  accessory: "none" | "cap" | "beanie" | "glasses" | "headphones";
 }
 
 /** The kinds of data Shooty keeps, each in a folder of its own. */

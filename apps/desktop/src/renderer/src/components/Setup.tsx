@@ -2,6 +2,9 @@ import type { LoadedReport } from "../../../shared/types";
 import { shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { RecentProjects } from "./RecentProjects";
+import { Buddy } from "./Buddy";
+import { DEFAULT_AVATAR } from "../avatar";
+import type { AvatarOptions } from "../../../shared/types";
 import { Button, IconButton, Reveal, TextAction } from "../ui";
 
 export interface OperatorDraft {
@@ -33,11 +36,13 @@ export function Setup({
   onChange,
   onAnalyze,
   onOpenProject,
+  avatar,
 }: {
   operators: OperatorDraft[];
   onChange(operators: OperatorDraft[]): void;
   onAnalyze(): void;
   onOpenProject(id: string): void;
+  avatar?: AvatarOptions;
 }) {
   const { t } = useI18n();
   const update = (id: string, patch: Partial<OperatorDraft>) => onChange(operators.map((o) => (o.id === id ? { ...o, ...patch } : o)));
@@ -46,6 +51,14 @@ export function Setup({
   // One person may stay anonymous ("You"); in a team every shooter needs a name.
   const unnamed = solo ? [] : shooters.filter((o) => !o.name.trim());
   const canAnalyze = shooters.length > 0 && unnamed.length === 0;
+  const buddyHint =
+    shooters.length === 0
+      ? t("buddy.addFolder")
+      : unnamed.length > 0
+        ? t("buddy.names")
+        : shooters.some((o) => !o.reports.some((r) => r.report))
+          ? t("buddy.addReport")
+          : t("buddy.ready");
 
   const addFolders = async (op: OperatorDraft) => {
     const folders = await window.shooty.pickFolders();
@@ -133,6 +146,11 @@ export function Setup({
 
         <RecentProjects onOpen={onOpenProject} />
       </div>
+
+      {/* The little photographer, saying what comes next. Only where there's room. */}
+      <aside className="buddy-aside" aria-label={t("buddy.label")}>
+        <Buddy avatar={avatar ?? DEFAULT_AVATAR} label={t("buddy.label")} hint={buddyHint} />
+      </aside>
 
       <footer className="setup-foot">
         <div className="foot-text">

@@ -4,6 +4,7 @@ import { PREVIEW_LIMITS_GB, type AppInfo, type AppSettings, type PreviewStats } 
 import { formatBytes, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { usePrefs } from "../prefs";
+import { AvatarSettings } from "./AvatarSettings";
 import { MapSettings } from "./MapSettings";
 import { SessionDefaultsSettings } from "./SessionDefaults";
 import { StorageSettings } from "./StorageSettings";
@@ -90,6 +91,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose(): void }) 
             />
           </div>
         </section>
+
+              <AvatarSettings avatar={stored?.avatar} onChange={(avatar) => void change({ avatar })} />
 
               <UpdateSettings stored={stored} onChange={(patch) => void change(patch)} />
 
