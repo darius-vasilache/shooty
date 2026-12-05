@@ -51,7 +51,7 @@ export function Home({
           key: "shoot",
           title: t("phone.page.shoot"),
           icon: "shoot",
-          items: presets.map((p) => ({ kind: "row", key: p.id, label: p.name, help: p.description, selected: picked === p.id, onPress: () => setPicked(p.id) })),
+          items: presets.map((p) => ({ kind: "row", key: p.id, label: p.name, help: p.description, selected: picked === p.id, choice: true, onPress: () => setPicked(p.id) })),
           action: { label: t("phone.home.start"), onPress: () => onStart(presets.find((p) => p.id === picked)!) },
         },
         {
@@ -113,6 +113,7 @@ export function Home({
               value: b === main ? t("phone.cameras.mainShort") : brands.includes(b) ? "✓" : undefined,
               help: b in THEMES ? t("phone.cameras.mainHint") : t("phone.cameras.noOwnLook"),
               selected: b === main,
+              choice: true,
               onPress: () => onChange(setProfile(profile, { brands: [b, ...brands.filter((x) => x !== b)] })),
             })),
             ...cameras.map<Item>((c) => ({ kind: "row", key: c.id, label: c.nickname || c.label, value: c.owner, help: c.label })),

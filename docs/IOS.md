@@ -25,6 +25,20 @@ npx expo run:ios --device
 Looking at the screens without an iPhone: `pnpm --filter @shooty/mobile web` (no background
 location or camera there).
 
+## Live Activity and Dynamic Island
+
+While a session records, the Lock Screen and the Dynamic Island show REC, the event, the running
+time and the counts, with two buttons that work without opening the app: **Marker** and **This
+place** (a place named "Place 1", "Place 2"… at that moment; rename it later). The layout is
+`apps/mobile/src/liveActivity.tsx` (SwiftUI through Expo UI); `expo-widgets` adds the widget
+extension when the native project is made (`expo run:ios` / EAS). It needs a real build (not Expo
+Go), iOS 16.2 or later; the buttons need iOS 17. On iPhones with iOS 26 the controls use Liquid
+Glass.
+
+The extension shares an App Group with the app (`group.app.shooty.mobile`): with a paid account,
+Xcode / EAS create it; with a free Apple ID, App Groups aren't available, so build without the
+extension for now (remove `expo-widgets` from `app.json` plugins) or use a paid account.
+
 ## 2. To testers anywhere: TestFlight
 
 Paid developer account. `npx eas build -p ios --profile production`, then `npx eas submit -p ios`,

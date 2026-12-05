@@ -642,4 +642,7 @@ export const ro = {
   "phone.places.removeHint": "atinge ca să-l ștergi",
   "phone.cameras.noOwnLook": "Încă fără aspect propriu: aspectul Shooty cât e camera principală.",
   "phone.places.removeAsk": "Ștergi locul salvat? Și de pe calculator, după următoarea sincronizare.",
+  "phone.session.placeN": "Loc",
+  "phone.crash.title": "Ceva n-a mers pe ecranul ăsta.",
+  "phone.crash.back": "Înapoi (nu s-a pierdut nimic din ce ai înregistrat)",
 } as const satisfies Catalog<keyof typeof en>;

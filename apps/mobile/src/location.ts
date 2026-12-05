@@ -80,8 +80,16 @@ export function clearTrack(): void {
   removeText(TRACK);
 }
 
-/** Where the phone is now, for "This place". */
+/** Where the phone is now, for "This place": a fresh fix if it comes within 8 s, else the last known one; null if none. */
 export async function here(): Promise<{ lat: number; lon: number } | null> {
-  const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
-  return p ? { lat: p.coords.latitude, lon: p.coords.longitude } : null;
+  try {
+    const { status } = await Location.getForegroundPermissionsAsync();
+    if (status !== "granted" && (await Location.requestForegroundPermissionsAsync()).status !== "granted") return null;
+    const fresh = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
+    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000));
+    const p = (await Promise.race([fresh, late])) ?? (await Location.getLastKnownPositionAsync().catch(() => null));
+    return p ? { lat: p.coords.latitude, lon: p.coords.longitude } : null;
+  } catch {
+    return null;
+  }
 }

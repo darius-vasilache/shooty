@@ -634,4 +634,7 @@ export const en = {
   "phone.places.removeHint": "tap to remove",
   "phone.cameras.noOwnLook": "No look of its own yet: Shooty's look while it's the main camera.",
   "phone.places.removeAsk": "Remove this saved place? On the computer too, after the next sync.",
+  "phone.session.placeN": "Place",
+  "phone.crash.title": "Something went wrong on this screen.",
+  "phone.crash.back": "Back (nothing recorded is lost)",
 } as const satisfies Catalog;

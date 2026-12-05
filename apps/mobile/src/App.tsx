@@ -19,13 +19,17 @@ import { useFonts } from "expo-font";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ThemeProvider } from "./brand/Theme";
 import { themeFor } from "./brand/themes";
 import { I18nProvider } from "./i18n";
+import { Crash } from "./Crash";
 import { fileUri } from "./files";
+import { createTranslator, resolveLocale } from "@shooty/core";
+import { getLocales } from "expo-localization";
+import { endLive, onLiveButton, updateLive } from "./live";
 import { clearTrack, here, readTrack, startTracking, stopTracking, type LocationAccess } from "./location";
 import { Clock } from "./screens/Clock";
 import { Home } from "./screens/Home";
@@ -66,14 +70,25 @@ export default function App() {
   const [syncBack, setSyncBack] = useState<Screen>("home");
   const [access, setAccess] = useState<LocationAccess | null>(null);
   const [points, setPoints] = useState(() => readTrack().length);
+  // Strings for things outside the screens (the Live Activity, the error screen).
+  const tRef = useRef(createTranslator(resolveLocale(state.profile.locale ?? "system", getLocales().map((l) => l.languageTag))).t);
+  tRef.current = createTranslator(resolveLocale(state.profile.locale ?? "system", getLocales().map((l) => l.languageTag))).t;
   const [last, setLast] = useState<PhoneState["reports"][number] | null>(null);
 
-  const update = (next: PhoneState) => {
+  // Always from the latest state (a location can take seconds to arrive), saved on every change.
+  const latest = useRef(state);
+  const update = (change: (s: PhoneState) => PhoneState) => {
+    const next = change(latest.current);
+    latest.current = next;
     setState(next);
-    saveState(next);
+    try {
+      saveState(next);
+    } catch {
+      // Kept in memory; the next change tries again.
+    }
   };
-  const setProfile = (profile: ShootyProfile) => update({ ...state, profile });
-  const setSession = (session: ReportInput | null) => update({ ...state, session });
+  const setProfile = (profile: ShootyProfile) => update((s) => ({ ...s, profile }));
+  const setSession = (change: (session: ReportInput) => ReportInput) => update((s) => (s.session ? { ...s, session: change(s.session) } : s));
 
   // While recording: count the places noted (the background task writes them).
   useEffect(() => {
@@ -87,6 +102,31 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The Live Activity follows the session; its buttons act like the ones on screen.
+  const live = (s: ReportInput | null) => {
+    if (!s) return endLive();
+    updateLive({
+      event: s.event?.name ?? "Shooty",
+      since: s.createdAt,
+      places: (s.places ?? []).filter((p) => p.origin === "manual").length,
+      markers: (s.logs ?? []).filter((l) => l.type === "marker").length,
+      placeLabel: tRef.current("phone.session.here"),
+      markerLabel: tRef.current("phone.session.marker"),
+    });
+  };
+  useEffect(() => live(state.session), [state.session]);
+  const placeCount = useRef(0);
+  useEffect(
+    () =>
+      onLiveButton((target) => {
+        if (!latest.current.session) return;
+        if (target === "marker") marker();
+        if (target === "place") void markPlace(`${tRef.current("phone.session.placeN")} ${++placeCount.current}`);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   const start = async (preset: EventPreset) => {
     clearTrack();
     const session = startSession(preset, {
@@ -97,41 +137,42 @@ export default function App() {
       platform: Platform.OS === "android" ? "android" : "ios",
       ...(state.profile.name?.trim() ? { operatorName: state.profile.name.trim() } : {}),
     });
-    setSession(session);
+    update((s) => ({ ...s, session }));
     setPoints(0);
     setScreen("session");
     setAccess(await startTracking());
     setPoints(readTrack().length);
   };
 
+  // The moment counts, not when the position arrives: the place is noted at once, its position added when known.
   const markPlace = async (name: string) => {
-    const s = state.session!;
-    const at = await here();
     const id = newId("place");
     const t = Date.now();
-    setSession({
+    setSession((s) => ({
       ...s,
-      places: [...(s.places ?? []), { id, name, origin: "manual", ...(at ? { lat: at.lat, lon: at.lon } : {}) }],
+      places: [...(s.places ?? []), { id, name, origin: "manual" }],
       locationEvents: [...(s.locationEvents ?? []), { type: "set", t, placeId: id }],
-    });
+    }));
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    const at = await here();
+    if (at) setSession((s) => ({ ...s, places: (s.places ?? []).map((p) => (p.id === id ? { ...p, lat: at.lat, lon: at.lon } : p)) }));
   };
 
   const marker = () => {
-    const s = state.session!;
-    setSession({ ...s, logs: [...(s.logs ?? []), { id: newId("log"), t: Date.now(), type: "marker" }] });
+    setSession((s) => ({ ...s, logs: [...(s.logs ?? []), { id: newId("log"), t: Date.now(), type: "marker" }] }));
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
   };
 
   const openClock = () => {
-    const s = state.session!;
-    setSession({ ...s, syncs: [...(s.syncs ?? []), { method: "qr", id: newId("sync"), t: Date.now() }] });
+    setSession((s) => ({ ...s, syncs: [...(s.syncs ?? []), { method: "qr", id: newId("sync"), t: Date.now() }] }));
     setScreen("clock");
   };
 
   const stop = async () => {
     await stopTracking();
-    const s = state.session!;
+    endLive();
+    const s = latest.current.session;
+    if (!s) return;
     const track = readTrack();
     // Checked against the same schema the computer reads; the profile rides along for sync.
     const report = parseReport({ ...s, track });
@@ -140,7 +181,7 @@ export default function App() {
     const name = `${s.event?.name ?? "Shooty"} ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
     const file = writeReport(`${name} ${s.sessionId.slice(0, 4)}`, json);
     const entry = { file, name, at: s.createdAt, places: report.places.filter((p) => p.origin === "manual").length, points: track.length };
-    update({ ...state, session: null, reports: [...state.reports, entry].slice(-20) });
+    update((st) => ({ ...st, session: null, reports: [...st.reports, entry].slice(-20) }));
     clearTrack();
     setLast(entry);
     setScreen("report");
@@ -221,7 +262,12 @@ export default function App() {
         <ThemeProvider theme={theme}>
           <SafeAreaView style={[styles.root, { backgroundColor: theme.color.bg }]}>
             <StatusBar style="light" />
-            <View style={styles.root}>{body()}</View>
+            {/* Fields stay above the keyboard. */}
+            <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+              <Crash key={screen} title={tRef.current("phone.crash.title")} back={tRef.current("phone.crash.back")} onBack={() => setScreen(latest.current.session ? "session" : "home")}>
+                <View style={styles.root}>{body()}</View>
+              </Crash>
+            </KeyboardAvoidingView>
           </SafeAreaView>
         </ThemeProvider>
       </I18nProvider>

@@ -8,7 +8,7 @@ import type { Page } from "./themes";
  * own way: pages of six or seven rows with numbers, a value column, a help line…
  */
 export type Item =
-  | { kind: "row"; key: string; label: string; value?: string; help?: string; selected?: boolean; disabled?: boolean; onPress?(): void }
+  | { kind: "row"; key: string; label: string; value?: string; help?: string; selected?: boolean; disabled?: boolean; onPress?(): void; /** One of several to pick from: shows ✓ when picked, no ›. */ choice?: boolean }
   | { kind: "node"; key: string; node: ReactNode; /** How many rows it takes on a paged menu. */ rows?: number };
 
 export interface MenuPage {
@@ -18,17 +18,6 @@ export interface MenuPage {
   items: Item[];
   /** The page's main action (Start), drawn the camera's way. */
   action?: { label: string; onPress(): void };
-}
-
-/** A tile of the quick menu (Canon Q, Nikon i, Sony Fn, Fujifilm Q, Lumix Q). */
-export interface Tile {
-  key: string;
-  icon: IconName;
-  label: string;
-  /** Shown on the tile (a count, ON / OFF) or under it. */
-  value?: string;
-  onPress?(): void;
-  tone?: "rec" | "off";
 }
 
 /** Splits rows into pages of `size`, as cameras do; free content counts as its rows. */

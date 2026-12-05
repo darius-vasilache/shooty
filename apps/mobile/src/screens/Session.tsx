@@ -2,8 +2,7 @@ import { decodeAvatar, DEFAULT_AVATAR, type ReportInput, type ShootyProfile } fr
 import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon, type IconName } from "../brand/Icon";
-import { Quick } from "../brand/Quick";
-import type { Tile } from "../brand/types";
+import { Actions, type Action } from "../brand/Actions";
 import { cased, useBrand } from "../brand/Theme";
 import { Character } from "../Character";
 import { useI18n } from "../i18n";
@@ -60,15 +59,12 @@ export function Session({
       { text: t("phone.session.keepGoing"), style: "cancel" },
       { text: t("phone.session.stop"), style: "destructive", onPress: onStop },
     ]);
-  // The quick menu: the four things to do, then what's being recorded, as a camera shows settings.
-  const tiles: Tile[] = [
-    { key: "here", icon: "pin", label: t("phone.session.here"), onPress: () => setNaming("") },
-    { key: "marker", icon: "flag", label: t("phone.session.marker"), value: String(markers), onPress: onMarker },
-    { key: "clock", icon: "qr", label: t("phone.session.clockShort"), value: String(syncs), onPress: onClock },
+  // The four things to do while shooting.
+  const actions: Action[] = [
+    { key: "here", icon: "pin", label: t("phone.session.here"), count: named.length, onPress: () => setNaming("") },
+    { key: "marker", icon: "flag", label: t("phone.session.marker"), count: markers, onPress: onMarker },
+    { key: "clock", icon: "qr", label: t("phone.session.clockShort"), count: syncs, onPress: onClock },
     { key: "stop", icon: "stop", label: t("phone.session.stop"), tone: "rec", onPress: stop },
-    { key: "gps", icon: "shoot", label: "GPS", value: gpsOk ? "ON" : "OFF", tone: gpsOk ? undefined : "off" },
-    { key: "places", icon: "places", label: t("phone.page.places"), value: String(named.length) },
-    { key: "points", icon: "reports", label: t("phone.report.points"), value: String(points) },
   ];
 
   return (
@@ -113,11 +109,25 @@ export function Session({
               if (naming.trim()) onHere(naming.trim());
               setNaming(null);
             }}
-            onBlur={() => setNaming(null)}
           />
+          <View style={styles.sheetRow}>
+            <Text accessibilityRole="button" onPress={() => setNaming(null)} style={[styles.sheetCancel, { color: c.fg2, fontFamily: theme.font.menu }]}>
+              {t("phone.session.keepGoing")}
+            </Text>
+            <Text
+              accessibilityRole="button"
+              onPress={() => {
+                if (naming.trim()) onHere(naming.trim());
+                setNaming(null);
+              }}
+              style={[styles.sheetSave, { color: c.onAccent, backgroundColor: c.accent, fontFamily: theme.font.menuBold, opacity: naming.trim() ? 1 : 0.4 }]}
+            >
+              {t("phone.session.hereSave")}
+            </Text>
+          </View>
         </View>
       ) : (
-        <Quick tiles={tiles} />
+        <Actions actions={actions} />
       )}
     </View>
   );
@@ -189,4 +199,7 @@ const styles = StyleSheet.create({
   sheet: { borderTopWidth: 3, padding: 16, gap: 8 },
   sheetTitle: { fontSize: 13, letterSpacing: 1 },
   sheetInput: { fontSize: 20, borderBottomWidth: 2, paddingVertical: 8 },
+  sheetRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 20, paddingTop: 6 },
+  sheetCancel: { fontSize: 16, paddingVertical: 10 },
+  sheetSave: { fontSize: 16, paddingVertical: 10, paddingHorizontal: 22, borderRadius: 10, overflow: "hidden" },
 });

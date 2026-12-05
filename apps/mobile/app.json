@@ -43,7 +43,13 @@
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_LOCATION",
         "CAMERA"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#000000"
+      },
+      "edgeToEdgeEnabled": true,
+      "versionCode": 1
     },
     "plugins": [
       "expo-status-bar",
@@ -63,6 +69,14 @@
         {
           "cameraPermission": "To read the code Shooty on your computer shows, so both share your profile.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.app.shooty.mobile",
+          "frequentUpdates": false,
+          "enableAndroid": false
         }
       ]
     ],

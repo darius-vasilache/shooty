@@ -70,8 +70,8 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
         return (
           <>
             {title(t("ob.work.title"))}
-            <MenuRow label={t("ob.work.alone")} detail={t("ob.work.alone.hint")} selected={profile.work !== "team"} onPress={() => onChange(setProfile(profile, { work: "alone" }))} />
-            <MenuRow label={t("ob.work.team")} detail={t("ob.work.team.hint")} selected={profile.work === "team"} onPress={() => onChange(setProfile(profile, { work: "team" }))} />
+            <MenuRow label={t("ob.work.alone")} detail={t("ob.work.alone.hint")} choice picked={profile.work !== "team"} selected={profile.work !== "team"} onPress={() => onChange(setProfile(profile, { work: "alone" }))} />
+            <MenuRow label={t("ob.work.team")} detail={t("ob.work.team.hint")} choice picked={profile.work === "team"} selected={profile.work === "team"} onPress={() => onChange(setProfile(profile, { work: "team" }))} />
             {profile.work === "team" && (
               <>
                 <Text style={[styles.sub, { color: c.fg2, fontFamily: theme.font.label }]}>{cased(theme, t("ob.work.members"))}</Text>
@@ -105,6 +105,8 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
                 key={b}
                 label={t(`brand.${b}`)}
                 value={b in THEMES ? t("phone.cameras.ownLook") : undefined}
+                choice
+                picked={main === b}
                 selected={main === b}
                 onPress={() => onChange(setProfile(profile, { brands: [b, ...brands.filter((x) => x !== b)] }))}
               />
@@ -161,7 +163,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
             {title(t("ob.editor.title"))}
             <MenuNote>{t("ob.editor.text")}</MenuNote>
             {EDITORS.map((e) => (
-              <MenuRow key={e} label={t(`editor.${e}`)} selected={profile.editor === e} onPress={() => onChange(setProfile(profile, { editor: e }))} />
+              <MenuRow key={e} label={t(`editor.${e}`)} choice picked={profile.editor === e} selected={profile.editor === e} onPress={() => onChange(setProfile(profile, { editor: e }))} />
             ))}
           </>
         );

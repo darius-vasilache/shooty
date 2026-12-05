@@ -18,8 +18,6 @@ the quick menus, `types.ts` the shared model: pages of rows, free content, a mai
 - The cursor: a **red frame** around the whole row.
 - A **help line** at the bottom for the row under the cursor (no descriptions in the rows).
 - The main action as the **SET** key: a white-framed bar with a boxed SET.
-- **Quick menu (Q):** square tiles five to a row, framed in white, the current one in **amber**;
-  its name above; boxed **Q / MENU** key hints below.
 
 ### Nikon (Z menus)
 - A **column of icons on the left**, a grey line beside it; the current tab on a **tan block**.
@@ -65,9 +63,14 @@ the quick menus, `types.ts` the shared model: pages of rows, free content, a mai
 ## The session screen (all looks)
 Like the camera's live view: **REC** (blinking) and the running time at the top, the counters
 (places, markers, clock syncs, GPS) on the right, the frame marks of the look (corners, a focus
-bracket, or Fujifilm's grid) around the character, and the look's quick menu at the bottom:
-**This place, Marker, Sync camera, Stop**, then what's being recorded (GPS ON / OFF, places,
-locations noted).
+bracket, or Fujifilm's grid) around the character. At the bottom, **four big buttons**, two by two
+(This place, Marker, Sync camera, Stop), so it's obvious what can be pressed: Liquid Glass on
+iPhones with iOS 26, raised panels elsewhere, in the look's type, corners and accent, with their
+count in the corner; Stop in recording red. (The cameras' own quick menus, Q / i / Fn, were tried
+first: on a phone, four clear buttons work better.)
+
+In menus, rows that open or do something end with **›**; rows you pick from show **✓** on the
+picked one; rows that only tell something are quieter.
 
 ## Still to compare with real cameras
 - Exact proportions, sizes and spacings against each maker's current bodies (EOS R5 / R6, Z6 III /

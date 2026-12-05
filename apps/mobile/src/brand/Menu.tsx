@@ -76,7 +76,7 @@ function usePaged(theme: BrandTheme, page: MenuPage, sub: number) {
 /** One row, the camera's way. Also used outside the menus (setup, report, sync). */
 export function MenuRow({
   label,
-  value,
+  value: givenValue,
   detail,
   selected,
   onPress,
@@ -84,6 +84,8 @@ export function MenuRow({
   icon,
   index,
   disabled,
+  choice,
+  picked,
 }: {
   label: string;
   value?: string;
@@ -95,22 +97,31 @@ export function MenuRow({
   /** Sony numbers its choices ①②③. */
   index?: number;
   disabled?: boolean;
+  /** One of several to pick from: ✓ on the picked one instead of ›. */
+  choice?: boolean;
+  picked?: boolean;
 }) {
   const theme = useBrand();
   const c = theme.color;
   const on = !!selected;
   const id = theme.id;
   const text = (s: string) => cased(theme, s);
+  // What can be pressed shows it: a › at the end; rows that only tell something are quieter.
+  let value = givenValue;
+  const arrow = !choice && (!!chevron || (!!onPress && !value && !disabled));
+  if (choice && picked && !value) value = "✓";
+  const quiet = !onPress && !on;
   let row: ReactNode;
 
   if (id === "canon") {
     row = (
       <View style={[styles.canonRow, on && { borderColor: c.accent, backgroundColor: "#1A1A1A" }]}>
         {icon && <Icon name={icon} size={18} color={c.fg2} />}
-        <Text numberOfLines={1} style={[styles.canonLabel, { color: disabled ? c.fg3 : c.fg, fontFamily: theme.font.menu }]}>
+        <Text numberOfLines={1} style={[styles.canonLabel, { color: disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: theme.font.menu }]}>
           {text(label)}
         </Text>
         {value ? <Text numberOfLines={1} style={[styles.canonValue, { color: c.fg, fontFamily: theme.font.menu }]}>{value}</Text> : null}
+        {arrow && <Text style={[styles.canonArrow, { color: c.fg2 }]}>›</Text>}
       </View>
     );
   } else if (id === "nikon") {
@@ -118,13 +129,13 @@ export function MenuRow({
       <View style={styles.nikonRow}>
         <View style={[styles.nikonLabelCell, { backgroundColor: on ? c.accent : "#262626" }]}>
           {icon && <Icon name={icon} size={18} color={on ? c.onAccent : c.fg2} />}
-          <Text numberOfLines={1} style={[styles.nikonLabel, { color: on ? c.onAccent : disabled ? c.fg3 : c.fg, fontFamily: theme.font.menu }]}>
+          <Text numberOfLines={1} style={[styles.nikonLabel, { color: on ? c.onAccent : disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: theme.font.menu }]}>
             {label}
           </Text>
         </View>
         <View style={[styles.nikonValueCell, { backgroundColor: on ? "#F2B200" : "#1C1C1C" }]}>
           <Text numberOfLines={1} style={[styles.nikonValue, { color: on ? c.onAccent : c.fg, fontFamily: theme.font.menuBold }]}>
-            {value ? text(value) : chevron ? "▸" : "--"}
+            {value ? text(value) : arrow ? "›" : "--"}
           </Text>
         </View>
       </View>
@@ -139,45 +150,45 @@ export function MenuRow({
         ) : icon ? (
           <Icon name={icon} size={16} color={on ? "#fff" : c.fg2} />
         ) : null}
-        <Text numberOfLines={1} style={[styles.sonyLabel, { color: on ? "#fff" : disabled ? c.fg3 : c.fg, fontFamily: theme.font.menu }]}>
+        <Text numberOfLines={1} style={[styles.sonyLabel, { color: on ? "#fff" : disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: theme.font.menu }]}>
           {label}
         </Text>
         {value ? <Text numberOfLines={1} style={[styles.sonyValue, { color: on ? "#fff" : c.accent, fontFamily: theme.font.menu }]}>{value}</Text> : null}
-        {chevron && <Text style={{ color: on ? "#fff" : c.fg2 }}>▸</Text>}
+        {arrow && <Text style={{ color: on ? "#fff" : c.fg2 }}>▸</Text>}
       </View>
     );
   } else if (id === "fujifilm") {
     row = (
       <View style={[styles.fujiRow, { borderBottomColor: c.line }, on && { backgroundColor: "#E4E4E4" }]}>
         {icon && <Icon name={icon} size={18} color={on ? "#111" : c.fg2} />}
-        <Text numberOfLines={1} style={[styles.fujiLabel, { color: on ? "#111" : disabled ? c.fg3 : c.fg, fontFamily: on ? theme.font.menuBold : theme.font.menu }]}>
+        <Text numberOfLines={1} style={[styles.fujiLabel, { color: on ? "#111" : disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: on ? theme.font.menuBold : theme.font.menu }]}>
           {label.toLocaleUpperCase()}
         </Text>
         {value ? <Text numberOfLines={1} style={[styles.fujiValue, { color: on ? "#111" : c.fg2, fontFamily: theme.font.menu }]}>{value}</Text> : null}
-        {chevron && <Icon name="chevron" size={14} color={on ? "#111" : c.fg3} />}
+        {arrow && <Icon name="chevron" size={14} color={on ? "#111" : c.fg3} />}
       </View>
     );
   } else if (id === "panasonic") {
     row = (
       <View style={[styles.lumixRow, { borderBottomColor: c.line }, on && { backgroundColor: c.accent }]}>
         {icon && <Icon name={icon} size={18} color={on ? "#fff" : c.fg2} />}
-        <Text numberOfLines={1} style={[styles.lumixLabel, { color: on ? "#fff" : disabled ? c.fg3 : c.fg, fontFamily: theme.font.menu }]}>
+        <Text numberOfLines={1} style={[styles.lumixLabel, { color: on ? "#fff" : disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: theme.font.menu }]}>
           {text(label)}
         </Text>
         {value ? <Text numberOfLines={1} style={[styles.lumixValue, { color: on ? "#fff" : c.fg2, fontFamily: theme.font.menuBold }]}>{text(value)}</Text> : null}
-        {chevron && <Icon name="chevron" size={14} color={on ? "#fff" : c.fg3} />}
+        {arrow && <Icon name="chevron" size={14} color={on ? "#fff" : c.fg3} />}
       </View>
     );
   } else {
     row = (
-      <View style={[styles.shootyRow, { borderBottomColor: c.line }, on && { borderColor: c.accent, borderWidth: 1 }]}>
+      <View style={[styles.shootyRow, { borderBottomColor: c.line }, on && { borderColor: c.accent, borderWidth: 2, borderRadius: 10 }]}>
         {icon && <Icon name={icon} size={18} color={c.fg2} />}
         <View style={styles.flex}>
-          <Text style={[styles.shootyLabel, { color: disabled ? c.fg3 : c.fg, fontFamily: on ? theme.font.menuBold : theme.font.menu }]}>{label}</Text>
+          <Text style={[styles.shootyLabel, { color: disabled ? c.fg3 : quiet ? c.fg2 : c.fg, fontFamily: on ? theme.font.menuBold : theme.font.menu }]}>{label}</Text>
           {detail ? <Text style={[styles.shootyDetail, { color: c.fg2, fontFamily: theme.font.menu }]}>{detail}</Text> : null}
         </View>
         {value ? <Text style={[styles.shootyValue, { color: c.fg2, fontFamily: theme.font.menuBold }]}>{value}</Text> : null}
-        {chevron && <Icon name="chevron" size={16} color={c.fg3} />}
+        {arrow && <Icon name="chevron" size={16} color={c.fg3} />}
       </View>
     );
   }
@@ -278,10 +289,16 @@ function Items({ items, at, setCursor, numbered }: { items: Item[]; at?: Item; s
             selected={at?.key === item.key}
             disabled={item.disabled}
             index={numbered ? n : undefined}
-            onPress={() => {
-              setCursor(item.key);
-              item.onPress?.();
-            }}
+            choice={item.choice}
+            picked={item.selected}
+            onPress={
+              item.onPress
+                ? () => {
+                    setCursor(item.key);
+                    item.onPress?.();
+                  }
+                : undefined
+            }
           />
         );
       })}
@@ -485,7 +502,7 @@ function ShootyMenu({ theme, pages }: { theme: BrandTheme; pages: MenuPage[] }) 
             item.kind === "node" ? (
               <View key={item.key}>{item.node}</View>
             ) : (
-              <MenuRow key={item.key} label={item.label} value={item.value} detail={item.help} selected={item.selected} disabled={item.disabled} onPress={item.onPress} />
+              <MenuRow key={item.key} label={item.label} value={item.value} detail={item.help} selected={item.selected} choice={item.choice} picked={item.selected} disabled={item.disabled} onPress={item.onPress} />
             ),
           )}
           {p.action && <MenuButton onPress={p.action.onPress}>{p.action.label}</MenuButton>}
@@ -513,6 +530,7 @@ const styles = StyleSheet.create({
   canonRow: { flexDirection: "row", alignItems: "center", gap: 10, height: 48, paddingHorizontal: 14, borderWidth: 3, borderColor: "transparent", borderBottomColor: "#202020" },
   canonLabel: { flex: 1.3, fontSize: 20 },
   canonValue: { flex: 1, fontSize: 19 },
+  canonArrow: { fontSize: 24, marginLeft: 4 },
   canonHelp: { fontSize: 14, lineHeight: 19, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
 
   // Nikon
