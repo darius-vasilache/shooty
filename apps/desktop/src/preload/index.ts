@@ -19,6 +19,7 @@ const api: ShootyApi = {
   importProfile: () => ipcRenderer.invoke("profile:import"),
   exportEventType: (preset: unknown) => ipcRenderer.invoke("preset:export", preset),
   importEventType: () => ipcRenderer.invoke("preset:import"),
+  exportPremiere: (journalPath: string) => ipcRenderer.invoke("export:premiere", journalPath),
   readQr: (png) => ipcRenderer.invoke("qr:read", png),
   probeCameras: (folder) => ipcRenderer.invoke("cameras:probe", folder),
   listProjects: () => ipcRenderer.invoke("projects:list"),

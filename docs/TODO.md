@@ -59,6 +59,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Review › a place's ⋯ › Set its position…: the map opens on it; after saving, its files get that GPS when moved. Same in Settings › Sessions › My places.
 - [ ] To check › "Set the time ›" on a file with only its file date (e.g. a photo edited or exported elsewhere): it goes to the place where you were at that time.
 - [ ] Camera JPEGs on the NAS: tiles appear quickly as before, then turn sharp a few at a time (watch a high-DPI screen); the NAS isn't busier while you scroll.
+- [ ] Premiere Pro: after a move, Done › Export for Premiere Pro, then in Premiere File › Import the .xml: a bin per place, clips and photos play, labels show.
 
 ## Decided
 
@@ -224,7 +225,10 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 ## Output: which editor
 
 - [ ] "Bins" needs a target program. Output setting **Program**: DaVinci Resolve, Premiere Pro, Lightroom Classic (in Lightroom bins become collections). Stored in the event type and in Settings › defaults; shown only when output is "Bins" or "Both".
-- [ ] Generate what that program imports: Resolve script or plan file, Premiere XML, Lightroom collections and XMP.
+- [x] Premiere Pro: Done › "Export for Premiere Pro" saves an FCP 7 XML next to the sorted files: File › Import brings a bin per place (clips and photos), colour labels (Red → Rose, Green → Forest…), picks and stars in the log note.
+- [ ] DaVinci Resolve: a script (or its own XML import) that makes a bin per place.
+- [ ] Lightroom Classic: a keyword per place written in the XMP ("Shooty › Biserica"), for a collection per place.
+- [ ] Choose the program in Settings / the event type and export on its own after the move.
 
 ## Working alone or as a team
 

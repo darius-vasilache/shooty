@@ -3,6 +3,7 @@ import { DEFAULT_AVATAR } from "../avatar";
 import { Buddy } from "./Buddy";
 import { useI18n } from "../i18n";
 import { Button, Reveal, TextAction, useCountUp } from "../ui";
+import { useState } from "react";
 
 export function Done({
   result,
@@ -23,6 +24,7 @@ export function Done({
   const fmt = new Intl.NumberFormat(intlLocale);
   const files = useCountUp(result.moved);
   const places = useCountUp(groups);
+  const [exported, setExported] = useState<"premiere" | "failed" | null>(null);
   return (
     <div className="done">
       <Reveal as="h1" className="display" text={undo ? t("desktop.done.undone") : t("desktop.done.title")} />
@@ -64,9 +66,27 @@ export function Done({
             </span>
           </Button>
         )}
+        {!undo && result.moved > 0 && (
+          <TextAction
+            onClick={async () => {
+              try {
+                if (await window.shooty.exportPremiere(result.journalPath)) setExported("premiere");
+              } catch {
+                setExported("failed");
+              }
+            }}
+          >
+            {t("desktop.done.premiere")} ›
+          </TextAction>
+        )}
         {!undo && <TextAction onClick={onUndo}>{t("desktop.done.undo")} ›</TextAction>}
         <TextAction onClick={onNew}>{t("desktop.done.new")} ›</TextAction>
       </div>
+      {exported && (
+        <p className={`meta done-note ${exported === "failed" ? "bad" : ""}`} role="status">
+          {exported === "failed" ? t("desktop.done.exportFailed") : t("desktop.done.premiereSaved")}
+        </p>
+      )}
       {/* Done: the photographer cheers (and just waits after an undo). */}
       <aside className="buddy-aside" aria-hidden="true">
         <Buddy avatar={avatar ?? DEFAULT_AVATAR} label={t("buddy.label")} mode={undo ? "idle" : "happy"} />

@@ -32,6 +32,7 @@ import { openScanCache, type ScanCache } from "./scan-cache.js";
 import type { FileFacts } from "./scan.js";
 import { openPreviewCache, previewKey, type PreviewCache } from "./previews.js";
 import { createThumbnailer, SCRUB_FRAMES } from "./thumbs.js";
+import { premiereXml, type EditorBin } from "./editors.js";
 
 const THUMB_SCHEME = "shooty-thumb";
 const TILE_WIDTH = 480;
@@ -151,6 +152,8 @@ let baseMap: Promise<Record<string, unknown>> | undefined;
 /** The bundled world map and fonts: next to the app when packaged, in the project in development. */
 const mapResources = () => (app.isPackaged ? join(process.resourcesPath, "maps") : join(app.getAppPath(), "resources", "maps"));
 let previewsPaused = false;
+/** Sessions moved in this run, for exporting to an editing program afterwards. */
+const sessions = new Map<string, { name: string; destination: string; bins: EditorBin[] }>();
 let thumbnailer: ReturnType<typeof createThumbnailer> | undefined;
 let settingsPath = "";
 const RELEASES_URL = "https://github.com/darius-vasilache/shooty/releases";
@@ -587,6 +590,29 @@ function registerIpc(): void {
     });
     const result = await applyMoves(destination, moves, { exiftool, onProgress: sendProgress });
     journals.add(result.journalPath);
+    // What an editing program needs later (Done › Export for Premiere): where each file is now, and its place.
+    try {
+      const movedTo = new Map<string, string>();
+      for (const line of (await readFile(result.journalPath, "utf8")).split("\n")) {
+        if (!line) continue;
+        const entry = JSON.parse(line) as { type: string; from?: string; to?: string };
+        if (entry.type === "move" && entry.from && entry.to) movedTo.set(entry.from, entry.to);
+      }
+      const bins = new Map<string, EditorBin>();
+      for (const m of request.moves) {
+        const record = records.get(m.mediaId)!;
+        // Not in the journal: already where it belonged (nothing to move), unless it failed.
+        const to = movedTo.get(record.path) ?? (result.failed.some((f) => f.fileName === record.fileName) ? undefined : record.path);
+        if (!to) continue;
+        const name = m.place?.trim() || "Shooty";
+        const bin = bins.get(name) ?? bins.set(name, { name, items: [] }).get(name)!;
+        const marks = cleanMarks(m.marks);
+        bin.items.push({ path: to, kind: record.kind, ...(record.durationSec ? { durationSec: record.durationSec } : {}), ...(marks ?? {}) });
+      }
+      sessions.set(result.journalPath, { name: basename(destination), destination, bins: [...bins.values()] });
+    } catch (error) {
+      log("export: could not note the moved files", error);
+    }
     if ((await loadSettings(settingsPath)).previewCleanAfterMove && previews) {
       const moved = request.moves.flatMap((m) => {
         const record = records.get(m.mediaId);
@@ -596,6 +622,19 @@ function registerIpc(): void {
       log(`previews: removed ${moved.length} after the move`);
     }
     return result;
+  });
+
+  ipcMain.handle("export:premiere", async (_e, journalPath: string) => {
+    const session = sessions.get(journalPath);
+    if (!session) throw new Error("Unknown session");
+    const result = await dialog.showSaveDialog(window!, {
+      defaultPath: join(session.destination, `${session.name} - Premiere.xml`),
+      filters: [{ name: "Final Cut Pro XML (Premiere Pro)", extensions: ["xml"] }],
+    });
+    if (result.canceled || !result.filePath) return false;
+    await writeFile(result.filePath, premiereXml(session.name, session.bins), "utf8");
+    log(`export: Premiere XML with ${session.bins.length} bins`);
+    return true;
   });
 
   ipcMain.handle("undo", async (_e, journalPath: string) => {

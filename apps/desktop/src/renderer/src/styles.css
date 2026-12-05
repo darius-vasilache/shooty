@@ -3540,3 +3540,8 @@ button:disabled {
   gap: var(--space-1);
 }
 
+
+/* Below the actions, so they never move when it appears. */
+.done-note {
+  margin-top: var(--space-4);
+}

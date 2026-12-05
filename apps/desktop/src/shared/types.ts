@@ -96,6 +96,8 @@ export interface MoveInstruction {
   /** Position to write if the file has no GPS yet. */
   gps?: LatLon;
   marks?: Marks;
+  /** The place it belongs to, as shown ("02 - Biserica"): a bin in the editing program. */
+  place?: string;
 }
 
 export interface ApplyRequest {
@@ -307,6 +309,8 @@ export interface ShootyApi {
   importProfile(): Promise<ShootyProfile | null>;
   /** Saves an event type as a `.shooty-preset` file the user picks; false if cancelled. */
   exportEventType(preset: EventPreset): Promise<boolean>;
+  /** Saves a Premiere Pro project (FCP XML: a bin per place) for a session just moved; false if cancelled. */
+  exportPremiere(journalPath: string): Promise<boolean>;
   /** Reads a `.shooty-preset` file; null if cancelled. Throws if it isn't one. */
   importEventType(): Promise<EventPreset | null>;
   /** QR codes in a picture (a camera frame), as text. */

@@ -393,6 +393,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
           };
           return {
             mediaId: id,
+            place: `${String(g.seq).padStart(2, "0")} - ${groupName(g)}`,
             segments: renderPathTemplate(template, vars),
             ...(fileTemplate !== KEEP_FILE_NAMES
               ? { fileName: renderFileName(fileTemplate, { ...vars, nr: index + 1, time: localTime(a.phoneTime), original: stem(m.fileName) }) }
@@ -403,7 +404,7 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
         }),
       ),
       ...(checkOutput === "folder"
-        ? checkIds.map((id) => ({ mediaId: id, segments: [checkFolder], ...(marks[id] && Object.keys(marks[id]!).length ? { marks: marks[id] } : {}) }))
+        ? checkIds.map((id) => ({ mediaId: id, place: checkFolder, segments: [checkFolder], ...(marks[id] && Object.keys(marks[id]!).length ? { marks: marks[id] } : {}) }))
         : []),
     ],
     // groupName depends on names
