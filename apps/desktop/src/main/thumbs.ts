@@ -42,9 +42,15 @@ const VIDEO_CONCURRENCY = 2;
  * memory. RAW and HEIF files carry a ~1600 px preview; camera JPEGs carry a 160 px thumbnail,
  * used first so a JPEG on a network share isn't read whole (~10 MB) just to draw a tile.
  */
-async function tileSource(path: string, exiftool: ExifTool): Promise<Uint8Array | null> {
-  const tags = JPEG.has(extensionOf(path)) ? ["ThumbnailImage", "PreviewImage"] : ["PreviewImage", "JpgFromRaw", "ThumbnailImage"];
-  return (await embeddedImage(path, exiftool, tags)) ?? (JPEG.has(extensionOf(path)) ? readFile(path) : null);
+async function tileSource(path: string, exiftool: ExifTool): Promise<{ image: Uint8Array; soft: boolean } | null> {
+  if (JPEG.has(extensionOf(path))) {
+    const thumb = await embeddedImage(path, exiftool, ["ThumbnailImage"]);
+    if (thumb) return { image: thumb, soft: true };
+    const preview = await embeddedImage(path, exiftool, ["PreviewImage"]);
+    return { image: preview ?? (await readFile(path)), soft: false };
+  }
+  const image = await embeddedImage(path, exiftool, ["PreviewImage", "JpgFromRaw", "ThumbnailImage"]);
+  return image ? { image, soft: false } : null;
 }
 
 /** The first of these embedded images the file carries, read into memory. */
@@ -88,6 +94,10 @@ function newestFirstQueue(limit: number) {
     clear(): void {
       waiting.length = 0;
     },
+    /** Nothing running or waiting. */
+    idle(): boolean {
+      return running === 0 && waiting.length === 0;
+    },
     /** Paused: what's running finishes, nothing new starts. */
     setPaused(value: boolean): void {
       paused = value;
@@ -101,18 +111,58 @@ function newestFirstQueue(limit: number) {
  * drawn once. Requests wait in a queue that serves the newest first: tiles the user just
  * scrolled to come before ones they've passed.
  */
-export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay: ToDisplay, cache: PreviewCache, resizeViewer: Resize = resize) {
+export function createThumbnailer(
+  exiftool: ExifTool,
+  resize: Resize,
+  toDisplay: ToDisplay,
+  cache: PreviewCache,
+  resizeViewer: Resize = resize,
+  /** A tile was drawn again, sharper: the window shows it anew. */
+  onSharper: (id: string) => void = () => undefined,
+) {
   const pending = new Map<string, Promise<Uint8Array | null>>();
   const viewerPending = new Map<string, Promise<Uint8Array | null>>();
   const photos = newestFirstQueue(CONCURRENCY);
   const clips = newestFirstQueue(VIDEO_CONCURRENCY);
   const viewerPhotos = newestFirstQueue(1);
+  let paused = false;
+
+  // Camera JPEGs first show their 160 px thumbnail (a few KB, quick even on a NAS); once
+  // nothing else is being drawn, each is drawn again from the photo itself, one at a time.
+  const sharpen = new Map<string, ThumbSource>();
+  const sharpened = new Set<string>();
+  let sharpening = false;
+  const sharpenNext = async () => {
+    if (sharpening || paused || !photos.idle() || !clips.idle() || !viewerPhotos.idle()) return;
+    const next = [...sharpen].pop();
+    if (!next) return;
+    const [id, media] = next;
+    sharpen.delete(id);
+    sharpening = true;
+    try {
+      const tile = resize(await readFile(media.path));
+      if (tile) {
+        await cache.put(previewKey(media), tile, media.log);
+        // Served from memory from now on, like any tile already drawn.
+        pending.set(id, Promise.resolve(tile));
+        sharpened.add(id);
+        onSharper(id);
+      }
+    } catch (error) {
+      log(`preview: could not sharpen ${media.path}`, error);
+    } finally {
+      sharpening = false;
+    }
+  };
+  const timer = setInterval(() => void sharpenNext(), 250);
+  timer.unref?.();
 
   const build = async (id: string, media: ThumbSource): Promise<Uint8Array | null> => {
     const key = previewKey(media);
     const hit = await cache.get(key);
     if (hit) {
       if (hit.log) media.log = hit.log;
+      if (hit.soft && !sharpened.has(id)) sharpen.set(id, media);
       return hit.jpeg;
     }
     let thumb: Uint8Array | null;
@@ -144,7 +194,12 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
     } else {
       const source = await photos.run(() => tileSource(media.path, exiftool));
       if (!source) return null;
-      thumb = resize(source);
+      thumb = resize(source.image);
+      if (thumb && source.soft) {
+        await cache.put(key, thumb, media.log, true).catch((error: unknown) => log("previews: could not keep a preview", error));
+        if (!sharpened.has(id)) sharpen.set(id, media);
+        return thumb;
+      }
     }
     if (!thumb) return null;
     await cache.put(key, thumb, media.log).catch((error: unknown) => log("previews: could not keep a preview", error));
@@ -219,8 +274,16 @@ export function createThumbnailer(exiftool: ExifTool, resize: Resize, toDisplay:
       photos.clear();
       clips.clear();
       viewerPhotos.clear();
+      sharpen.clear();
+      sharpened.clear();
+    },
+    /** Replaced by a new scan's: stops the background work. */
+    dispose(): void {
+      clearInterval(timer);
+      this.reset();
     },
     setPaused(value: boolean): void {
+      paused = value;
       photos.setPaused(value);
       clips.setPaused(value);
     },

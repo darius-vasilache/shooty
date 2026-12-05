@@ -35,6 +35,8 @@ interface Entry {
   /** Last time it was shown (ms), for removing the least recently used first. */
   used: number;
   log?: LogProfile;
+  /** Made from a camera JPEG's small thumbnail: drawn again from the photo when there's time. */
+  soft?: true;
 }
 
 export interface PreviewStats {
@@ -67,7 +69,7 @@ export async function openPreviewCache(initialFolder: string, options: { limitBy
       const raw = JSON.parse(await readFile(join(folder, INDEX), "utf8")) as Record<string, Entry>;
       for (const [key, e] of Object.entries(raw)) {
         if (/^[0-9a-f]{32}$/.test(key) && typeof e?.bytes === "number" && typeof e.used === "number") {
-          entries.set(key, { bytes: e.bytes, used: e.used, ...(e.log ? { log: e.log } : {}) });
+          entries.set(key, { bytes: e.bytes, used: e.used, ...(e.log ? { log: e.log } : {}), ...(e.soft ? { soft: true as const } : {}) });
         }
       }
     } catch {
@@ -132,26 +134,26 @@ export async function openPreviewCache(initialFolder: string, options: { limitBy
       return folder;
     },
 
-    async get(key: string): Promise<{ jpeg: Uint8Array; log?: LogProfile } | null> {
+    async get(key: string): Promise<{ jpeg: Uint8Array; log?: LogProfile; soft?: true } | null> {
       const e = entries.get(key);
       if (!e) return null;
       try {
         const jpeg = await readFile(file(key));
         e.used = Date.now();
         save();
-        return { jpeg, ...(e.log ? { log: e.log } : {}) };
+        return { jpeg, ...(e.log ? { log: e.log } : {}), ...(e.soft ? { soft: true as const } : {}) };
       } catch {
         await drop([key]);
         return null;
       }
     },
 
-    async put(key: string, jpeg: Uint8Array, profile?: LogProfile): Promise<void> {
+    async put(key: string, jpeg: Uint8Array, profile?: LogProfile, soft = false): Promise<void> {
       await mkdir(folder, { recursive: true });
       await writeFile(file(key), jpeg);
       const previous = entries.get(key);
       if (previous) total -= previous.bytes;
-      entries.set(key, { bytes: jpeg.length, used: Date.now(), ...(profile ? { log: profile } : {}) });
+      entries.set(key, { bytes: jpeg.length, used: Date.now(), ...(profile ? { log: profile } : {}), ...(soft ? { soft: true as const } : {}) });
       total += jpeg.length;
       save();
       await trim();

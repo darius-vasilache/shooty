@@ -2,6 +2,14 @@ import { contextBridge, ipcRenderer } from "electron";
 import { AUTHOR_URL } from "../shared/links.js";
 import type { MapDownloadProgress, Progress, ShootyApi, UpdateState } from "../shared/types.js";
 
+/** Tiles drawn again sharper: a new address makes the window fetch them anew. */
+const sharpened = new Map<string, number>();
+const sharperListeners = new Set<(ids: string[]) => void>();
+ipcRenderer.on("thumbs:sharper", (_event, ids: string[]) => {
+  for (const id of ids) sharpened.set(id, (sharpened.get(id) ?? 0) + 1);
+  for (const listener of sharperListeners) listener(ids);
+});
+
 const api: ShootyApi = {
   platform: process.platform,
   appInfo: () => ipcRenderer.invoke("app:info"),
@@ -45,7 +53,11 @@ const api: ShootyApi = {
   openReleases: () => ipcRenderer.invoke("open:releases"),
   authorLink: AUTHOR_URL,
   openAuthor: () => ipcRenderer.invoke("open:author"),
-  thumbnailUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}`,
+  thumbnailUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}${sharpened.has(mediaId) ? `?v=${sharpened.get(mediaId)}` : ""}`,
+  onThumbsSharper: (listener) => {
+    sharperListeners.add(listener);
+    return () => sharperListeners.delete(listener);
+  },
   scrubFrameUrl: (mediaId, i) => `shooty-thumb://media/${encodeURIComponent(mediaId)}?frame=${i}`,
   photoUrl: (mediaId) => `shooty-thumb://media/${encodeURIComponent(mediaId)}?view=photo`,
   clipInfo: (mediaId) => ipcRenderer.invoke("media:clip", mediaId),

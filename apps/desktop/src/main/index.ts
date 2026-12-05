@@ -157,6 +157,17 @@ const RELEASES_URL = "https://github.com/darius-vasilache/shooty/releases";
 let window: BrowserWindow | undefined;
 
 const sendProgress = (progress: Progress) => window?.webContents.send("progress", progress);
+// Tiles drawn again sharper, told to the window a second at a time.
+const sharper = new Set<string>();
+let sharperTimer: NodeJS.Timeout | undefined;
+const sharperTile = (id: string) => {
+  sharper.add(id);
+  sharperTimer ??= setTimeout(() => {
+    sharperTimer = undefined;
+    window?.webContents.send("thumbs:sharper", [...sharper]);
+    sharper.clear();
+  }, 1000);
+};
 const allow = (paths: string[]) => paths.forEach((p) => allowedFolders.add(resolve(p)));
 const isAllowed = (path: string) => allowedFolders.has(resolve(path));
 /** A picked folder, or the folder that directly holds one (so a session folder can sit next to the cards). */
@@ -550,8 +561,8 @@ function registerIpc(): void {
     records = new Map(out.records.map((r) => [r.id, r]));
     // "My cameras" grows with every scan: new bodies are added to the profile.
     void rememberCameras(out.records).catch((error: unknown) => log("profile: could not remember cameras", error));
-    thumbnailer?.reset();
-    thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, previews!, resizeViewer);
+    thumbnailer?.dispose();
+    thumbnailer = createThumbnailer(exiftool, resizeTile, logTile, previews!, resizeViewer, sharperTile);
     thumbnailer.setPaused(previewsPaused);
     const media: ScannedMedia[] = out.records.map(({ path: _path, sidecars: _sidecars, modified: _modified, ...rest }) => rest);
     return { media, syncs: out.syncs, errors: out.errors };

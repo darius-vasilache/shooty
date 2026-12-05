@@ -80,6 +80,9 @@ export function Review({ operators, scan: originalScan, onBack, onApply, initial
   const [renaming, setRenaming] = useState<string | null>(null);
   const [fixingTime, setFixingTime] = useState<string | null>(null);
   // A file's own time, typed in To check when only the file's date was known.
+  // Tiles drawn again sharper in the background: render again so they take their new address.
+  const [, setSharper] = useState(0);
+  useEffect(() => window.shooty.onThumbsSharper(() => setSharper((n) => n + 1)), []);
   const [timeFix, setTimeFix] = useState<Record<string, number>>(initial?.timeFix ?? {});
   const [settingTime, setSettingTime] = useState<string | null>(null);
   const scan = useMemo(() => {

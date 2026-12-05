@@ -352,6 +352,8 @@ export interface ShootyApi {
   authorLink: string;
   openAuthor(): Promise<void>;
   thumbnailUrl(mediaId: string): string;
+  /** Tiles drawn again from the photo (sharper than the camera's thumbnail); their thumbnailUrl changed. */
+  onThumbsSharper(listener: (ids: string[]) => void): () => void;
   /** Frame `i` (0–9) across a clip, for scrubbing on hover. */
   scrubFrameUrl(mediaId: string, i: number): string;
   photoUrl(mediaId: string): string;

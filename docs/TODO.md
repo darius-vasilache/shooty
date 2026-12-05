@@ -58,6 +58,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Team with two identical cameras (e.g. two R6, clips without serial): each member's files get their own camera row and clock; with "Owner name" set in the camera, it shows "Canon EOS R6 · Ana". The read cache is rebuilt once after this update (first scan a bit slower).
 - [ ] Review › a place's ⋯ › Set its position…: the map opens on it; after saving, its files get that GPS when moved. Same in Settings › Sessions › My places.
 - [ ] To check › "Set the time ›" on a file with only its file date (e.g. a photo edited or exported elsewhere): it goes to the place where you were at that time.
+- [ ] Camera JPEGs on the NAS: tiles appear quickly as before, then turn sharp a few at a time (watch a high-DPI screen); the NAS isn't busier while you scroll.
 
 ## Decided
 
@@ -163,7 +164,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] `-fast`: don't read JPEGs to the end looking for trailers.
 - [x] Grid tiles: the embedded thumbnail for camera JPEGs (no full-file read), the embedded preview for RAW/HEIF, read straight into memory; at most 6 at once, newest request first.
 - [ ] Measure on a real TrueNAS share (Windows, SMB) and see what's still slow: listing, metadata or tiles.
-- [ ] JPEG tiles from the 160 px embedded thumbnail are a bit soft on high-DPI screens: upgrade them in the background once the scan is done.
+- [x] JPEG tiles from the 160 px embedded thumbnail are drawn again from the photo (480 px) in the background, one at a time, only while nothing else is being drawn; the grid swaps them in as they're ready. Remembered in the cache, so a tile left soft is finished next time. Pausing previews pauses it too.
 - [ ] Optionally copy from a network share to a local folder first ("Import to this computer"), then sort locally.
 
 ## Settings panel

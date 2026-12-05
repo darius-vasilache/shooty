@@ -38,6 +38,17 @@ describe("preview cache", () => {
     expect(again.stats()).toMatchObject({ bytes: 1000, count: 1 });
   });
 
+  it("remembers a tile made from the camera's small thumbnail until it's drawn again", async () => {
+    const dir = tempDir();
+    const cache = await openPreviewCache(dir, { limitBytes: null });
+    await cache.put(previewKey(file), jpeg(300), undefined, true);
+    await cache.flush();
+    const again = await openPreviewCache(dir, { limitBytes: null });
+    expect((await again.get(previewKey(file)))?.soft).toBe(true);
+    await again.put(previewKey(file), jpeg(900));
+    expect((await again.get(previewKey(file)))?.soft).toBeUndefined();
+  });
+
   it("rebuilds its index from the files when the index is lost", async () => {
     const dir = tempDir();
     const cache = await openPreviewCache(dir, { limitBytes: null });
