@@ -117,7 +117,7 @@ export function MapSettings({ open }: { open: boolean }) {
           </div>
         </div>
       ) : (
-        <div className="map-actions">
+        <div className="actions">
           {step.kind === "ready" ? (
             <TextAction onClick={() => void download()}>{t("settings.maps.download", { size: formatBytes(step.bytes, intlLocale) })} ›</TextAction>
           ) : (

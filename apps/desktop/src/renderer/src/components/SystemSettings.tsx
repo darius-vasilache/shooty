@@ -17,7 +17,7 @@ export function PerformanceSettings({ stored, info, onChange }: { stored: AppSet
       </div>
       <p className="meta settings-hint">{t("settings.hardware.hint")}</p>
       {pending && (
-        <div className="settings-restart" role="status">
+        <div className="actions settings-restart" role="status">
           <span className="meta">{t("settings.restartNeeded")}</span>
           <TextAction onClick={() => void window.shooty.relaunch()}>{t("settings.restart")} ›</TextAction>
         </div>
@@ -71,7 +71,7 @@ export function UpdateSettings({ stored, onChange }: { stored: AppSettings | nul
         {updateLine(state, t)}
       </p>
       {state.status === "downloading" && <ProgressLine value={(state.percent ?? 0) / 100} />}
-      <div className="updates-actions">
+      <div className="actions">
         {state.status === "ready" ? (
           <TextAction onClick={() => void window.shooty.installUpdate()}>{t("settings.updates.install")} ›</TextAction>
         ) : state.status === "available" ? (

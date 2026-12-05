@@ -43,6 +43,16 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Settings › Advanced: move Previews to another drive and back.
 - [ ] Your character: shows right of the first screen at your window size, editor, reduced motion stops it.
 - [ ] Its animations: breathes, blinks, looks around, takes pictures; waves on hover, hops and shoots on click; falls asleep after a minute and yawns awake; walks while files are read or moved; cheers when done.
+- [ ] The Windows log folder fix: no more "A folder can't move inside itself" (logs vs Logs) on first start.
+- [ ] Character code: Copy, then Paste in another place (or on the phone) gives the same character; it travels with Sync.
+- [ ] Your redrawn PNG parts (docs/CHARACTER.md) show in the app with each character's colours.
+- [ ] Spacing: Settings in English and Romanian, every tab: links one under another, nothing shifts when the language changes, hints close to what they explain.
+- [ ] "Made in Romania" looks the same on the first screen, setup and Settings.
+
+**Working with files**
+- [ ] Drag photos (or a selection) from the list onto a place or "To check" in the left rail.
+- [ ] Recent projects: clicking the name opens the project, like the button.
+- [ ] Setup › your name: adding a second member changes the hint smoothly, no jump.
 
 ## Decided
 

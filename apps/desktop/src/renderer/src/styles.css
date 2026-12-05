@@ -6,6 +6,14 @@
  */
 
 :root {
+  /* Spacing scale: every gap in the app is one of these. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
   color-scheme: dark;
   --bg: var(--color-bg);
   --fg: var(--color-text);
@@ -582,13 +590,6 @@ button:disabled {
   letter-spacing: 0.06em;
 }
 
-.avatar-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  align-items: baseline;
-  margin-top: 10px;
-}
 
 /* First-start setup */
 .onboarding {
@@ -1283,11 +1284,6 @@ button:disabled {
   color: var(--fg-3);
 }
 
-.previews-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-}
 
 .maps-hint,
 .maps-note {
@@ -1319,13 +1315,6 @@ button:disabled {
   border-bottom: 1px solid var(--line);
 }
 
-.map-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 18px;
-  margin-top: 10px;
-}
 
 .map-download {
   display: grid;
@@ -1371,9 +1360,6 @@ button:disabled {
   color: var(--rec);
 }
 
-.updates-actions {
-  margin: 8px 0 10px;
-}
 
 .template-field .text-input.mono {
   font-variant-numeric: tabular-nums;
@@ -1493,11 +1479,6 @@ button:disabled {
   color: var(--fg);
 }
 
-.storage-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-}
 
 .storage .bad {
   color: var(--rec);
@@ -3419,3 +3400,58 @@ button:disabled {
     height: 42px;
   }
 }
+
+/* ------------------------------------------------------------ spacing hierarchy
+   One rule set for every panel, so things sit the same way in each language:
+   - a section: --space-5 above and below, its title --space-4 above its content;
+   - an explanation belongs to what it explains: --space-2 from it;
+   - a section's actions stand in a column, one per line (their place never depends on
+     how long a translation is): --space-4 from the text above, --space-1 between them
+     (each link has its own 4 px padding, so lines sit 12 px apart);
+   - a list item's own actions sit on its line: --space-4 apart. */
+.sheet section {
+  padding: var(--space-5) 0;
+}
+
+.sheet section > h3 {
+  margin-bottom: var(--space-4);
+}
+
+.settings-hint,
+.previews-hint,
+.maps-hint,
+.maps-note,
+.storage .settings-hint {
+  margin: var(--space-2) 0 0;
+  line-height: 1.5;
+  color: var(--fg-3);
+}
+
+/* A hint that opens a section sits under the title, above what follows. */
+.sheet section > h3 + .settings-hint,
+.sheet section > h3 + .maps-hint {
+  margin: 0 0 var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+
+.actions > .meta {
+  margin-bottom: var(--space-1);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.settings-restart .meta {
+  color: var(--rec);
+}
+

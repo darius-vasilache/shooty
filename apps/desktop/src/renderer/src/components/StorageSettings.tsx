@@ -59,7 +59,7 @@ export function StorageSettings({ open }: { open: boolean }) {
                 {f.path}
               </span>
             </div>
-            <div className="storage-actions">
+            <div className="row-actions">
               <TextAction onClick={() => void window.shooty.openStorage(f.name)}>{t("settings.storage.open")}</TextAction>
               <TextAction disabled={busy !== null} onClick={() => void run(f.name, () => window.shooty.moveStorage(f.name))}>
                 {busy === f.name ? t("settings.storage.moving") : t("settings.storage.move")}
@@ -73,9 +73,11 @@ export function StorageSettings({ open }: { open: boolean }) {
           </li>
         ))}
       </ul>
-      <TextAction disabled={busy !== null} onClick={() => void run("all", () => window.shooty.moveAllStorage())}>
-        {busy === "all" ? t("settings.storage.moving") : `${t("settings.storage.moveAll")} ›`}
-      </TextAction>
+      <div className="actions">
+        <TextAction disabled={busy !== null} onClick={() => void run("all", () => window.shooty.moveAllStorage())}>
+          {busy === "all" ? t("settings.storage.moving") : `${t("settings.storage.moveAll")} ›`}
+        </TextAction>
+      </div>
       {error && (
         <p className="meta bad" role="alert">
           {error}

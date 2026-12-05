@@ -98,7 +98,7 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
               <section className="profile">
                 <h3 className="label">{t("settings.profile")}</h3>
                 <p className="meta settings-hint">{t("settings.profile.hint")}</p>
-                <div className="previews-actions">
+                <div className="actions">
                   <TextAction onClick={onRunSetup}>{t("settings.profile.setup")} ›</TextAction>
                   <TextAction onClick={() => setSyncing(true)}>{t("settings.profile.sync")} ›</TextAction>
                 </div>
@@ -115,8 +115,10 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
             Shooty {version}
           </div>
           <p>{t("settings.about.line")}</p>
-          <TextAction onClick={() => void window.shooty.openReleases()}>{t("settings.about.releases")} ›</TextAction>
-          <TextAction onClick={() => void window.shooty.openLogs()}>{t("settings.about.logs")} ›</TextAction>
+          <div className="actions">
+            <TextAction onClick={() => void window.shooty.openReleases()}>{t("settings.about.releases")} ›</TextAction>
+            <TextAction onClick={() => void window.shooty.openLogs()}>{t("settings.about.logs")} ›</TextAction>
+          </div>
           <MadeIn />
         </section>
             </>
@@ -165,7 +167,7 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
             />
           </div>
           <p className="meta previews-hint">{t("settings.previews.hint")}</p>
-          <div className="previews-actions">
+          <div className="actions">
             <TextAction
               disabled={busy !== null}
               onClick={async () => {

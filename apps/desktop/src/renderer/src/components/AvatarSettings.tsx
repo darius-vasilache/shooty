@@ -64,7 +64,7 @@ export function AvatarSettings({ avatar, onChange }: { avatar: AvatarOptions | u
             <span>{t("avatar.extra")}</span>
             <Segmented label={t("avatar.extra")} value={avatar.accessory} onChange={(accessory) => set({ accessory })} options={ACCESSORIES.map((a) => ({ value: a, label: t(`avatar.extra.${a}`) }))} />
           </div>
-          <div className="avatar-foot">
+          <div className="actions">
             <TextAction onClick={() => onChange(randomAvatar())}>{t("avatar.random")} ›</TextAction>
           </div>
           {/* The character as a short code: copy it, or paste one (from a friend, or the phone). */}
