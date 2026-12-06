@@ -58,7 +58,7 @@ export const eventPresetSchema = z.object({
   places: z.array(presetPlaceSchema).max(50).default([]),
   settings: settingsSchema.partial().default({}),
   output: outputSchema.partial().default({}),
-  /** Shipped with Shooty (can be duplicated, not edited). */
+  /** Shipped with Shooty. Editing one keeps its id (an own version in the profile); Put back restores it. */
   builtIn: z.boolean().default(false),
 });
 export type EventPreset = z.infer<typeof eventPresetSchema>;
