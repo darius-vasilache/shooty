@@ -41,7 +41,7 @@ const cameraSchema = z.object({
 });
 
 /** Fields that are one value, each with the time it last changed. */
-const SCALARS = ["name", "locale", "avatar", "work", "brands", "editor", "setupDone"] as const;
+const SCALARS = ["name", "locale", "avatar", "work", "brands", "mainBrand", "editor", "setupDone"] as const;
 type Scalar = (typeof SCALARS)[number];
 
 export const profileSchema = z.object({
@@ -56,6 +56,8 @@ export const profileSchema = z.object({
   work: z.enum(["alone", "team"]).optional(),
   team: z.array(memberSchema).max(50).default([]),
   brands: z.array(z.enum(CAMERA_BRANDS)).max(CAMERA_BRANDS.length).optional(),
+  /** The main camera (the phone dresses like it). Older profiles have none: see `mainBrandOf`. */
+  mainBrand: z.enum(CAMERA_BRANDS).optional(),
   cameras: z.array(cameraSchema).max(100).default([]),
   places: z.array(placeSchema).max(200).default([]),
   editor: z.enum(EDITORS).optional(),
@@ -100,7 +102,7 @@ function repairProfile(input: unknown): unknown {
   if (!isRecord(input) || input.format !== PROFILE_FORMAT || input.version !== PROFILE_VERSION) return input;
   const out: Record<string, unknown> = { format: PROFILE_FORMAT, version: PROFILE_VERSION };
   const shape = profileSchema.shape;
-  for (const key of ["updatedAt", "locale", "avatar", "work", "brands", "editor", "setupDone"] as const) {
+  for (const key of ["updatedAt", "locale", "avatar", "work", "brands", "mainBrand", "editor", "setupDone"] as const) {
     const parsed = shape[key].safeParse(input[key]);
     if (parsed.success) out[key] = parsed.data;
   }
@@ -135,6 +137,32 @@ export function setProfile(profile: ShootyProfile, patch: Partial<Pick<ShootyPro
   }
   return next;
 }
+
+export type CameraBrand = (typeof CAMERA_BRANDS)[number];
+
+/**
+ * The main camera: the brand marked as main if it's still among the brands, else the first one
+ * (how older profiles and older phones said it).
+ */
+export function mainBrandOf(profile: Pick<ShootyProfile, "brands" | "mainBrand">): CameraBrand | undefined {
+  const brands = profile.brands ?? [];
+  return profile.mainBrand && brands.includes(profile.mainBrand) ? profile.mainBrand : brands[0];
+}
+
+/**
+ * Sets the brands (and, if given, the main one) and keeps the main one valid: still among the
+ * brands, and first in the list, so phones that read only `brands[0]` agree. Both are stamped.
+ */
+export function setBrands(profile: ShootyProfile, brands: readonly CameraBrand[], main?: CameraBrand, now = Date.now()): ShootyProfile {
+  const unique = [...new Set(main ? [main, ...brands] : brands)];
+  const current = mainBrandOf(profile);
+  const keep = main ?? (current && unique.includes(current) ? current : unique[0]);
+  const ordered = keep ? [keep, ...unique.filter((b) => b !== keep)] : unique;
+  return setProfile(profile, { brands: ordered, mainBrand: keep }, now);
+}
+
+/** Team members with a name: a blank row (older computer versions saved them) means nobody. */
+export const teamMembers = (profile: Pick<ShootyProfile, "team">): ProfileMember[] => live(profile.team).filter((m) => m.name.trim() !== "");
 
 /** Adds or changes an item of a list (places, team, cameras), stamped now. */
 export function upsertItem<T extends { id: string; updatedAt: number }>(list: readonly T[], item: Omit<T, "updatedAt">, now = Date.now()): T[] {

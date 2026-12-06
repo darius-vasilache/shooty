@@ -139,6 +139,13 @@ export const reportSchema = z
     locationEvents: z.array(locationEventSchema).default([]),
     syncs: z.array(syncSchema).default([]),
     logs: z.array(logEventSchema).default([]),
+    /**
+     * The phone's profile at the time, so the computer can combine it (see profile.ts). Kept
+     * loose here (profile.ts has its own schema and repairs; importing it would tie the two
+     * modules together): read it with `parseProfile(report.profile)`. A bad one never fails
+     * the report.
+     */
+    profile: z.unknown().optional(),
   })
   .superRefine((report, ctx) => {
     const ids = new Set<string>();
