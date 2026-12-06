@@ -1,4 +1,4 @@
-import { live, removeItem, upsertItem, type ProfileCamera, type ProfilePlace, type ShootyProfile } from "@shooty/core";
+import { live, removeItem, upsertItem, type ProfileCamera, type ProfilePlace, type ShootyProfile, NAME_MAX } from "@shooty/core";
 import { useState } from "react";
 import { useI18n } from "../i18n";
 import { IconButton, Select, TextAction } from "../ui";
@@ -22,7 +22,7 @@ export function MyCameras({ profile, onChange, owners = false }: { profile: Shoo
       {cameras.map((c) => (
         <div key={c.id} className={`ob-row camera-row ${withOwner ? "with-owner" : ""}`}>
           <span className="ob-camera">{c.label}</span>
-          <input
+          <input maxLength={NAME_MAX}
             className="text-input"
             value={c.nickname ?? ""}
             placeholder={t("ob.cameras.nickname")}
@@ -78,7 +78,7 @@ export function MyPlaces({ profile, onChange, editable = false }: { profile: Sho
         <div key={p.id} className="ob-row">
           {editable ? (
             <span className="place-edit">
-              <input
+              <input maxLength={NAME_MAX}
                 className="text-input"
                 value={p.name}
                 aria-label={`${t("desktop.place.name")}: ${p.name}`}

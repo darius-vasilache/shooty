@@ -1,3 +1,4 @@
+import { clampRadius, NAME_MAX } from "@shooty/core";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { Sheet, SheetActions, SheetButton } from "./brand/Sheet";
@@ -43,13 +44,13 @@ export function PlaceCapture({ open, onClose, onSave }: { open: boolean; onClose
 
   const save = () => {
     if (!fix) return;
-    onSave({ name: name.trim(), lat: fix.lat, lon: fix.lon, radiusMeters: Math.max(80, Math.round((accuracy ?? 50) * 2)) });
+    onSave({ name: name.trim(), lat: fix.lat, lon: fix.lon, radiusMeters: clampRadius(Math.max(80, (accuracy ?? 50) * 2)) });
     setName("");
     onClose();
   };
   return (
     <Sheet open={open} onClose={onClose} title={t("phone.places.here")}>
-      <TextInput
+      <TextInput maxLength={NAME_MAX}
         autoFocus
         value={name}
         onChangeText={setName}

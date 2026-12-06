@@ -14,6 +14,7 @@ import {
   type LocalePreference,
   type ProfileMember,
   type ShootyProfile,
+  NAME_MAX,
 } from "@shooty/core";
 import { useState } from "react";
 import type { AppSettings, AvatarOptions, SessionDefaults } from "../../../shared/types";
@@ -109,7 +110,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
             <h2 className="display">{t("ob.you.title")}</h2>
             <label className="field ob-field">
               <span className="field-head">{t("ob.you.name")}</span>
-              <input
+              <input maxLength={NAME_MAX}
                 className="text-input"
                 value={profile.name ?? ""}
                 autoComplete="off"
@@ -156,7 +157,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
                 <h3 className="label">{t("ob.work.members")}</h3>
                 {members.map((m) => (
                   <div key={m.id} className="ob-row">
-                    <input
+                    <input maxLength={NAME_MAX}
                       className="text-input"
                       value={m.name}
                       aria-label={t("ob.work.memberName")}

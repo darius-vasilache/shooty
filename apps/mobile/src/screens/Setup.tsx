@@ -1,4 +1,4 @@
-import { CAMERA_BRANDS, decodeAvatar, DEFAULT_AVATAR, EDITORS, live, removeItem, setProfile, upsertItem, type ProfileMember, type ProfilePlace, type ShootyProfile } from "@shooty/core";
+import { CAMERA_BRANDS, decodeAvatar, DEFAULT_AVATAR, EDITORS, live, removeItem, setProfile, upsertItem, type ProfileMember, type ProfilePlace, type ShootyProfile, NAME_MAX } from "@shooty/core";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { MenuButton, MenuNote, MenuRow } from "../brand/Menu";
@@ -48,7 +48,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
         return (
           <>
             {title(t("ob.you.title"))}
-            <TextInput
+            <TextInput maxLength={NAME_MAX}
               style={[styles.input, input]}
               value={profile.name ?? ""}
               placeholder={t("ob.you.namePlaceholder")}
@@ -77,7 +77,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
                 {members.map((m) => (
                   <MenuRow key={m.id} label={m.name} value="×" onPress={() => onChange({ ...profile, team: removeItem(profile.team, m.id) })} />
                 ))}
-                <TextInput
+                <TextInput maxLength={NAME_MAX}
                   style={[styles.input, input]}
                   value={newMember}
                   placeholder={t("ob.work.memberName")}

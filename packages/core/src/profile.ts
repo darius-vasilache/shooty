@@ -15,14 +15,14 @@ export const EDITORS = ["lightroom", "premiere", "resolve", "capture-one", "none
 
 const time = z.number().int().nonnegative();
 const id = z.string().min(1).max(64);
-const name = z.string().max(80);
+const name = z.string().max(80); // NAME_MAX
 
 const placeSchema = z.object({
   id,
   name,
   lat: z.number().min(-90).max(90).optional(),
   lon: z.number().min(-180).max(180).optional(),
-  radiusMeters: z.number().min(25).max(5000),
+  radiusMeters: z.number().min(25).max(5000), // PLACE_RADIUS_MIN..MAX
   updatedAt: time,
   /** Removed on some device: kept as a marker so the removal travels too. */
   deleted: z.boolean().optional(),
@@ -70,9 +70,59 @@ export type ProfileCamera = z.infer<typeof cameraSchema>;
 
 export const emptyProfile = (): ShootyProfile => ({ format: PROFILE_FORMAT, version: PROFILE_VERSION, updatedAt: {}, team: [], cameras: [], places: [] });
 
+export const NAME_MAX = 80;
+export const PLACE_RADIUS_MIN = 25;
+export const PLACE_RADIUS_MAX = 5000;
+
 export function parseProfile(input: unknown): ShootyProfile | null {
-  const result = profileSchema.safeParse(input);
-  return result.success ? result.data : null;
+  const strict = profileSchema.safeParse(input);
+  if (strict.success) return strict.data;
+  // One bad item (a name typed too long, a rough GPS fix with a huge radius) must not throw the
+  // whole profile away on either device: repair what can be repaired, drop what can't.
+  const repaired = profileSchema.safeParse(repairProfile(input));
+  return repaired.success ? repaired.data : null;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const clip = (v: unknown) => (typeof v === "string" && v.length > NAME_MAX ? v.slice(0, NAME_MAX) : v);
+
+function repairItems(list: unknown, item: z.ZodType, fix: (x: Record<string, unknown>) => Record<string, unknown>): unknown {
+  if (!Array.isArray(list)) return undefined;
+  return list.flatMap((x) => {
+    if (!isRecord(x)) return [];
+    const parsed = item.safeParse(fix(x));
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** Keeps the profile's identity (format, version) and salvages every field and item it can. */
+function repairProfile(input: unknown): unknown {
+  if (!isRecord(input) || input.format !== PROFILE_FORMAT || input.version !== PROFILE_VERSION) return input;
+  const out: Record<string, unknown> = { format: PROFILE_FORMAT, version: PROFILE_VERSION };
+  const shape = profileSchema.shape;
+  for (const key of ["updatedAt", "locale", "avatar", "work", "brands", "editor", "setupDone"] as const) {
+    const parsed = shape[key].safeParse(input[key]);
+    if (parsed.success) out[key] = parsed.data;
+  }
+  const nameParsed = shape.name.safeParse(clip(input.name));
+  if (nameParsed.success) out.name = nameParsed.data;
+  out.team = repairItems(input.team, memberSchema, (x) => ({ ...x, name: clip(x.name) }));
+  out.cameras = repairItems(input.cameras, cameraSchema, (x) => ({ ...x, label: clip(x.label), nickname: clip(x.nickname), owner: clip(x.owner) }));
+  out.places = repairItems(input.places, placeSchema, (x) => ({
+    ...x,
+    name: clip(x.name),
+    radiusMeters: typeof x.radiusMeters === "number" ? clampRadius(x.radiusMeters) : x.radiusMeters,
+  }));
+  for (const key of ["team", "cameras", "places"] as const) {
+    const max = key === "team" ? 50 : key === "cameras" ? 100 : 200;
+    if (Array.isArray(out[key])) out[key] = (out[key] as unknown[]).slice(0, max);
+  }
+  return out;
+}
+
+/** A place's radius as the profile accepts it (a rough phone fix can ask for kilometres). */
+export function clampRadius(meters: number): number {
+  return Math.min(PLACE_RADIUS_MAX, Math.max(PLACE_RADIUS_MIN, Math.round(meters)));
 }
 
 /** Sets one-value fields and stamps them, so a later merge knows they're newer. */
@@ -173,13 +223,24 @@ function fromBase64Url(text: string): Uint8Array | null {
 
 /**
  * The profile as text for a QR code (or to paste). Removed items older than a month are
- * left out to keep it small; a QR code holds about 2.9 KB, enough for dozens of places.
+ * left out to keep it small; a QR code holds about 2.9 KB (error correction L), enough for dozens
+ * of places. Past that, `profileFitsQr` is false and the apps offer a file instead.
  */
 export function encodeProfile(profile: ShootyProfile, now = Date.now()): string {
   const month = 30 * 24 * 3600_000;
   const recent = <T extends { deleted?: boolean; updatedAt: number }>(list: readonly T[]) => list.filter((x) => !x.deleted || now - x.updatedAt < month);
-  const slim = { ...profile, team: recent(profile.team), cameras: recent(profile.cameras), places: recent(profile.places) };
+  // Six decimals is ~10 cm: plenty for a place, and it keeps the QR code small.
+  const round = (v: number | undefined) => (v === undefined ? v : Math.round(v * 1e6) / 1e6);
+  const places = recent(profile.places).map((p) => ({ ...p, lat: round(p.lat), lon: round(p.lon) }));
+  const slim = { ...profile, team: recent(profile.team), cameras: recent(profile.cameras), places };
   return QR_PREFIX + toBase64Url(new runtime.TextEncoder().encode(JSON.stringify(slim)));
+}
+
+/** Bytes a version-40 QR code holds in byte mode at error correction L. */
+export const PROFILE_QR_MAX_BYTES = 2953;
+
+export function profileFitsQr(encoded: string): boolean {
+  return encoded.length <= PROFILE_QR_MAX_BYTES;
 }
 
 export function decodeProfile(text: string): ShootyProfile | null {

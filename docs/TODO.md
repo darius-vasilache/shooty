@@ -352,6 +352,23 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [ ] **Android parity**: run on an Android phone (Expo Go, then an APK), fix what differs (fonts, back button, notifications for background location).
 - [ ] Live Activity: still unseen on the owner's iPhone (Expo Go can't show it; needs a Mac build with the App Group). You › Live Activity tells why.
 
+### Phone ↔ computer crosscheck (2026-12-06)
+Fixed:
+- [x] A rough phone fix (iOS Precise Location off) saved a place with a radius over 5 km: the profile no longer parsed, the phone silently started empty and the computer said "Not a Shooty profile". The radius is clamped to 25–5000 m.
+- [x] A name over 80 characters (you, a member, a place, a camera nickname) threw the whole profile away on the next save. Names are limited to 80 in the fields, and reading a profile now repairs or drops only the bad item instead of the whole profile.
+- [x] The phone's sync QR used error correction M (≈2.3 KB) while the computer's uses L (≈2.9 KB); a big profile crashed the phone's Sync › Show my code. Both use L, coordinates go in with 6 decimals, and a profile too big for one code says to use a file.
+
+Still to align:
+- [ ] Main camera: the phone takes the first brand as the main camera, the computer keeps brands in click order. Add an explicit main brand to the profile.
+- [ ] Event types: the phone edits Shooty's own (same id), the computer only duplicates them; the computer's editor drops a usual place's radius on save; the phone has 4 fixed folder templates; radius step 50 vs 25; the phone's Share text can't be imported on the computer (paste).
+- [ ] Session defaults written twice (`apps/mobile/src/presets.ts` `DEFAULTS` and `apps/desktop/src/main/settings.ts` `DEFAULT_SESSION`): move to core. Same for file name cleaning (`store.ts`, desktop `index.ts`, core `sanitizeSegment`).
+- [ ] Profile from the other device: the phone asks "Combine / Use this one instead", the computer always combines; a report carrying a profile is only read through Sync › Open file, not when it's added in Setup. Add `profile` to the report schema (today the phone adds it and the computer reads it ad hoc).
+- [ ] Animations Full / Reduced exists only on the computer; the phone follows the system setting, and only for the character.
+- [ ] Phone formats dates, numbers and coordinates by hand (`"ro-RO"` / `toFixed(4)`): use core's `INTL_TAG` and move `formatPosition` to core.
+- [ ] The computer can add team members with no name; they reach the phone as blank rows.
+- [ ] Hardcoded phone strings: REC / PAUSE (`Session.tsx`), Live Activity / ON (`Home.tsx`), ON / OFF (`PresetEditor.tsx`), RO / EN / AUTO (`Home.tsx`), Română / English (`Setup.tsx`, use `LOCALE_NAMES`).
+- [ ] Same thing, different words: Member vs team members; "Sync" vs "Sync with the other device"; "Sync a camera" vs "Fix the time"; "Locations noted" vs "points"; "Your main camera / Also in your bag" vs "What you shoot with / My cameras". The phone reuses `desktop.*` keys: move shared ones to `common.*`.
+
 ### Phone vs computer: what one has and the other doesn't
 | | Phone | Computer |
 |---|---|---|

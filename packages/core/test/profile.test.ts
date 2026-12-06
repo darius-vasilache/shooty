@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeProfile, emptyProfile, encodeProfile, live, mergeProfiles, removeItem, setProfile, upsertItem, type ProfilePlace } from "../src/profile.js";
+import { clampRadius, decodeProfile, emptyProfile, encodeProfile, live, mergeProfiles, parseProfile, profileFitsQr, removeItem, setProfile, upsertItem, type ProfilePlace } from "../src/profile.js";
 
 const T = 1_765_000_000_000;
 
@@ -33,5 +33,44 @@ describe("Shooty profile", () => {
     expect(decodeProfile(JSON.stringify(p))).toEqual(p);
     expect(decodeProfile("SHOOTYPROFILE1:%%%")).toBeNull();
     expect(decodeProfile("hello")).toBeNull();
+  });
+});
+
+describe("Profile repair", () => {
+  const base = () => ({ ...emptyProfile(), name: "Darius", updatedAt: { name: 1 } });
+
+  it("keeps the profile when one place has a radius too big (a rough phone fix)", () => {
+    const p = { ...base(), places: [{ id: "a", name: "Church", lat: 45, lon: 25, radiusMeters: 12000, updatedAt: 1 }] };
+    const parsed = parseProfile(p);
+    expect(parsed?.name).toBe("Darius");
+    expect(parsed?.places[0]?.radiusMeters).toBe(5000);
+  });
+
+  it("shortens names over 80 characters instead of losing everything", () => {
+    const long = "x".repeat(120);
+    const p = { ...base(), name: long, team: [{ id: "m", name: long, updatedAt: 1 }], cameras: [{ id: "c", label: "R6", nickname: long, updatedAt: 1 }] };
+    const parsed = parseProfile(p);
+    expect(parsed?.name).toHaveLength(80);
+    expect(parsed?.team[0]?.name).toHaveLength(80);
+    expect(parsed?.cameras[0]?.nickname).toHaveLength(80);
+  });
+
+  it("drops only the item that can't be repaired", () => {
+    const p = { ...base(), places: [{ id: "", name: "No id", radiusMeters: 100, updatedAt: 1 }, { id: "ok", name: "Hall", radiusMeters: 100, updatedAt: 1 }] };
+    expect(parseProfile(p)?.places.map((x) => x.id)).toEqual(["ok"]);
+  });
+
+  it("still refuses something that isn't a profile", () => {
+    expect(parseProfile({ format: "other", version: 1 })).toBeNull();
+    expect(parseProfile("hello")).toBeNull();
+  });
+
+  it("clamps a radius and rounds coordinates in the QR text", () => {
+    expect(clampRadius(3)).toBe(25);
+    expect(clampRadius(9000)).toBe(5000);
+    const p = { ...base(), places: [{ id: "a", name: "A", lat: 45.123456789, lon: 25.987654321, radiusMeters: 100, updatedAt: 1 }] };
+    const text = encodeProfile(p);
+    expect(profileFitsQr(text)).toBe(true);
+    expect(decodeProfile(text)?.places[0]).toMatchObject({ lat: 45.123457, lon: 25.987654 });
   });
 });

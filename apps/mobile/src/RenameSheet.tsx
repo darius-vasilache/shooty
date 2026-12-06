@@ -1,3 +1,4 @@
+import { NAME_MAX } from "@shooty/core";
 import { useEffect, useState } from "react";
 import { StyleSheet, TextInput } from "react-native";
 import { Sheet, SheetActions, SheetButton } from "./brand/Sheet";
@@ -13,7 +14,7 @@ export function RenameSheet({ value, title, onClose, onSave }: { value: string |
   useEffect(() => setName(value ?? ""), [value]);
   return (
     <Sheet open={value !== null} onClose={onClose} title={title}>
-      <TextInput autoFocus value={name} onChangeText={setName} selectTextOnFocus returnKeyType="done" onSubmitEditing={() => onSave(name)} style={[styles.input, { color: c.fg, borderBottomColor: c.accent, fontFamily: theme.font.menu }]} />
+      <TextInput maxLength={NAME_MAX} autoFocus value={name} onChangeText={setName} selectTextOnFocus returnKeyType="done" onSubmitEditing={() => onSave(name)} style={[styles.input, { color: c.fg, borderBottomColor: c.accent, fontFamily: theme.font.menu }]} />
       <SheetActions>
         <SheetButton primary disabled={!name.trim()} onPress={() => onSave(name)} label={t("eventTypes.save")} />
         <SheetButton onPress={onClose} label={t("phone.capture.cancel")} />

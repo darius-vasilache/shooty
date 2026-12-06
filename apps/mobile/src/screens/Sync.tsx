@@ -75,7 +75,7 @@ export function Sync({ profile, onMerged, onClose }: { profile: ShootyProfile; o
         {tab === "show" ? (
           <>
             <View style={styles.code}>
-              <QrCode text={encodeProfile(profile)} size={Math.min(width - 32, 340)} />
+              <QrCode text={encodeProfile(profile)} size={Math.min(width - 32, 340)} level="L" fallback={<MenuNote>{t("sync.tooBig")}</MenuNote>} />
             </View>
             <MenuNote>{t("phone.sync.showText")}</MenuNote>
           </>

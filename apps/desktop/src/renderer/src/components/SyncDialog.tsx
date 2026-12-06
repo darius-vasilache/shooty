@@ -19,7 +19,10 @@ export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProf
   const stream = useRef<MediaStream | null>(null);
 
   useEffect(() => {
-    void QRCode.toDataURL(encodeProfile(profile), { errorCorrectionLevel: "L", margin: 2, width: 360, color: { dark: "#000000", light: "#ffffff" } }).then(setQr);
+    QRCode.toDataURL(encodeProfile(profile), { errorCorrectionLevel: "L", margin: 2, width: 360, color: { dark: "#000000", light: "#ffffff" } })
+      .then(setQr)
+      // Too big for one code (many places): say so and point to the file instead.
+      .catch(() => setQr("too-big"));
   }, [profile]);
 
   const stopCamera = () => {
@@ -95,7 +98,7 @@ export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProf
         />
         {mode === "send" ? (
           <div className="sync-send">
-            {qr && <img className="sync-qr" src={qr} alt={t("sync.qrAlt")} width={300} height={300} />}
+            {qr === "too-big" ? <p>{t("sync.tooBig")}</p> : qr && <img className="sync-qr" src={qr} alt={t("sync.qrAlt")} width={300} height={300} />}
             <p>{t("sync.sendHint")}</p>
             <TextAction onClick={() => void window.shooty.exportProfile()}>{t("sync.saveFile")} ›</TextAction>
           </div>
