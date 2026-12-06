@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Animated, Easing, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { cased, useBrand } from "./Theme";
 
 /**
@@ -10,35 +10,56 @@ import { cased, useBrand } from "./Theme";
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose(): void; title?: string; children: ReactNode }) {
   const theme = useBrand();
   const c = theme.color;
-  const y = useRef(new Animated.Value(800)).current;
+  const { height } = useWindowDimensions();
+  const y = useRef(new Animated.Value(height)).current;
+  const [shown, setShown] = useState(open);
 
+  // In: a soft spring from below. Out: follows the finger's speed, then the sheet is gone.
   useEffect(() => {
     if (open) {
-      y.setValue(800);
-      Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 220 }).start();
+      setShown(true);
+      y.setValue(height);
+      Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 26, stiffness: 260, mass: 0.9 }).start();
+    } else {
+      // Closed from outside (saved, cancelled): slide away, then go.
+      Animated.timing(y, { toValue: height, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => setShown(false));
     }
-  }, [open, y]);
+  }, [open, y, height]);
+  const close = (velocity = 0) =>
+    Animated.timing(y, { toValue: height, duration: Math.max(120, 260 - velocity * 60), easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => onClose());
 
-  const close = () => Animated.timing(y, { toValue: 800, duration: 180, useNativeDriver: true }).start(() => onClose());
-
-  // Dragged down far or fast enough: it goes; otherwise it springs back.
+  // The whole sheet can be dragged: down it follows the finger, up it resists a little; let go
+  // far or fast enough and it goes, otherwise it springs back.
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 110 || g.vy > 1.1) close();
-        else Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 220 }).start();
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2,
+      onPanResponderGrant: () => {
+        Keyboard.dismiss();
+        y.stopAnimation();
       },
+      onPanResponderMove: (_, g) => y.setValue(g.dy > 0 ? g.dy : -Math.sqrt(-g.dy) * 4),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 120 || g.vy > 0.9) close(g.vy);
+        else Animated.spring(y, { toValue: 0, velocity: g.vy, useNativeDriver: true, damping: 24, stiffness: 300 }).start();
+      },
+      onPanResponderTerminate: () => Animated.spring(y, { toValue: 0, useNativeDriver: true }).start(),
     }),
   ).current;
 
+  // The shade behind fades with the sheet as it's dragged away.
+  const shade = y.interpolate({ inputRange: [0, height * 0.6], outputRange: [1, 0], extrapolate: "clamp" });
+
   return (
-    <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={close}>
+    <Modal visible={shown} transparent animationType="none" statusBarTranslucent onRequestClose={() => close()}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Close" />
-        <Animated.View style={[styles.sheet, { backgroundColor: c.panel, borderTopColor: c.accent, borderTopLeftRadius: theme.radius, borderTopRightRadius: theme.radius, transform: [{ translateY: y }] }]}>
-          <View {...pan.panHandlers} style={styles.handleArea}>
+        <Animated.View style={[styles.backdrop, { opacity: shade }]}>
+          <Pressable style={styles.fill} onPress={() => close()} accessibilityLabel="Close" />
+        </Animated.View>
+        <Animated.View
+          {...pan.panHandlers}
+          style={[styles.sheet, { backgroundColor: c.panel, borderTopColor: c.accent, borderTopLeftRadius: theme.radius, borderTopRightRadius: theme.radius, transform: [{ translateY: y }] }]}
+        >
+          <View style={styles.handleArea}>
             <View style={[styles.handle, { backgroundColor: c.fg3 }]} />
             {title ? <Text style={[styles.title, { color: c.fg, fontFamily: theme.font.display }]}>{cased(theme, title)}</Text> : null}
           </View>
@@ -79,6 +100,7 @@ export const SheetActions = ({ children }: { children: ReactNode }) => <View sty
 const styles = StyleSheet.create({
   flex: { flex: 1, justifyContent: "flex-end" },
   backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.55)" },
+  fill: { flex: 1 },
   sheet: { borderTopWidth: 3, paddingBottom: 30 },
   handleArea: { paddingTop: 10, paddingBottom: 6, paddingHorizontal: 20, gap: 12 },
   handle: { alignSelf: "center", width: 40, height: 5, borderRadius: 3 },

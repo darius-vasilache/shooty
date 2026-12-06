@@ -45,7 +45,7 @@ export function CharacterEditor({ profile, onChange, scale = 7 }: { profile: Sho
   return (
     <View>
       {characterItems(profile, onChange, t, scale).map((item) =>
-        item.kind === "node" ? <View key={item.key}>{item.node}</View> : <MenuRow key={item.key} label={item.label} value={item.value} onPress={item.onPress} />,
+        item.kind === "node" ? <View key={item.key}>{item.node}</View> : item.kind === "section" ? null : <MenuRow key={item.key} label={item.label} value={item.value} onPress={item.onPress} />,
       )}
     </View>
   );

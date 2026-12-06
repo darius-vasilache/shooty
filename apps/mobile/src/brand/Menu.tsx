@@ -81,10 +81,11 @@ export function Menu({ pages, initial }: { pages: MenuPage[]; initial?: MenuPage
 /** The same rows per page in every look: the pages are data, the look only draws them. */
 const PER_PAGE = 6;
 
-/** The cursor on a page: the row last tapped, else the chosen one, else the first. */
+/** The cursor on a page: the row last tapped, else the chosen one. */
 function cursorOf(items: Item[], cursor: string | null) {
   const rows = items.filter((i): i is Extract<Item, { kind: "row" }> => i.kind === "row");
-  return rows.find((r) => r.key === cursor) ?? rows.find((r) => r.selected) ?? rows[0];
+  // No highlight by default on a page with nothing chosen: a lit row reads as "selected".
+  return rows.find((r) => r.key === cursor) ?? rows.find((r) => r.selected);
 }
 
 /**
@@ -256,10 +257,13 @@ export function MenuRow({
           </Text>
         </View>
         <View style={[styles.nikonValueCell, { backgroundColor: on ? "#F2B200" : "#1C1C1C" }]}>
-          <Text numberOfLines={1} style={[styles.nikonValue, { color: on ? c.onAccent : c.fg, fontFamily: theme.font.menuBold }]}>
-            {value && !sym ? text(value) : arrow ? "›" : sym ? "" : "--"}
-          </Text>
-          {sym ? <Icon name={sym} size={18} color={on ? c.onAccent : c.fg} /> : null}
+          {sym ? (
+            <Icon name={sym} size={18} color={on ? c.onAccent : c.fg} />
+          ) : (
+            <Text numberOfLines={1} style={[styles.nikonValue, { color: on ? c.onAccent : c.fg, fontFamily: theme.font.menuBold }]}>
+              {value ? text(value) : arrow ? "›" : "--"}
+            </Text>
+          )}
         </View>
       </View>
     );
@@ -348,6 +352,12 @@ export function MenuRow({
   );
 }
 
+/** A group's title inside a page, in the look's label type. */
+function SectionTitle({ title }: { title: string }) {
+  const theme = useBrand();
+  return <Text style={[styles.section, { color: theme.color.fg2, fontFamily: theme.font.label, borderBottomColor: theme.color.line }]}>{cased(theme, title).toUpperCase()}</Text>;
+}
+
 /** A line of explanation: the camera's help line, or Shooty's note. */
 export function MenuNote({ children }: { children: string }) {
   const theme = useBrand();
@@ -427,6 +437,7 @@ function Items({ items, at, setCursor, numbered }: { items: Item[]; at?: Item; s
     <>
       {items.map((item) => {
         if (item.kind === "node") return <View key={item.key}>{item.node}</View>;
+        if (item.kind === "section") return <SectionTitle key={item.key} title={item.title} />;
         n++;
         return (
           <MenuRow
@@ -458,6 +469,7 @@ function Items({ items, at, setCursor, numbered }: { items: Item[]; at?: Item; s
 const helpOf = (at?: Item) => (at && at.kind === "row" ? at.help : undefined);
 
 const styles = StyleSheet.create({
+  section: { fontSize: 13, letterSpacing: 1.2, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8 },
   trailRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   trail: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
   list: { paddingHorizontal: 8, paddingTop: 4, paddingBottom: 8 },

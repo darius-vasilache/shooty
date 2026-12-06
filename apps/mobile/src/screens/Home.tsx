@@ -169,7 +169,7 @@ export function Home({
             },
             { kind: "row", key: "setup", label: t("phone.setup.again"), onPress: onSetup },
             // Cameras live here, with the rest of your settings: the main one sets the look.
-            { kind: "node", key: "cams", rows: 1, node: <MenuNote>{t("phone.cameras.mainHint")}</MenuNote> },
+            { kind: "section", key: "cams", title: t("phone.page.cameras") },
             ...CAMERA_BRANDS.filter((b) => b !== "other").map<Item>((b) => ({
               kind: "row",
               key: b,
@@ -192,6 +192,7 @@ export function Home({
                 help: !live.available ? t("phone.live.unavailable") : live.problem ? t("phone.live.problem", { message: live.problem }) : t("phone.live.ok"),
               };
             })(),
+            { kind: "section", key: "character", title: t("avatar.title") },
             ...characterItems(profile, onChange, t),
           ],
         },
