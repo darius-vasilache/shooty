@@ -37,6 +37,10 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Sync › Send shows a QR; Sync › Receive reads a code with the laptop's webcam (or a file / pasted code) and combines it.
 - [ ] Read the cameras on a card (step 3) on a real Canon card; nicknames show in the review's camera list.
 - [ ] A saved place (step 4, e.g. the studio) catches files shot there and names the place after it.
+- [ ] Main camera: pick Sony, then Canon, mark Canon as main (setup step 3 or Settings › Sessions › What you shoot with), sync: the phone dresses like Canon. Drop Canon on the computer and sync: the phone takes the next brand, not a random one. On the phone, pick a main camera and sync back: the computer's "Main camera" follows.
+- [ ] Sync › Receive on the computer (webcam or file): it shows whose profile it is and asks "Combine with mine / Use this one instead / Cancel"; Cancel goes back to scanning; "Use this one instead" brings the phone's name, character and language too. Keyboard: focus lands on "Combine", Tab stays in the dialog, Esc closes.
+- [ ] Setup › + Report with a phone report (made by the new phone version): the same choice shows once for that report; adding the same report again doesn't ask again.
+- [ ] Setup step 2 (as a team): a member is added only with a name (Enter or "+ Add member"); emptying a name and leaving the field removes the member; no blank rows reach the phone.
 
 **Settings and storage**
 - [ ] First start of the new version moves the old folders into `Shooty/` (Projects, Previews, Maps, Index, Logs, Chromium) without losing anything.
@@ -360,13 +364,13 @@ Fixed:
 - [x] The phone's sync QR used error correction M (≈2.3 KB) while the computer's uses L (≈2.9 KB); a big profile crashed the phone's Sync › Show my code. Both use L, coordinates go in with 6 decimals, and a profile too big for one code says to use a file.
 
 Still to align:
-- [ ] Main camera: the phone takes the first brand as the main camera, the computer keeps brands in click order. Add an explicit main brand to the profile.
+- [x] Main camera: the profile has an explicit `mainBrand` (core `mainBrandOf` falls back to the first brand for older profiles; `setBrands` keeps it valid and first). The phone sets it when you pick the main camera; the computer marks one as main in setup and Settings › Sessions.
 - [ ] Event types: the phone edits Shooty's own (same id), the computer only duplicates them; the computer's editor drops a usual place's radius on save; the phone has 4 fixed folder templates; radius step 50 vs 25; the phone's Share text can't be imported on the computer (paste).
 - [ ] Session defaults written twice (`apps/mobile/src/presets.ts` `DEFAULTS` and `apps/desktop/src/main/settings.ts` `DEFAULT_SESSION`): move to core. Same for file name cleaning (`store.ts`, desktop `index.ts`, core `sanitizeSegment`).
-- [ ] Profile from the other device: the phone asks "Combine / Use this one instead", the computer always combines; a report carrying a profile is only read through Sync › Open file, not when it's added in Setup. Add `profile` to the report schema (today the phone adds it and the computer reads it ad hoc).
+- [x] Profile from the other device: the computer now asks "Combine with mine / Use this one instead / Cancel" too (after a webcam scan or a file), and when a phone report carrying a profile is added in Setup (once per report). `profile` is an optional field of the report schema (kept loose, read with `parseProfile`; a bad one never fails the report).
 - [ ] Animations Full / Reduced exists only on the computer; the phone follows the system setting, and only for the character.
 - [ ] Phone formats dates, numbers and coordinates by hand (`"ro-RO"` / `toFixed(4)`): use core's `INTL_TAG` and move `formatPosition` to core.
-- [ ] The computer can add team members with no name; they reach the phone as blank rows.
+- [x] The computer can add team members with no name; they reach the phone as blank rows. A new member is saved only with a name, an emptied one is removed, and both apps ignore blank members from older profiles (core `teamMembers`).
 - [ ] Hardcoded phone strings: REC / PAUSE (`Session.tsx`), Live Activity / ON (`Home.tsx`), ON / OFF (`PresetEditor.tsx`), RO / EN / AUTO (`Home.tsx`), Română / English (`Setup.tsx`, use `LOCALE_NAMES`).
 - [ ] Same thing, different words: Member vs team members; "Sync" vs "Sync with the other device"; "Sync a camera" vs "Fix the time"; "Locations noted" vs "points"; "Your main camera / Also in your bag" vs "What you shoot with / My cameras". The phone reuses `desktop.*` keys: move shared ones to `common.*`.
 

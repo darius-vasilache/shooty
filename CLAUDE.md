@@ -45,7 +45,7 @@ The phone app uses core's **build** at runtime (`pnpm --filter @shooty/core buil
   decorative gradients, square corners. Spacing scale 4/8/12/16/24/32/48 (`--space-1..7`); section
   actions stacked vertically so they don't move between languages. Follow the Vercel Web
   Interface Guidelines. Never use native `<select>`.
-- Phone look: dresses like the **main camera** (first brand in the profile): Canon, Sony, Nikon,
+- Phone look: dresses like the **main camera** (`mainBrandOf(profile)`: the profile's `mainBrand`, else the first brand): Canon, Sony, Nikon,
   Fujifilm, Panasonic each have their own menu structure, but **tabs are always at the bottom and
   the main action fixed above them** (the owner asked for that consistency). Our own drawings only:
   no makers' logos, artwork or fonts. See `docs/PHONE-LOOKS.md`.
