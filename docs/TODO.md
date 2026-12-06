@@ -85,7 +85,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 Planned in four batches, smallest first. Each batch ships on its own and gets its own end-to-end check.
 
 **Batch 1: bugs and wording (small)**
-- [x] **Black window after adding a place without a position.** An empty place sorts last with its time set to "infinity", and formatting that time throws, which takes the whole review down. Fix the empty place (no time range, "No files yet") and add an error screen, so a render error shows a message and "Back to review" instead of a black window.
+- [x] **Black window after adding a place without a position.** An empty place sorts last with its time set to "infinity", and formatting that time throws, which takes the whole review down. Fix the empty place (no time range, "No files yet") and add an error screen, so a render error shows a message with "Try again" and "Back to start" instead of a black window.
 - [x] **Typing coordinates jumps the cursor to "Name".** The dialog puts focus on its first field each time it re-renders (its close handler is new on every render). Focus only when it opens.
 - [x] **Shortcuts follow the platform:** Ctrl and Shift on Windows and Linux, ⌘ and ⇧ on macOS. Never show Mac symbols on Windows. Same for the context menu and tooltips.
 - [x] The selection hint at the bottom is cut off: shorten it and let it wrap or hide on narrow windows.
@@ -143,10 +143,10 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] **Photo viewer:** open any photo full screen; ‹ › and arrow keys, Esc to close, filmstrip, EXIF line (camera, lens, aperture, shutter, ISO, time, shooter), "Move to another place ›".
 - [x] Clips are not played. Hovering a clip scrubs through 10 frames with timecode (made on first hover, kept in the preview cache, log clips shown in Rec.709).
 - [ ] **Cameras** section (named "Clocks" for a while; see feedback below):
-  - filled from metadata (model, serial, shooter, file count);
+  - [x] filled from metadata (model, serial, shooter, file count);
   - [x] friendly model names (ILCE-7M4 → α7 IV, FX3, RX100 VII; Nikon Z 6_2 → Z6 II; "NIKON CORPORATION" → Nikon);
-  - "Fix time ›" on unsynced cameras: type an offset, or pick a photo whose real time you know;
-  - collapses to one line when every camera is synced.
+  - [x] "Fix time ›" on unsynced cameras: type an offset, or pick a photo whose real time you know;
+  - [ ] collapses to one line when every camera is synced.
 
 ## Selection and marks
 
@@ -158,10 +158,10 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 
 ## Previews and cache
 
-- [ ] Photos: use the JPEG preview embedded in RAW files, never decode RAW.
-- [x] Videos: ffmpeg bundled (ffmpeg-static, GPL-3 build, unpacked from the asar). One cover frame a tenth into the clip, taken by seeking. *Still to do:* the ~10-frame filmstrip for hover scrubbing.
+- [x] Photos: use the JPEG preview embedded in RAW files (ThumbnailImage / PreviewImage / JpgFromRaw), never decode RAW.
+- [x] Videos: ffmpeg bundled (ffmpeg-static, GPL-3 build, unpacked from the asar). One cover frame a tenth into the clip, taken by seeking; a 10-frame filmstrip for hover scrubbing (see Review screen).
 - [x] Log footage: Canon Log 3 and Apple Log are recognised (10-bit, not HLG/PQ, from Canon or Apple: those bodies only record 10-bit in log or HDR) and tiles show a Rec.709 preview from the published curves, plus a saturation lift instead of a gamut matrix. Files are never changed. *Still to do:* test with the owner's real Canon Log 3 and Apple Log clips; the log / 709 split on hover.
-- [ ] Generate previews in the background, visible tiles first, with progress ("Previews 1.252 / 2.911").
+- [x] Generate previews in the background, visible tiles first, with progress ("Previews 1.252 / 2.911").
 - [ ] Keep the cache small: ~320 px WebP thumbnails (~15 KB each), one sprite per clip.
 - [x] **Settings › Previews:**
   - cache location (default: app data folder; can move to another drive);
@@ -185,7 +185,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Opens from the gear in the title bar; slides in from the right; Esc closes it.
 - [x] General: language (Auto / English / Română), animations (Full / Reduced).
 - [x] Defaults for new sessions: radius, dwell, transit, folder layout, write GPS.
-- [ ] Privacy: anonymous statistics, off by default. Hide it until the statistics backend exists.
+- [ ] Privacy: anonymous statistics, off by default. Hidden for now (strings in core, no UI) until the statistics backend exists.
 - [x] About: version, GPL-3.0, link to Releases, Made in Romania.
 
 ## Event types
@@ -194,7 +194,7 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Editor: name, description, usual places (with or without coordinates / a map link), radius, dwell, between places, folder layout (live example), write GPS.
 - [x] First screen: "Event type" (default none = your Settings). The session takes its name, usual places (with a position they catch files; without, they wait in the review), grouping and folder layout; a phone report's own event still wins. Kept in the project, so reopening keeps it.
 - [ ] Icon and alone / team in the editor; file names per event type.
-- [ ] Same editor in the phone app.
+- [x] Same editor in the phone app (`apps/mobile/src/screens/PresetEditor.tsx`). Syncing event types between the two is still to do (see "Next for the phone").
 - [ ] PC → phone, offline: "Send to phone" shows a QR code with the preset; the phone scans it. Phone → PC: a report already carries its event; offer "Save as event type".
 
 ## Feedback from the first real test (Canon EOS R, 132 photos, Windows)
@@ -211,17 +211,17 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] **Settings › Folders and file names:** custom folder structure built from tokens (`{date}`, `{seq}`, `{place}`, `{operator}`, `{camera}`, `{event}`), and optional file renaming (e.g. `{date}_{place}_{seq:4}`), with a live example. Renaming is recorded in the undo journal.
 - [x] **Previews settings (cache location, size, limit, clear)** are only in the mockup so far; build them (see "Previews and cache").
 - [x] **Pause / resume** preview generation, with progress, so a slow laptop isn't busy while you work.
-- [ ] **My cameras (optional):** a list in Settings of the user's bodies, read from files they've imported (model + serial), each with a nickname and owner ("Canon R6 · Mihai"). It's not needed for grouping (metadata already says which camera), but it:
+- [x] **My cameras (optional):** (built: setup step and Settings › Sessions › My cameras) a list in Settings of the user's bodies, read from files they've imported (model + serial), each with a nickname and owner ("Canon R6 · Mihai"). It's not needed for grouping (metadata already says which camera), but it:
   - tells two identical bodies apart even when a file has no serial;
   - shows friendly names everywhere;
   - lets the phone app show the right sync tips for that brand (Canon, Sony, Nikon menus differ).
   Asking "what brand do you shoot?" up front isn't needed; offer it after the first import.
 
-## Choosing places (decided, not built)
+## Choosing places
 
 A place is stored as name + latitude + longitude + radius. An address is only an optional label, never required: coordinates are what grouping uses.
 
-- [ ] **Phone, on site:** "This place" saves the current GPS fix. The main way; works offline.
+- [x] **Phone, on site:** "This place" saves the current GPS fix. The main way; works offline.
 - [x] **Add a place during review:** name, plus coordinates or a pasted Google Maps / Apple Maps / OpenStreetMap link (read offline), radius; or no position at all, to send files to by hand. Remove a place: its files go to To check.
 - [x] **Drop a pin** on an offline map (desktop): "Pick on the map" in the place dialog (and in Location › Set manually). Click or drag the pin; the red circle is the radius.
   - Built in: a 1.6 MB world map from Natural Earth (land, borders, cities) plus Noto Sans label glyphs (OFL), served from disk over `shooty-map://`.
@@ -272,9 +272,9 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 
 ## Later
 
-- [ ] Mobile app (React Native + Expo + Reanimated + Skia), same design language.
+- [x] Mobile app (React Native + Expo), same design language: see "iPhone app" below. Reanimated / Skia not used so far.
 - [ ] Framer landing page and web docs.
-- [ ] Editor plugins: DaVinci Resolve, Premiere Pro, Lightroom Classic.
+- [x] Editor plugins: DaVinci Resolve script, Lightroom Classic plugin, Premiere Pro XML (`plugins/`, `main/editors.ts`). Not yet tried in the real programs: see "To verify by the owner".
 - [x] Offline place names so places aren't "Place 1": the nearest named venue (church, restaurant, park, hotel…) from the downloaded region, else the neighbourhood or town, else the nearest town on the world map. The user's own name always wins.
 - [ ] Code signing: Apple Developer ID; SignPath (free for open source) on Windows.
 
@@ -290,7 +290,7 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Settings › Performance: hardware acceleration on / off, applied after a restart ("Restart now").
 - [x] Settings › Updates: check on demand, and automatically at startup (on by default, can be turned off). Windows downloads and installs itself (electron-updater, from GitHub Releases); macOS opens the download page until the app is signed with a Developer ID. A quiet notice appears when a version is ready.
 - [x] Installer in the app's look: Windows sidebar and header artwork, a disk image background on macOS; one Windows installer for x64 and ARM.
-- [ ] Test the Windows update end to end with two real releases (e.g. v0.1.0-alpha.1 → alpha.2).
+- [ ] Test the Windows update end to end with two real releases (see "To verify by the owner": alpha.3 → alpha.4).
 - [ ] macOS: Developer ID + notarization, then a `zip` target so the Mac app updates itself too.
 
 ## First-start setup and sync (same on phone and computer)
@@ -299,7 +299,7 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] The Shooty profile in `core` (zod schema, per-field timestamps, items with removal markers, order-free merge, QR text / file), shared with the phone app.
 - [x] Sync without account or server: show a QR, read one with the webcam, save / open a `.shooty-profile` file, paste the code; profile from a phone report too.
 - [x] The profile is used: new sessions start with you and the team; saved places catch files (and name the place); camera nicknames show in the review.
-- [ ] Phone app: the same steps and the same "Sync with the other device" (scan the computer's QR, show its own); put the profile in reports.
+- [x] Phone app: the same steps and the same "Sync with the other device" (scan the computer's QR, show its own); put the profile in reports.
 - [x] Settings › Sessions: "My places" (rename, add, remove) and "My cameras" (nickname, owner from the team, read a card, remove), the same lists as in the setup; removals travel with Sync. "Set its position…" moves a saved place (coordinates, map link or pin).
 
 ## iPhone app (prototype, `apps/mobile`)
@@ -368,15 +368,14 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 | Clock sync | shows the QR | reads it from photos |
 | Reports | makes them | reads them |
 
-- [ ] Event type editor; places list from the profile; camera sync by reading the camera's screen (OCR); in / out, good / bad.
+- [ ] In / out, good / bad logs during a session.
 - [ ] Recording state across app restarts tested on a device; battery use over a whole wedding day.
-- [ ] Android.
-- [ ] App icon and splash in the phone's sizes; App Store Connect record; first TestFlight build.
+- [ ] App Store Connect record; first TestFlight build (icon and splash are in `app.json`).
 
 ## Your character
 
 - [x] A pixel photographer on the first screen (24 × 30 grid, drawn in code): breathes, blinks, takes a picture now and then (flash, red light), hops and shoots on click; says what comes next. Still with reduced motion.
 - [x] Settings › General › Your character: skin, hair (5 styles, 7 colours), top, trousers, camera (photo / cinema / phone), extra (cap, beanie, glasses, headphones), "Surprise me". A short code (`s1h0c1t0p0k0x0`) carries it.
-- [ ] Phone app: the same character from that code (or in the sync QR), so both show the same person.
-- [x] Animated by a state machine (renderer/src/buddy.ts): a mode from the app (idle on the first screen, working while files are read or moved, happy when done) sets the base loop (breathe / walk); one-offs play on top, at random (blink, look around, take a picture, wave, nod, cheer) or on events (hover: wave; click: hop and take a picture; greet on the welcome screen). Left alone for a minute it falls asleep ("z"s) and wakes with a yawn. Every pose is drawn from the character's options, so any look animates the same way.
+- [x] Phone app: the same character from that code (`apps/mobile/src/Character.tsx`, core's `drawAvatar` / `createBuddy`), carried in the profile sync.
+- [x] Animated by a state machine (`packages/core/src/buddy.ts`): a mode from the app (idle on the first screen, working while files are read or moved, happy when done) sets the base loop (breathe / walk); one-offs play on top, at random (blink, look around, take a picture, wave, nod, cheer) or on events (hover: wave; click: hop and take a picture; greet on the welcome screen). Left alone for a minute it falls asleep ("z"s) and wakes with a yawn. Every pose is drawn from the character's options, so any look animates the same way.
 - [ ] More: a shrug on errors, looking at the pointer, walking across while moving files.

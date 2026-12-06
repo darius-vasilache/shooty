@@ -71,5 +71,7 @@ The phone app uses core's **build** at runtime (`pnpm --filter @shooty/core buil
   `@expo/ui/swift-ui` components. They need a real build (not Expo Go) and an **App Group**
   (`group.app.shooty.mobile`), which a free Apple ID can't sign.
 - This cloud session's proxy refused **tag pushes**: the owner pushes release tags himself.
-- Branch for this work: `claude/happy-wozniak-hlkf00`. Add-on branches: `plugin/resolve`,
+- Branches: each cloud session works on its own `claude/…` branch, started from the newest one
+  (`claude/happy-wozniak-hlkf00`, then `claude/modest-hopper-wtn67g`). `main` only has PR #1 and is
+  far behind: merge only when the owner asks. Add-on branches: `plugin/resolve`,
   `plugin/lightroom`. No PRs unless asked.

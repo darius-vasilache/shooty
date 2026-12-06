@@ -141,7 +141,7 @@ You draw the rest pose only. The app:
 
 - **breathing**: moves everything above the legs down 1 px;
 - **jumping**: moves everything up 1–3 px and shrinks the shadow;
-- **animations** pick parts: walking alternates `legs-stepL` / `legs-stand` / `legs-stepR` with `arms-low` and `eyes-down`; a photo goes `arms-raise` + `camera-*-eye`, then `flash-eye` for an instant; and so on (see `apps/desktop/src/renderer/src/buddy.ts`).
+- **animations** pick parts: walking alternates `legs-stepL` / `legs-stand` / `legs-stepR` with `arms-low` and `eyes-down`; a photo goes `arms-raise` + `camera-*-eye`, then `flash-eye` for an instant; and so on (see `packages/core/src/buddy.ts`).
 
 ## In Illustrator
 
@@ -153,4 +153,4 @@ You draw the rest pose only. The app:
 
 ## Adding a new style
 
-A new hair style, accessory or camera needs one more PNG **and** a line in code: its name in `HAIR_STYLES`, `ACCESSORIES` or `CAMERAS` (`apps/desktop/src/renderer/src/avatar.ts`) and in the profile's list (`packages/core/src/profile.ts`), plus its label in the two language files. Add new ones at the **end** of a list: the phone code (`s1h0c1t0p0k0x0`) stores positions in these lists.
+A new hair style, accessory or camera needs one more PNG **and** a line in code: its name in `HAIR_STYLES`, `ACCESSORIES` or `CAMERAS` (`packages/core/src/avatar.ts`) and in the profile's list (`packages/core/src/profile.ts`), plus its label in the two language files. Add new ones at the **end** of a list: the phone code (`s1h0c1t0p0k0x0`) stores positions in these lists.

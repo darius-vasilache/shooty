@@ -46,8 +46,8 @@ Built and working (CI green):
 
 ## Phone app (`apps/mobile`): prototype, moving fast
 - Expo SDK 58, one code base for iPhone and Android. Screens: Setup (same steps as desktop),
-  Home (menu: Shoot / Places / Cameras / Sync / Reports / You), Session (live view + four big
-  buttons), Clock (live QR `shooty:v1:<session>:<ms>` refreshed 5×/s), Report (share sheet), Sync
+  Home (menu: Shoot / Places / Sync / Reports / You; Cameras and the character live under You),
+  Session (live view + four big buttons; the record button: tap pauses / resumes, hold 1.4 s stops), Clock (live QR `shooty:v1:<session>:<ms>` refreshed 5×/s), Report (share sheet), Sync
   (QR both ways), Preset editor, Place capture (live GPS precision).
 - **Looks like the main camera** (`src/brand/`): `themes.ts` (colours, fonts), `Menu.tsx` (one
   frame: brand header, scrolling list, fixed action, bottom tab bar; brand rows/cursor/help),
@@ -101,7 +101,8 @@ docs/TODO.md › "Next for the phone", with a phone-vs-computer feature table.
    `apps/desktop/src/shared/links.ts` is empty until he gives it).
 
 ## How this was worked on
-One long session, many small commits on `claude/happy-wozniak-hlkf00`, each verified with
+One long session, many small commits on `claude/happy-wozniak-hlkf00` (continued on
+`claude/modest-hopper-wtn67g`), each verified with
 typecheck + tests + (where possible) driving the real app (Electron under xvfb with Playwright, the
 phone app as a web export in an emulated iPhone). Screenshots were shown to the owner before
 saying something was done. Keep doing that: build, look, then claim.
