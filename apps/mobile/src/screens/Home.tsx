@@ -1,4 +1,4 @@
-import { CAMERA_BRANDS, live, removeItem, setProfile, upsertItem, type EventPreset, type ProfilePlace, type ShootyProfile } from "@shooty/core";
+import { CAMERA_BRANDS, live, mainBrandOf, removeItem, setBrands, setProfile, upsertItem, type EventPreset, type ProfilePlace, type ShootyProfile } from "@shooty/core";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { Menu, MenuNote } from "../brand/Menu";
@@ -57,7 +57,7 @@ export function Home({
   const chosen = presets.find((p) => p.id === picked) ?? presets[0]!;
   const fmt = new Intl.DateTimeFormat(locale === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const brands = profile.brands ?? [];
-  const main = brands[0];
+  const main = mainBrandOf(profile);
   const places = live(profile.places);
   const cameras = live(profile.cameras);
   const note = (key: string, text: string): Item => ({ kind: "node", key, rows: 2, node: <MenuNote>{text}</MenuNote> });
@@ -179,7 +179,7 @@ export function Home({
               help: b in THEMES ? t("phone.cameras.mainHint") : t("phone.cameras.noOwnLook"),
               selected: b === main,
               choice: true,
-              onPress: () => onChange(setProfile(profile, { brands: [b, ...brands.filter((x) => x !== b)] })),
+              onPress: () => onChange(setBrands(profile, brands, b)),
             })),
             ...cameras.map<Item>((c) => ({ kind: "row", key: c.id, label: c.nickname || c.label, value: c.owner, help: c.label })),
             (() => {

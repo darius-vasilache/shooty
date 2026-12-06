@@ -1,4 +1,4 @@
-import { decodeAvatar, DEFAULT_AVATAR, decodeProfile, encodeProfile, live, mergeProfiles, type ShootyProfile } from "@shooty/core";
+import { decodeAvatar, DEFAULT_AVATAR, decodeProfile, encodeProfile, live, mergeProfiles, teamMembers, type ShootyProfile } from "@shooty/core";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -58,9 +58,9 @@ export function Sync({ profile, onMerged, onClose }: { profile: ShootyProfile; o
   const avatar = (found?.avatar && decodeAvatar(found.avatar)) || DEFAULT_AVATAR;
   const counts = found
     ? [
-        t("phone.sync.foundTeam", { count: live(found.team).length }),
-        t("phone.report.places", { count: live(found.places).length }),
-        t("phone.sync.foundCameras", { count: live(found.cameras).length }),
+        t("sync.foundTeam", { count: teamMembers(found).length }),
+        t("sync.foundPlaces", { count: live(found.places).length }),
+        t("sync.foundCameras", { count: live(found.cameras).length }),
       ].join(" · ")
     : "";
 
@@ -112,7 +112,7 @@ export function Sync({ profile, onMerged, onClose }: { profile: ShootyProfile; o
       </View>
 
       {/* What was found, and what to do with it. */}
-      <Sheet open={!!found} onClose={() => ((busy.current = false), setFound(null))} title={t("phone.sync.found")}>
+      <Sheet open={!!found} onClose={() => ((busy.current = false), setFound(null))} title={t("sync.found")}>
         <View style={styles.who}>
           <Character avatar={avatar} scale={4} label={t("buddy.label")} />
           <View style={styles.flex}>
@@ -122,8 +122,8 @@ export function Sync({ profile, onMerged, onClose }: { profile: ShootyProfile; o
         </View>
         <MenuNote>{t("phone.sync.useThisHint")}</MenuNote>
         <SheetActions>
-          <SheetButton primary onPress={() => found && done("merged", mergeProfiles(profile, found))} label={t("phone.sync.combine")} />
-          <SheetButton onPress={() => found && done("replaced", found)} label={t("phone.sync.useThis")} />
+          <SheetButton primary onPress={() => found && done("merged", mergeProfiles(profile, found))} label={t("sync.combine")} />
+          <SheetButton onPress={() => found && done("replaced", found)} label={t("sync.useThis")} />
           <SheetButton onPress={() => ((busy.current = false), setFound(null))} label={t("phone.capture.cancel")} />
         </SheetActions>
       </Sheet>

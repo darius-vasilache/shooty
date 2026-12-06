@@ -1,4 +1,4 @@
-import type { ShootyProfile } from "@shooty/core";
+import { mainBrandOf, type ShootyProfile } from "@shooty/core";
 
 /**
  * The phone dresses like the camera you shoot with: menus, colours, type and the live view of a
@@ -125,8 +125,8 @@ export const THEMES: Record<BrandId, BrandTheme> = {
   },
 };
 
-/** The main camera is the first brand in the profile. */
-export function themeFor(profile: Pick<ShootyProfile, "brands">): BrandTheme {
-  const main = profile.brands?.[0];
+/** Dresses like the main camera (marked in the profile; older profiles: the first brand). */
+export function themeFor(profile: Pick<ShootyProfile, "brands" | "mainBrand">): BrandTheme {
+  const main = mainBrandOf(profile);
   return main && main in THEMES ? THEMES[main as BrandId] : THEMES.shooty;
 }

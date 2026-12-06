@@ -1,4 +1,4 @@
-import { CAMERA_BRANDS, decodeAvatar, DEFAULT_AVATAR, EDITORS, live, removeItem, setProfile, upsertItem, type ProfileMember, type ProfilePlace, type ShootyProfile, NAME_MAX } from "@shooty/core";
+import { CAMERA_BRANDS, decodeAvatar, DEFAULT_AVATAR, EDITORS, live, mainBrandOf, removeItem, setBrands, setProfile, teamMembers, upsertItem, type ProfileMember, type ProfilePlace, type ShootyProfile, NAME_MAX } from "@shooty/core";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { MenuButton, MenuNote, MenuRow } from "../brand/Menu";
@@ -28,8 +28,8 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
   const go = (d: number) => setStep(STEPS[Math.min(STEPS.length - 1, Math.max(0, index + d))]!);
   const avatar = (profile.avatar && decodeAvatar(profile.avatar)) || DEFAULT_AVATAR;
   const brands = profile.brands ?? [];
-  const main = brands[0];
-  const members = live(profile.team);
+  const main = mainBrandOf(profile);
+  const members = teamMembers(profile);
   const places = live(profile.places);
   const title = (text: string) => <Text style={[styles.title, { color: c.fg, fontFamily: theme.font.display }]}>{cased(theme, text)}</Text>;
   const input = { color: c.fg, borderBottomColor: c.accent, fontFamily: theme.font.menu };
@@ -107,7 +107,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
                 choice
                 picked={main === b}
                 selected={main === b}
-                onPress={() => onChange(setProfile(profile, { brands: [b, ...brands.filter((x) => x !== b)] }))}
+                onPress={() => onChange(setBrands(profile, brands, b))}
               />
             ))}
             {main && (
@@ -121,7 +121,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
                         key={b}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: on }}
-                        onPress={() => onChange(setProfile(profile, { brands: on ? brands.filter((x) => x !== b) : [...brands, b] }))}
+                        onPress={() => onChange(setBrands(profile, on ? brands.filter((x) => x !== b) : [...brands, b]))}
                         style={[styles.chip, { color: on ? c.onAccent : c.fg2, backgroundColor: on ? c.accent : c.panel, borderRadius: theme.radius, fontFamily: theme.font.menu }]}
                       >
                         {t(`brand.${b}`)}
