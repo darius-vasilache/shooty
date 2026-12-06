@@ -1,4 +1,19 @@
-import { builtInPresets, isValidTemplate, parseCoordinates, renderPathTemplate, TEMPLATE_TOKENS, type EventPreset } from "@shooty/core";
+import {
+  allEventTypes,
+  dropEventType,
+  hasOwnVersion,
+  isValidTemplate,
+  parseCoordinates,
+  parsePresetText,
+  PRESET_DWELL_MINUTES,
+  PRESET_RADIUS,
+  renderPathTemplate,
+  saveEventType,
+  TEMPLATE_TOKENS,
+  userEventTypes,
+  type EventPreset,
+  type ShootyProfile,
+} from "@shooty/core";
 import { useState } from "react";
 import type { AppSettings } from "../../../shared/types";
 import { useI18n } from "../i18n";
@@ -8,19 +23,30 @@ import { SAMPLE, TemplateField } from "./SessionDefaults";
 const newId = () => `custom-${crypto.randomUUID().slice(0, 8)}`;
 
 /**
- * Settings › Sessions › Event types: Shooty's own (copy them to change them) and the user's,
- * each with its usual places, grouping and folder layout. Picked on the first screen; shared
- * as `.shooty-preset` files.
+ * Settings › Sessions › Event types: Shooty's own and the user's, each with its usual places,
+ * grouping and folder layout. As on the phone, Shooty's own can be edited (the change keeps its id
+ * and replaces it) and put back. They live in the profile, so Sync carries them to the phone.
+ * Picked on the first screen; shared as `.shooty-preset` files or the phone's Share text.
  */
-export function EventTypes({ stored, onChange }: { stored: AppSettings | null; onChange(eventTypes: EventPreset[]): void }) {
+export function EventTypes({ stored, onChange }: { stored: AppSettings | null; onChange(profile: ShootyProfile): void }) {
   const { t, locale } = useI18n();
   const [editing, setEditing] = useState<EventPreset | null>(null);
+  const [pasting, setPasting] = useState(false);
   const [error, setError] = useState("");
   if (!stored) return null;
-  const mine = stored.eventTypes;
-  const all = [...builtInPresets(locale), ...mine];
-  const save = (preset: EventPreset) => onChange(mine.some((e) => e.id === preset.id) ? mine.map((e) => (e.id === preset.id ? preset : e)) : [...mine, preset]);
+  const profile = stored.profile;
+  const all = allEventTypes(locale, userEventTypes(profile));
+  const save = (preset: EventPreset) => onChange({ ...profile, eventTypes: saveEventType(profile.eventTypes, preset) });
+  // Deletes the user's own type, or puts one of Shooty's back as it shipped.
+  const drop = (id: string) => onChange({ ...profile, eventTypes: dropEventType(profile.eventTypes, id) });
+  // Ids are only unique on the device that made them: one already here gets a new one.
+  const add = (preset: EventPreset) => save(all.some((e) => e.id === preset.id) ? { ...preset, id: newId() } : preset);
   const copy = (preset: EventPreset): EventPreset => ({ ...preset, id: newId(), name: t("eventTypes.copyOf", { name: preset.name }), builtIn: false });
+  const changed = (e: EventPreset) => e.builtIn && hasOwnVersion(profile, e.id);
+  const meta = (e: EventPreset) =>
+    [e.builtIn ? t("eventTypes.builtIn") : "", changed(e) ? t("eventTypes.changed") : "", e.places.length ? t("eventTypes.places", { count: e.places.length }) : "", e.output.template ?? ""]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <section className="event-types">
@@ -31,15 +57,14 @@ export function EventTypes({ stored, onChange }: { stored: AppSettings | null; o
           <li key={e.id}>
             <div className="event-type-text">
               <span>{e.name}</span>
-              <span className="meta num">
-                {[e.builtIn ? t("eventTypes.builtIn") : "", e.places.length ? t("eventTypes.places", { count: e.places.length }) : "", e.output.template ?? ""].filter(Boolean).join(" · ")}
-              </span>
+              <span className="meta num">{meta(e)}</span>
             </div>
             <div className="row-actions">
-              {!e.builtIn && <TextAction onClick={() => setEditing(e)}>{t("eventTypes.edit")}</TextAction>}
+              <TextAction onClick={() => setEditing(e)}>{t("eventTypes.edit")}</TextAction>
               <TextAction onClick={() => setEditing(copy(e))}>{t("eventTypes.duplicate")}</TextAction>
               <TextAction onClick={() => void window.shooty.exportEventType(e)}>{t("eventTypes.export")}</TextAction>
-              {!e.builtIn && <TextAction onClick={() => onChange(mine.filter((x) => x.id !== e.id))}>{t("eventTypes.delete")}</TextAction>}
+              {changed(e) && <TextAction onClick={() => drop(e.id)}>{t("eventTypes.putBack")}</TextAction>}
+              {!e.builtIn && <TextAction onClick={() => drop(e.id)}>{t("eventTypes.delete")}</TextAction>}
             </div>
           </li>
         ))}
@@ -57,9 +82,7 @@ export function EventTypes({ stored, onChange }: { stored: AppSettings | null; o
             setError("");
             try {
               const preset = await window.shooty.importEventType();
-              if (!preset) return;
-              // Ids are only unique on the device that made them.
-              save(all.some((e) => e.id === preset.id) ? { ...preset, id: newId() } : preset);
+              if (preset) add(preset);
             } catch {
               setError(t("eventTypes.importFailed"));
             }
@@ -67,11 +90,21 @@ export function EventTypes({ stored, onChange }: { stored: AppSettings | null; o
         >
           {t("eventTypes.import")} ›
         </TextAction>
+        <TextAction onClick={() => setPasting(true)}>{t("eventTypes.paste")} ›</TextAction>
       </div>
       {error && (
         <p className="meta bad" role="alert">
           {error}
         </p>
+      )}
+      {pasting && (
+        <PastePreset
+          onClose={() => setPasting(false)}
+          onAdd={(p) => {
+            add(p);
+            setPasting(false);
+          }}
+        />
       )}
       {editing && (
         <EventTypeEditor
@@ -88,16 +121,76 @@ export function EventTypes({ stored, onChange }: { stored: AppSettings | null; o
   );
 }
 
+/** The phone's Share text (or a .shooty-preset file's text) pasted in, read by core. */
+function PastePreset({ onClose, onAdd }: { onClose(): void; onAdd(p: EventPreset): void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState("");
+  const [failed, setFailed] = useState(false);
+  const submit = () => {
+    try {
+      onAdd(parsePresetText(text));
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <Modal open onClose={onClose} labelledBy="paste-preset-title" className="paste-preset">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <h2 id="paste-preset-title" className="display">
+          {t("eventTypes.paste")}
+        </h2>
+        <p className="meta">{t("eventTypes.pasteHint")}</p>
+        <label className="field">
+          <span className="field-head">{t("eventTypes.pasteLabel")}</span>
+          <textarea
+            className="text-input mono preset-paste"
+            rows={6}
+            autoComplete="off"
+            spellCheck={false}
+            data-autofocus
+            value={text}
+            aria-invalid={failed}
+            onChange={(e) => {
+              setText(e.target.value);
+              setFailed(false);
+            }}
+          />
+        </label>
+        {failed && (
+          <p className="meta bad" role="alert">
+            {t("eventTypes.pasteFailed")}
+          </p>
+        )}
+        <div className="modal-actions">
+          <TextAction onClick={onClose}>{t("desktop.cancel")}</TextAction>
+          <Button variant="primary" type="submit" disabled={!text.trim()}>
+            {t("eventTypes.pasteAdd")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 interface DraftPlace {
   name: string;
   where: string;
+  /** Not edited here, but kept: a radius set elsewhere (a shared file) must survive a save. */
+  radiusMeters?: number;
 }
 
 function EventTypeEditor({ preset, defaults, onClose, onSave }: { preset: EventPreset; defaults: AppSettings["defaults"]; onClose(): void; onSave(p: EventPreset): void }) {
   const { t, intlLocale } = useI18n();
   const [name, setName] = useState(preset.name);
   const [description, setDescription] = useState(preset.description);
-  const [places, setPlaces] = useState<DraftPlace[]>(() => preset.places.map((p) => ({ name: p.name, where: p.lat !== undefined && p.lon !== undefined ? `${p.lat}, ${p.lon}` : "" })));
+  const [places, setPlaces] = useState<DraftPlace[]>(() =>
+    preset.places.map((p) => ({ name: p.name, where: p.lat !== undefined && p.lon !== undefined ? `${p.lat}, ${p.lon}` : "", radiusMeters: p.radiusMeters })),
+  );
   const [radius, setRadius] = useState(preset.settings.radiusMeters ?? defaults.radiusMeters);
   const [dwell, setDwell] = useState(Math.round((preset.settings.minDwellMs ?? defaults.minDwellMs) / 60_000));
   const [transit, setTransit] = useState(preset.settings.transit ?? defaults.transit);
@@ -119,7 +212,7 @@ function EventTypeEditor({ preset, defaults, onClose, onSave }: { preset: EventP
       description: description.trim(),
       places: named.map((p) => {
         const at = parseCoordinates(p.where);
-        return { name: p.name.trim(), ...(at ? { lat: at.lat, lon: at.lon } : {}) };
+        return { name: p.name.trim(), ...(at ? { lat: at.lat, lon: at.lon } : {}), ...(p.radiusMeters !== undefined ? { radiusMeters: p.radiusMeters } : {}) };
       }),
       settings: { ...preset.settings, radiusMeters: radius, minDwellMs: dwell * 60_000, transit },
       output: { ...preset.output, template, writeGps, mode: preset.output.mode ?? "folders" },
@@ -140,11 +233,11 @@ function EventTypeEditor({ preset, defaults, onClose, onSave }: { preset: EventP
         </h2>
         <label className="field">
           <span className="field-head">{t("eventTypes.name")}</span>
-          <input className="text-input" autoComplete="off" spellCheck={false} value={name} data-autofocus placeholder={t("eventTypes.namePlaceholder")} onChange={(e) => setName(e.target.value)} />
+          <input className="text-input" autoComplete="off" spellCheck={false} value={name} maxLength={200} data-autofocus placeholder={t("eventTypes.namePlaceholder")} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
           <span className="field-head">{t("eventTypes.description")}</span>
-          <input className="text-input" autoComplete="off" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <input className="text-input" autoComplete="off" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
 
         <div className="field">
@@ -178,14 +271,32 @@ function EventTypeEditor({ preset, defaults, onClose, onSave }: { preset: EventP
             <span>{t("desktop.options.radius")}</span>
             <span className="value num">{fmt.format(radius)} m</span>
           </div>
-          <Slider label={t("desktop.options.radius")} min={50} max={1000} step={25} value={radius} minLabel="50 m" maxLabel="1 km" onChange={setRadius} />
+          <Slider
+            label={t("desktop.options.radius")}
+            min={PRESET_RADIUS.min}
+            max={PRESET_RADIUS.max}
+            step={PRESET_RADIUS.step}
+            value={radius}
+            minLabel={`${fmt.format(PRESET_RADIUS.min)} m`}
+            maxLabel="1 km"
+            onChange={setRadius}
+          />
         </div>
         <div className="field">
           <div className="field-head">
             <span>{t("desktop.options.dwell")}</span>
             <span className="value num">{fmt.format(dwell)} min</span>
           </div>
-          <Slider label={t("desktop.options.dwell")} min={1} max={30} step={1} value={dwell} minLabel="1 min" maxLabel="30 min" onChange={setDwell} />
+          <Slider
+            label={t("desktop.options.dwell")}
+            min={PRESET_DWELL_MINUTES.min}
+            max={PRESET_DWELL_MINUTES.max}
+            step={PRESET_DWELL_MINUTES.step}
+            value={dwell}
+            minLabel={`${PRESET_DWELL_MINUTES.min} min`}
+            maxLabel={`${PRESET_DWELL_MINUTES.max} min`}
+            onChange={setDwell}
+          />
         </div>
         <div className="srow">
           <span>{t("desktop.options.transit")}</span>

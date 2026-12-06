@@ -1,4 +1,4 @@
-import { builtInPresets, teamMembers, type EventPreset, type Report } from "@shooty/core";
+import { allEventTypes, live, teamMembers, userEventTypes, type EventPreset, type Report } from "@shooty/core";
 import { useEffect, useRef, useState } from "react";
 import type { ApplyRequest, ApplyResult, Progress, Project, ReviewSnapshot, ScanResult, SessionDefaults, UndoResult, AvatarOptions, AppSettings } from "../../shared/types";
 import { Crash } from "./components/Crash";
@@ -234,7 +234,7 @@ export function App() {
             onAnalyze={() => void analyze()}
             onOpenProject={(id) => void openProject(id)}
             avatar={avatar}
-            eventTypes={[...builtInPresets(locale), ...(appSettings.eventTypes ?? [])]}
+            eventTypes={allEventTypes(locale, userEventTypes(appSettings.profile))}
             eventType={eventType}
             onEventType={setEventType}
             onSettings={takeSettings}

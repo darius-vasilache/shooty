@@ -1,4 +1,4 @@
-import { renderPathTemplate, serializePreset, type EventPreset } from "@shooty/core";
+import { isValidTemplate, PRESET_DWELL_MINUTES, PRESET_RADIUS, serializePreset, SESSION_DEFAULTS, TEMPLATE_TOKENS, type EventPreset } from "@shooty/core";
 
 /** Blends two #RRGGBB colours. */
 function mix(a: string, b: string, t: number): string {
@@ -12,7 +12,19 @@ import { Icon } from "../brand/Icon";
 import { MenuButton, MenuNote, MenuRow } from "../brand/Menu";
 import { cased, useBrand } from "../brand/Theme";
 import { useI18n } from "../i18n";
-import { DEFAULTS, explain, TEMPLATES } from "../presets";
+import { exampleFolders, explain, TEMPLATES } from "../presets";
+
+type Translate = ReturnType<typeof useI18n>["t"];
+
+/** The template tokens' button names, the same words as on the computer. */
+const TOKEN_LABEL: Record<(typeof TEMPLATE_TOKENS)[number], (t: Translate) => string> = {
+  seq: () => "01",
+  place: (t) => t("desktop.token.place"),
+  operator: (t) => t("desktop.token.operator"),
+  date: (t) => t("desktop.token.date"),
+  camera: (t) => t("desktop.token.camera"),
+  event: (t) => t("desktop.token.event"),
+};
 
 /**
  * One event type, explained and editable: its name and what it's for, the usual places (they're
@@ -44,10 +56,18 @@ export function PresetEditor({
   const c = theme.color;
   const [p, setP] = useState(preset);
   const [newPlace, setNewPlace] = useState("");
-  const radius = p.settings.radiusMeters ?? DEFAULTS.radiusMeters;
-  const dwell = Math.round((p.settings.minDwellMs ?? DEFAULTS.minDwellMs) / 60_000);
-  const template = p.output.template ?? DEFAULTS.template;
-  const gps = p.output.writeGps ?? DEFAULTS.writeGps;
+  const radius = p.settings.radiusMeters ?? SESSION_DEFAULTS.radiusMeters;
+  const dwell = Math.round((p.settings.minDwellMs ?? SESSION_DEFAULTS.minDwellMs) / 60_000);
+  const template = p.output.template ?? SESSION_DEFAULTS.folderTemplate;
+  const gps = p.output.writeGps ?? SESSION_DEFAULTS.writeGps;
+  // A template with a token Shooty doesn't know can't be saved: the profile would refuse it.
+  const templateOk = template.length <= 200 && isValidTemplate(template);
+  const canSave = p.name.trim().length > 0 && templateOk;
+  // The same range and step as the computer's slider, so a value set on one exists on the other.
+  const within = (v: number, r: { min: number; max: number }) => Math.max(r.min, Math.min(r.max, v));
+  const setRadius = (v: number) => setP({ ...p, settings: { ...p.settings, radiusMeters: within(v, PRESET_RADIUS) } });
+  const setDwell = (v: number) => setP({ ...p, settings: { ...p.settings, minDwellMs: within(v, PRESET_DWELL_MINUTES) * 60_000 } });
+  const setTemplate = (tpl: string) => setP({ ...p, output: { ...p.output, template: tpl } });
   const input = [styles.input, { color: c.fg, borderBottomColor: c.accent, fontFamily: theme.font.menu }];
   const label = (text: string) => <Text style={[styles.label, { color: c.fg2, fontFamily: theme.font.label }]}>{cased(theme, text).toUpperCase()}</Text>;
 
@@ -90,9 +110,9 @@ export function PresetEditor({
         </View>
 
         {label(t("eventTypes.name"))}
-        <TextInput style={input} value={p.name} onChangeText={(name) => setP({ ...p, name })} placeholder={t("eventTypes.namePlaceholder")} placeholderTextColor={c.fg3} />
+        <TextInput style={input} maxLength={200} value={p.name} onChangeText={(name) => setP({ ...p, name })} placeholder={t("eventTypes.namePlaceholder")} placeholderTextColor={c.fg3} />
         {label(t("eventTypes.description"))}
-        <TextInput style={input} value={p.description} onChangeText={(description) => setP({ ...p, description })} placeholderTextColor={c.fg3} />
+        <TextInput style={input} maxLength={500} value={p.description} onChangeText={(description) => setP({ ...p, description })} placeholderTextColor={c.fg3} />
 
         {label(t("eventTypes.usualPlaces"))}
         <MenuNote>{t("phone.preset.placesHint")}</MenuNote>
@@ -113,6 +133,7 @@ export function PresetEditor({
           <TextInput
             style={[input, styles.flex]}
             value={newPlace}
+            maxLength={200}
             onChangeText={setNewPlace}
             placeholder={t("phone.preset.addPlace")}
             placeholderTextColor={c.fg3}
@@ -140,21 +161,21 @@ export function PresetEditor({
         {stepper(
           t("phone.preset.radiusName"),
           `${radius} m`,
-          () => setP({ ...p, settings: { ...p.settings, radiusMeters: Math.max(50, radius - 50) } }),
-          () => setP({ ...p, settings: { ...p.settings, radiusMeters: Math.min(1000, radius + 50) } }),
-          scale((radius - 50) / 950),
+          () => setRadius(radius - PRESET_RADIUS.step),
+          () => setRadius(radius + PRESET_RADIUS.step),
+          scale((radius - PRESET_RADIUS.min) / (PRESET_RADIUS.max - PRESET_RADIUS.min)),
         )}
         {stepper(
           t("phone.preset.dwellName"),
           `${dwell} min`,
-          () => setP({ ...p, settings: { ...p.settings, minDwellMs: Math.max(1, dwell - 1) * 60_000 } }),
-          () => setP({ ...p, settings: { ...p.settings, minDwellMs: Math.min(30, dwell + 1) * 60_000 } }),
-          scale((dwell - 1) / 29),
+          () => setDwell(dwell - PRESET_DWELL_MINUTES.step),
+          () => setDwell(dwell + PRESET_DWELL_MINUTES.step),
+          scale((dwell - PRESET_DWELL_MINUTES.min) / (PRESET_DWELL_MINUTES.max - PRESET_DWELL_MINUTES.min)),
         )}
         <MenuRow
           choice
-          picked={(p.settings.transit ?? DEFAULTS.transit) === "nearest-in-time"}
-          selected={(p.settings.transit ?? DEFAULTS.transit) === "nearest-in-time"}
+          picked={(p.settings.transit ?? SESSION_DEFAULTS.transit) === "nearest-in-time"}
+          selected={(p.settings.transit ?? SESSION_DEFAULTS.transit) === "nearest-in-time"}
           label={t("desktop.options.transit.nearest")}
           onPress={() => setP({ ...p, settings: { ...p.settings, transit: "nearest-in-time" } })}
         />
@@ -168,15 +189,29 @@ export function PresetEditor({
 
         {label(t("settings.names.folders"))}
         {TEMPLATES.map((tpl) => (
-          <MenuRow
-            key={tpl}
-            choice
-            picked={template === tpl}
-            selected={template === tpl}
-            label={renderPathTemplate(tpl, { seq: 2, place: p.places[1]?.name ?? t("phone.preset.examplePlace"), date: "2026-06-14", operator: "Ana", event: p.name }).join(" / ")}
-            onPress={() => setP({ ...p, output: { ...p.output, template: tpl } })}
-          />
+          <MenuRow key={tpl} choice picked={template === tpl} selected={template === tpl} label={exampleFolders(tpl, p, t)} onPress={() => setTemplate(tpl)} />
         ))}
+        {/* Or written by hand, like the computer's field: the same tokens, a live example under it. */}
+        <MenuNote>{t("phone.preset.templateOwn")}</MenuNote>
+        <TextInput
+          style={[input, styles.mono]}
+          value={template}
+          onChangeText={setTemplate}
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel={t("settings.names.folders")}
+          placeholderTextColor={c.fg3}
+        />
+        <View style={styles.chips} accessibilityRole="toolbar" accessibilityLabel={t("settings.names.tokens")}>
+          {TEMPLATE_TOKENS.map((token) => (
+            <Pressable key={token} accessibilityRole="button" onPress={() => setTemplate(`${template}{${token}}`)} style={[styles.chip, { borderColor: c.line, borderRadius: theme.radius }]}>
+              <Text style={{ color: c.fg, fontFamily: theme.font.menu, fontSize: 14 }}>{TOKEN_LABEL[token](t)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text accessibilityLiveRegion="polite" style={[styles.example, { color: templateOk ? c.fg2 : c.accent, fontFamily: theme.font.menu }]}>
+          {templateOk ? t("phone.preset.templateExample", { example: exampleFolders(template, p, t) }) : t("settings.names.unknownToken")}
+        </Text>
         <MenuRow label={t("settings.grouping.gps")} value={gps ? "ON" : "OFF"} onPress={() => setP({ ...p, output: { ...p.output, writeGps: !gps } })} />
 
         <View style={styles.more}>
@@ -196,11 +231,11 @@ export function PresetEditor({
         </View>
       </ScrollView>
       <View style={[styles.foot, { borderTopColor: c.line }]}>
-        <Pressable accessibilityRole="button" disabled={!p.name.trim()} onPress={() => onSave(p)} style={[styles.save, { borderColor: c.fg2, opacity: p.name.trim() ? 1 : 0.4 }]}>
+        <Pressable accessibilityRole="button" disabled={!canSave} onPress={() => onSave(p)} style={[styles.save, { borderColor: c.fg2, opacity: canSave ? 1 : 0.4 }]}>
           <Text style={{ color: c.fg, fontFamily: theme.font.menuBold, fontSize: 16 }}>{t("eventTypes.save")}</Text>
         </Pressable>
         <View style={styles.flex}>
-          <MenuButton disabled={!p.name.trim()} onPress={() => onStart(p)}>
+          <MenuButton disabled={!canSave} onPress={() => onStart(p)}>
             {t("phone.preset.startWith")}
           </MenuButton>
         </View>
@@ -227,6 +262,10 @@ const styles = StyleSheet.create({
   stepSign: { fontSize: 22 },
   stepValue: { minWidth: 72, textAlign: "center", fontSize: 17 },
   more: { marginTop: 18 },
+  mono: { fontSize: 16 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  chip: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
+  example: { fontSize: 14, lineHeight: 20, marginTop: 8 },
   foot: { flexDirection: "row", alignItems: "center", gap: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingLeft: 16 },
   save: { borderWidth: 1, paddingHorizontal: 18, paddingVertical: 14 },
 });

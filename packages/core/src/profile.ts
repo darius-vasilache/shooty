@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { eventPresetSchema, type EventPreset } from "./presets.js";
 
 /**
  * The Shooty profile: who you are and how you work, the same on the computer and the phone.
@@ -40,6 +41,21 @@ const cameraSchema = z.object({
   deleted: z.boolean().optional(),
 });
 
+/**
+ * An event type made or changed on some device. A change to one of Shooty's own keeps its id, so
+ * it replaces that one everywhere. A removed item drops its preset and keeps only the marker: for
+ * the user's own type it means deleted, for one of Shooty's it means "put back the original".
+ */
+const EVENT_TYPES_MAX = 100;
+const eventTypeSchema = z
+  .object({
+    id: eventPresetSchema.shape.id,
+    preset: eventPresetSchema.optional(),
+    updatedAt: time,
+    deleted: z.boolean().optional(),
+  })
+  .refine((x) => (x.deleted ? true : x.preset?.id === x.id), { message: "an event type needs its preset, with the same id" });
+
 /** Fields that are one value, each with the time it last changed. */
 const SCALARS = ["name", "locale", "avatar", "work", "brands", "mainBrand", "editor", "setupDone"] as const;
 type Scalar = (typeof SCALARS)[number];
@@ -60,6 +76,8 @@ export const profileSchema = z.object({
   mainBrand: z.enum(CAMERA_BRANDS).optional(),
   cameras: z.array(cameraSchema).max(100).default([]),
   places: z.array(placeSchema).max(200).default([]),
+  /** Event types made or changed by the user (absent in profiles from older versions). */
+  eventTypes: z.array(eventTypeSchema).max(EVENT_TYPES_MAX).default([]),
   editor: z.enum(EDITORS).optional(),
   /** The first-start setup was finished (or skipped) on some device. */
   setupDone: z.boolean().optional(),
@@ -69,8 +87,9 @@ export type ShootyProfile = z.infer<typeof profileSchema>;
 export type ProfilePlace = z.infer<typeof placeSchema>;
 export type ProfileMember = z.infer<typeof memberSchema>;
 export type ProfileCamera = z.infer<typeof cameraSchema>;
+export type ProfileEventType = z.infer<typeof eventTypeSchema>;
 
-export const emptyProfile = (): ShootyProfile => ({ format: PROFILE_FORMAT, version: PROFILE_VERSION, updatedAt: {}, team: [], cameras: [], places: [] });
+export const emptyProfile = (): ShootyProfile => ({ format: PROFILE_FORMAT, version: PROFILE_VERSION, updatedAt: {}, team: [], cameras: [], places: [], eventTypes: [] });
 
 export const NAME_MAX = 80;
 export const PLACE_RADIUS_MIN = 25;
@@ -115,8 +134,10 @@ function repairProfile(input: unknown): unknown {
     name: clip(x.name),
     radiusMeters: typeof x.radiusMeters === "number" ? clampRadius(x.radiusMeters) : x.radiusMeters,
   }));
-  for (const key of ["team", "cameras", "places"] as const) {
-    const max = key === "team" ? 50 : key === "cameras" ? 100 : 200;
+  // A broken event type (an older app's unknown icon, a name too long) drops alone.
+  out.eventTypes = repairItems(input.eventTypes, eventTypeSchema, (x) => x);
+  for (const key of ["team", "cameras", "places", "eventTypes"] as const) {
+    const max = key === "team" ? 50 : key === "cameras" ? 100 : key === "eventTypes" ? EVENT_TYPES_MAX : 200;
     if (Array.isArray(out[key])) out[key] = (out[key] as unknown[]).slice(0, max);
   }
   return out;
@@ -206,7 +227,42 @@ export function mergeProfiles(a: ShootyProfile, b: ShootyProfile): ShootyProfile
   out.team = mergeList(a.team, b.team);
   out.cameras = mergeList(a.cameras, b.cameras);
   out.places = mergeList(a.places, b.places);
+  out.eventTypes = mergeList(a.eventTypes, b.eventTypes);
   return out;
+}
+
+// ------------------------------------------------------------------ event types
+
+/** The user's event types still there (their own, and their changes to Shooty's own). */
+export function userEventTypes(profile: Pick<ShootyProfile, "eventTypes">): EventPreset[] {
+  return profile.eventTypes.flatMap((x) => (!x.deleted && x.preset ? [x.preset] : []));
+}
+
+/** Saves a made or changed event type, stamped now; a change to one of Shooty's keeps its id. */
+export function saveEventType(list: readonly ProfileEventType[], preset: EventPreset, now = Date.now()): ProfileEventType[] {
+  const item: ProfileEventType = { id: preset.id, preset: { ...preset, builtIn: false }, updatedAt: now };
+  return [...list.filter((x) => x.id !== preset.id), item];
+}
+
+/**
+ * Deletes the user's event type, or puts one of Shooty's back as it shipped. Only a marker stays
+ * (no preset), so the other device does the same after the next sync and the QR code stays small.
+ */
+export function dropEventType(list: readonly ProfileEventType[], id: string, now = Date.now()): ProfileEventType[] {
+  return [...list.filter((x) => x.id !== id), { id, deleted: true, updatedAt: now }];
+}
+
+/** Whether the user changed this event type here or on the other device (it can be put back). */
+export const hasOwnVersion = (profile: Pick<ShootyProfile, "eventTypes">, id: string): boolean => profile.eventTypes.some((x) => x.id === id && !x.deleted);
+
+/**
+ * Event types kept outside the profile by earlier versions (the phone's state, the computer's
+ * settings), moved in once. Stamped 0 so anything already synced for the same id wins.
+ */
+export function adoptEventTypes(profile: ShootyProfile, presets: readonly EventPreset[]): ShootyProfile {
+  const known = new Set(profile.eventTypes.map((x) => x.id));
+  const fresh = presets.filter((p) => !known.has(p.id)).map((p) => ({ id: p.id, preset: { ...p, builtIn: false }, updatedAt: 0 }));
+  return fresh.length ? { ...profile, eventTypes: [...profile.eventTypes, ...fresh].slice(0, EVENT_TYPES_MAX) } : profile;
 }
 
 // ------------------------------------------------------------------ QR code
@@ -260,8 +316,25 @@ export function encodeProfile(profile: ShootyProfile, now = Date.now()): string 
   // Six decimals is ~10 cm: plenty for a place, and it keeps the QR code small.
   const round = (v: number | undefined) => (v === undefined ? v : Math.round(v * 1e6) / 1e6);
   const places = recent(profile.places).map((p) => ({ ...p, lat: round(p.lat), lon: round(p.lon) }));
-  const slim = { ...profile, team: recent(profile.team), cameras: recent(profile.cameras), places };
+  const eventTypes = recent(profile.eventTypes).map(slimEventType);
+  const slim = { ...profile, team: recent(profile.team), cameras: recent(profile.cameras), places, eventTypes };
   return QR_PREFIX + toBase64Url(new runtime.TextEncoder().encode(JSON.stringify(slim)));
+}
+
+/**
+ * An event type without what reading fills back in anyway (empty description, no places, the
+ * built-in flag), with its usual places' coordinates rounded like saved places: bytes in a QR code.
+ */
+function slimEventType(item: ProfileEventType): unknown {
+  if (!item.preset) return item;
+  const round = (v: number | undefined) => (v === undefined ? v : Math.round(v * 1e6) / 1e6);
+  const { builtIn: _builtIn, description, places, ...rest } = item.preset;
+  const preset = {
+    ...rest,
+    ...(description ? { description } : {}),
+    ...(places.length ? { places: places.map((p) => ({ ...p, lat: round(p.lat), lon: round(p.lon) })) } : {}),
+  };
+  return { ...item, preset };
 }
 
 /** Bytes a version-40 QR code holds in byte mode at error correction L. */

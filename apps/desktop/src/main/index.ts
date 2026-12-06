@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
-import { decodeAvatar, decodeProfile, encodeAvatar, eventPresetSchema, parsePresetFile, serializePreset, logToDisplayLut, mergeProfiles, parseProfile, parseReport, parseReportJson, ReportError, sanitizeSegment, setProfile, upsertItem, type LogProfile, type ProfileCamera, type Report, type ShootyProfile } from "@shooty/core";
+import { decodeAvatar, decodeProfile, encodeAvatar, eventPresetSchema, parsePresetText, serializePreset, logToDisplayLut, mergeProfiles, parseProfile, parseReport, parseReportJson, ReportError, sanitizeSegment, setProfile, upsertItem, type LogProfile, type ProfileCamera, type Report, type ShootyProfile } from "@shooty/core";
 import { COLOR_LABELS, type EditingProgram, type EditorStatus, type Marks } from "../shared/types.js";
 import type {
   ApplyRequest,
@@ -413,10 +413,11 @@ function registerIpc(): void {
     return true;
   });
   ipcMain.handle("preset:import", async () => {
-    const result = await dialog.showOpenDialog(window!, { properties: ["openFile"], filters: [{ name: "Shooty event type", extensions: ["shooty-preset", "json"] }] });
+    const result = await dialog.showOpenDialog(window!, { properties: ["openFile"], filters: [{ name: "Shooty event type", extensions: ["shooty-preset", "json", "txt"] }] });
     const path = result.filePaths[0];
     if (result.canceled || !path) return null;
-    return parsePresetFile(await readFile(path, "utf8"));
+    // A .shooty-preset file, or the phone's Share text saved as one.
+    return parsePresetText(await readFile(path, "utf8"));
   });
   // A camera frame from "Scan the phone's code": the QR text, if there is one.
   ipcMain.handle("qr:read", async (_e, png: Uint8Array) => {
