@@ -166,8 +166,11 @@ export interface AppSettings {
   profile: ShootyProfile;
   /** The first-start setup was done or skipped (Settings › General › Run setup again). */
   onboarded: boolean;
-  /** Event types the user made or imported (the built-in ones come from core). */
-  eventTypes: EventPreset[];
+  /**
+   * Where earlier versions kept the user's event types. They now live in `profile.eventTypes`
+   * (so Sync carries them to the phone); a list found here is moved there when settings load.
+   */
+  eventTypes?: EventPreset[];
   /** Offer "Export for Premiere Pro" (an XML) on the last screen. */
   premiereXml: boolean;
   /** Add-ons the user turned off: not put back or updated by themselves. */

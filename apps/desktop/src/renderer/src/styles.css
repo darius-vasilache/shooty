@@ -3510,9 +3510,23 @@ button:disabled {
   overflow-y: auto;
 }
 
-.event-type-editor form {
+.event-type-editor form,
+.paste-preset form {
   display: grid;
   gap: var(--space-4);
+}
+
+/* Paste the phone's Share text: a few lines of JSON, kept as lines (no wrapping) and scrollable. */
+.modal.paste-preset {
+  width: min(560px, calc(100vw - 64px));
+}
+
+.preset-paste {
+  resize: vertical;
+  min-height: 120px;
+  white-space: pre;
+  overflow: auto;
+  font-size: 12px;
 }
 
 .ob-row.type-place {

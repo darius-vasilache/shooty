@@ -148,7 +148,7 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
                   </section>
                 </>
               )}
-              <EventTypes stored={stored} onChange={(eventTypes) => void change({ eventTypes })} />
+              <EventTypes stored={stored} onChange={saveProfile} />
               <EditorSettings open={open && tab === "sessions"} stored={stored} onChange={(patch) => void change(patch)} />
               <SessionDefaultsSettings stored={stored} onChange={(patch) => void change(patch)} />
             </>

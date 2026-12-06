@@ -1,4 +1,4 @@
-import { FILE_NAME_TOKENS, fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES, renderFileName, renderPathTemplate, TEMPLATE_TOKENS } from "@shooty/core";
+import { FILE_NAME_TOKENS, fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES, PRESET_RADIUS, renderFileName, renderPathTemplate, TEMPLATE_TOKENS } from "@shooty/core";
 import { useEffect, useState } from "react";
 import type { AppSettings, SessionDefaults } from "../../../shared/types";
 import { useI18n } from "../i18n";
@@ -115,7 +115,7 @@ export function SessionDefaultsSettings({ stored, onChange }: { stored: AppSetti
           <span>{t("desktop.options.radius")}</span>
           <span className="value num">{fmt.format(draft.radiusMeters)} m</span>
         </div>
-        <Slider label={t("desktop.options.radius")} min={50} max={1000} step={25} value={draft.radiusMeters} minLabel="50 m" maxLabel="1 km" onChange={(radiusMeters) => update({ radiusMeters })} />
+        <Slider label={t("desktop.options.radius")} min={PRESET_RADIUS.min} max={PRESET_RADIUS.max} step={PRESET_RADIUS.step} value={draft.radiusMeters} minLabel="50 m" maxLabel="1 km" onChange={(radiusMeters) => update({ radiusMeters })} />
       </div>
       <div className="field">
         <div className="field-head">

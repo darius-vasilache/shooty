@@ -2,24 +2,31 @@ import { readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { isLocale } from "@shooty/core";
 import { isAbsolute } from "node:path";
-import { emptyProfile, eventPresetSchema, fileNameTemplateProblem, isValidTemplate, KEEP_FILE_NAMES, parseProfile } from "@shooty/core";
+import {
+  adoptEventTypes,
+  emptyProfile,
+  eventPresetSchema,
+  fileNameTemplateProblem,
+  isValidTemplate,
+  KEEP_FILE_NAMES,
+  parseProfile,
+  PRESET_DWELL_MINUTES,
+  PRESET_RADIUS,
+  SESSION_DEFAULTS,
+  type EventPreset,
+} from "@shooty/core";
 import { PREVIEW_LIMITS_GB, type AppSettings, type AvatarOptions, type SessionDefaults } from "../shared/types.js";
 
-export const DEFAULT_SESSION: SessionDefaults = {
-  radiusMeters: 200,
-  minDwellMs: 5 * 60_000,
-  transit: "nearest-in-time",
-  folderTemplate: "{seq} - {place}",
-  fileNameTemplate: KEEP_FILE_NAMES,
-  writeGps: true,
-};
+/** The phone uses the same defaults (core), so an event type groups alike on both. */
+export const DEFAULT_SESSION: SessionDefaults = { ...SESSION_DEFAULTS };
 
 function sanitizeDefaults(d: Partial<SessionDefaults> | undefined): SessionDefaults {
   const v = { ...DEFAULT_SESSION, ...(d ?? {}) };
   const clamp = (n: unknown, min: number, max: number, fallback: number) => (typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback);
+  const minute = 60_000;
   return {
-    radiusMeters: clamp(v.radiusMeters, 50, 1000, DEFAULT_SESSION.radiusMeters),
-    minDwellMs: clamp(v.minDwellMs, 60_000, 30 * 60_000, DEFAULT_SESSION.minDwellMs),
+    radiusMeters: clamp(v.radiusMeters, PRESET_RADIUS.min, PRESET_RADIUS.max, DEFAULT_SESSION.radiusMeters),
+    minDwellMs: clamp(v.minDwellMs, PRESET_DWELL_MINUTES.min * minute, PRESET_DWELL_MINUTES.max * minute, DEFAULT_SESSION.minDwellMs),
     transit: v.transit === "unknown" ? "unknown" : "nearest-in-time",
     folderTemplate: typeof v.folderTemplate === "string" && v.folderTemplate.length <= 200 && isValidTemplate(v.folderTemplate) ? v.folderTemplate : DEFAULT_SESSION.folderTemplate,
     fileNameTemplate:
@@ -41,7 +48,6 @@ const DEFAULTS: AppSettings = {
   avatar: { skin: 1, hair: "short", hairColor: 1, top: 0, pants: 0, camera: "dslr", accessory: "none" },
   profile: emptyProfile(),
   onboarded: false,
-  eventTypes: [],
   premiereXml: false,
   addOnsOff: [],
   addOnsAutoUpdate: true,
@@ -114,20 +120,22 @@ export function sanitize(settings: Partial<AppSettings>): AppSettings {
     defaults: sanitizeDefaults(settings.defaults),
     folders,
     avatar: sanitizeAvatar(settings.avatar),
-    profile: parseProfile(settings.profile) ?? emptyProfile(),
+    profile: adoptEventTypes(parseProfile(settings.profile) ?? emptyProfile(), oldEventTypes(settings.eventTypes)),
     onboarded: settings.onboarded === true,
-    eventTypes: sanitizeEventTypes(settings.eventTypes),
     premiereXml: settings.premiereXml === true,
     addOnsOff: Array.isArray(settings.addOnsOff) ? (["resolve", "lightroom"] as const).filter((p) => settings.addOnsOff!.includes(p)) : [],
     addOnsAutoUpdate: settings.addOnsAutoUpdate !== false,
   };
 }
 
-/** The user's own event types: well-formed ones only, never marked built-in, one per id. */
-function sanitizeEventTypes(list: unknown): AppSettings["eventTypes"] {
+/**
+ * Event types an earlier version kept in settings, to move into the profile: well-formed ones
+ * only, never marked built-in, one per id.
+ */
+function oldEventTypes(list: unknown): EventPreset[] {
   if (!Array.isArray(list)) return [];
   const seen = new Set<string>();
-  const out: AppSettings["eventTypes"] = [];
+  const out: EventPreset[] = [];
   for (const item of list.slice(0, 100)) {
     const parsed = eventPresetSchema.safeParse(item);
     if (!parsed.success || seen.has(parsed.data.id)) continue;
