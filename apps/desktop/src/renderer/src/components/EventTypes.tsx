@@ -40,7 +40,9 @@ export function EventTypes({ stored, onChange }: { stored: AppSettings | null; o
   // Deletes the user's own type, or puts one of Shooty's back as it shipped.
   const drop = (id: string) => onChange({ ...profile, eventTypes: dropEventType(profile.eventTypes, id) });
   // Ids are only unique on the device that made them: one already here gets a new one.
-  const add = (preset: EventPreset) => save(all.some((e) => e.id === preset.id) ? { ...preset, id: newId() } : preset);
+  // Same id = the same event type, as Sync sees it: pasting or importing it again updates it
+  // (the phone shared a newer version) instead of piling up copies with the same name.
+  const add = (preset: EventPreset) => save(preset);
   const copy = (preset: EventPreset): EventPreset => ({ ...preset, id: newId(), name: t("eventTypes.copyOf", { name: preset.name }), builtIn: false });
   const changed = (e: EventPreset) => e.builtIn && hasOwnVersion(profile, e.id);
   const meta = (e: EventPreset) =>

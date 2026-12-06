@@ -34,7 +34,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 
 **First-start setup and sync**
 - [ ] Settings › General › Run setup again: the steps fill from what's already there; "Start your first session" brings back the first screen with you (and the team).
-- [ ] Sync › Send shows a QR; Sync › Receive reads a code with the laptop's webcam (or a file / pasted code) and combines it.
+- [ ] Sync › Send shows a QR; Sync › Receive reads a code with the laptop's webcam (or a file) and asks: Combine with mine / Use this one instead.
 - [ ] Read the cameras on a card (step 3) on a real Canon card; nicknames show in the review's camera list.
 - [ ] A saved place (step 4, e.g. the studio) catches files shot there and names the place after it.
 - [ ] Main camera: pick Sony, then Canon, mark Canon as main (setup step 3 or Settings › Sessions › What you shoot with), sync: the phone dresses like Canon. Drop Canon on the computer and sync: the phone takes the next brand, not a random one. On the phone, pick a main camera and sync back: the computer's "Main camera" follows.
@@ -73,7 +73,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Event types the same on both (2026-12-06): on the computer, Settings › Sessions › Event types › Edit on Wedding, change it, Save: the list says "Built in · Changed"; Put back brings Shooty's own back. On the phone the same (Put back Shooty's version).
 - [ ] Event types travel with Sync: make one on the phone and change Festival there, Sync with the computer (both ways): both show on the computer, and the computer's changes reach the phone; delete one on one side, it goes on the other after the next sync. The QR code still reads with a few event types in it.
 - [ ] Event types you had before this update are still there on both devices (moved into the profile on the first start).
-- [ ] Computer: Event types › Paste from the phone: paste the phone's Share text (AirDrop / Notes / a chat), Add: the type shows with its places. Import from a file also opens that text saved as a .txt.
+- [ ] Computer: Event types › Paste from the phone: paste the phone's Share text (AirDrop / Notes / a chat), Add: the type shows with its places; pasting a newer version of the same type updates it (no second copy). Import from a file also opens that text saved as a .txt.
 - [ ] Computer: a usual place's radius from a shared event type survives Edit › Save. The radius moves in 25 m steps (50 m – 1 km) on both.
 - [ ] Phone event type editor: under the 4 quick layouts, write your own (tap the parts to add them), the example updates as you type; an unknown part shows the warning and Save / Start are off.
 - [ ] Sync QR at error correction L (2026-12-06): the iPhone still reads the computer's code and the webcam reads the phone's, from a normal distance; a place saved indoors with Precise Location off no longer empties the profile.
