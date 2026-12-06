@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { fileNameTemplateProblem, formatLocalDate, isValidTemplate, renderFileName, renderPathTemplate, sanitizeSegment } from "../src/paths.js";
+import { fileNameTemplateProblem, formatLocalDate, isValidTemplate, renderFileName, renderPathTemplate, safeFileName, sanitizeSegment } from "../src/paths.js";
+
+describe("safeFileName", () => {
+  it("keeps a readable name and drops what file systems refuse", () => {
+    expect(safeFileName("Nuntă Ana: 14/06")).toBe("Nuntă Ana- 14-06");
+    expect(safeFileName("  Botez  ")).toBe("Botez");
+  });
+
+  it("falls back when nothing usable is left", () => {
+    expect(safeFileName("")).toBe("Shooty");
+    expect(safeFileName("///", "Event")).toBe("Event");
+    expect(safeFileName("...")).toBe("Shooty");
+  });
+});
 
 describe("renderPathTemplate", () => {
   it("renders the default layout", () => {

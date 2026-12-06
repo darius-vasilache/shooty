@@ -72,3 +72,13 @@ function valid(lat: number, lon: number): LatLon | null {
   if (lat === 0 && lon === 0) return null;
   return { lat, lon };
 }
+
+/**
+ * A position for people to read, with the language's decimal mark: "44,4268 N · 26,1025 E" in
+ * Romanian, "44.4268 N · 26.1025 E" in English. Four decimals (about 10 m) is as exact as a place
+ * needs to look; the stored value keeps more. `intlTag` is a BCP 47 tag (`INTL_TAG[locale]`).
+ */
+export function formatPosition({ lat, lon }: LatLon, intlTag: string): string {
+  const fmt = new Intl.NumberFormat(intlTag, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  return `${fmt.format(Math.abs(lat))} ${lat < 0 ? "S" : "N"} · ${fmt.format(Math.abs(lon))} ${lon < 0 ? "W" : "E"}`;
+}

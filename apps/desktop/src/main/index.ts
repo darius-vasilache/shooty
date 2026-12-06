@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, session, shell } from "electron";
 import { ExifTool } from "exiftool-vendored";
-import { decodeAvatar, decodeProfile, encodeAvatar, eventPresetSchema, parsePresetFile, serializePreset, logToDisplayLut, mergeProfiles, parseProfile, parseReport, parseReportJson, ReportError, sanitizeSegment, setProfile, upsertItem, type LogProfile, type ProfileCamera, type Report, type ShootyProfile } from "@shooty/core";
+import { decodeAvatar, decodeProfile, encodeAvatar, eventPresetSchema, parsePresetFile, serializePreset, logToDisplayLut, mergeProfiles, parseProfile, parseReport, parseReportJson, ReportError, safeFileName, sanitizeSegment, setProfile, upsertItem, type LogProfile, type ProfileCamera, type Report, type ShootyProfile } from "@shooty/core";
 import { COLOR_LABELS, type EditingProgram, type EditorStatus, type Marks } from "../shared/types.js";
 import type {
   ApplyRequest,
@@ -404,7 +404,7 @@ function registerIpc(): void {
   });
   ipcMain.handle("preset:export", async (_e, input: unknown) => {
     const preset = eventPresetSchema.parse(input);
-    const safe = preset.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Shooty";
+    const safe = safeFileName(preset.name);
     const result = await dialog.showSaveDialog(window!, { defaultPath: `${safe}.shooty-preset`, filters: [{ name: "Shooty event type", extensions: ["shooty-preset"] }] });
     if (result.canceled || !result.filePath) return false;
     await writeFile(result.filePath, serializePreset(preset), "utf8");
