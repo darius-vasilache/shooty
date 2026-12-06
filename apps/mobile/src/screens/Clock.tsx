@@ -1,4 +1,4 @@
-import { encodeSyncPayload } from "@shooty/core";
+import { encodeSyncPayload, INTL_TAG } from "@shooty/core";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -22,7 +22,7 @@ export function Clock({ sessionId, onDone }: { sessionId: string; onDone(): void
     const id = setInterval(() => setNow(Date.now()), 200);
     return () => clearInterval(id);
   }, []);
-  const time = new Intl.DateTimeFormat(locale === "ro" ? "ro-RO" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now);
+  const time = new Intl.DateTimeFormat(INTL_TAG[locale], { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now);
   return (
     <View style={[styles.screen, { backgroundColor: theme.color.bg }]}>
       <Text style={[styles.title, { color: theme.color.fg, fontFamily: theme.font.display }]}>{cased(theme, t("phone.clock.title"))}</Text>

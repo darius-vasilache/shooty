@@ -177,7 +177,7 @@ export function PresetEditor({
             onPress={() => setP({ ...p, output: { ...p.output, template: tpl } })}
           />
         ))}
-        <MenuRow label={t("settings.grouping.gps")} value={gps ? "ON" : "OFF"} onPress={() => setP({ ...p, output: { ...p.output, writeGps: !gps } })} />
+        <MenuRow label={t("settings.grouping.gps")} value={gps ? t("common.on") : t("common.off")} onPress={() => setP({ ...p, output: { ...p.output, writeGps: !gps } })} />
 
         <View style={styles.more}>
           <MenuRow label={t("phone.preset.share")} onPress={() => void Share.share({ title: p.name, message: serializePreset({ ...p, builtIn: false }) })} />

@@ -25,9 +25,10 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ThemeProvider } from "./brand/Theme";
 import { themeFor } from "./brand/themes";
 import { I18nProvider } from "./i18n";
+import { MotionProvider } from "./motion";
 import { Crash } from "./Crash";
 import { fileUri, removeText } from "./files";
-import { builtInPresets, createTranslator, resolveLocale } from "@shooty/core";
+import { builtInPresets, createTranslator, formatLocalDate, resolveLocale } from "@shooty/core";
 import { allPresets } from "./presets";
 import { PresetEditor } from "./screens/PresetEditor";
 import { getLocales } from "expo-localization";
@@ -107,7 +108,7 @@ export default function App() {
   }, [screen]);
   // Back after a restart in the middle of a session: keep noting.
   useEffect(() => {
-    if (state.session && !state.paused) void startTracking().then(setAccess);
+    if (state.session && !state.paused) void startTracking(tRef.current("phone.tracking.notice")).then(setAccess);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -149,7 +150,7 @@ export default function App() {
     update((s) => ({ ...s, session }));
     setPoints(0);
     setScreen("session");
-    setAccess(await startTracking());
+    setAccess(await startTracking(tRef.current("phone.tracking.notice")));
     setPoints(readTrack().length);
   };
 
@@ -186,8 +187,8 @@ export default function App() {
     // Checked against the same schema the computer reads; the profile rides along for sync.
     const report = parseReport({ ...s, track });
     const json = JSON.stringify({ ...report, profile: state.profile }, null, 1);
-    const day = new Date(s.createdAt);
-    const name = `${s.event?.name ?? "Shooty"} ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    // The day where the shoot was, as the computer writes it in folder names (YYYY-MM-DD).
+    const name = `${s.event?.name ?? "Shooty"} ${formatLocalDate(s.createdAt, s.utcOffsetMinutes)}`;
     const file = writeReport(`${name} ${s.sessionId.slice(0, 4)}`, json);
     const entry = { file, name, at: s.createdAt, places: report.places.filter((p) => p.origin === "manual").length, points: track.length };
     update((st) => ({ ...st, session: null, paused: false, reports: [...st.reports, entry].slice(-20) }));
@@ -234,6 +235,8 @@ export default function App() {
               setScreen("sync");
             }}
             onSetup={() => setScreen("setup")}
+            motion={state.motion ?? "full"}
+            onMotion={(motion) => update((s) => ({ ...s, motion }))}
             presets={presets}
             recording={!!state.session}
             onRenameReport={(file, name) => update((s) => ({ ...s, reports: s.reports.map((r) => (r.file === file ? { ...r, name } : r)) }))}
@@ -270,7 +273,7 @@ export default function App() {
             }}
             onResume={() => {
               update((s) => ({ ...s, paused: false }));
-              void startTracking().then(setAccess);
+              void startTracking(tRef.current("phone.tracking.notice")).then(setAccess);
             }}
             onMenu={() => setScreen("home")}
           />
@@ -319,6 +322,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <I18nProvider preference={state.profile.locale ?? "system"}>
+        <MotionProvider preference={state.motion ?? "full"}>
         {/* The main camera's look for everything; the same app underneath. */}
         <ThemeProvider theme={theme}>
           <SafeAreaView style={[styles.root, { backgroundColor: theme.color.bg }]}>
@@ -331,6 +335,7 @@ export default function App() {
             </KeyboardAvoidingView>
           </SafeAreaView>
         </ThemeProvider>
+        </MotionProvider>
       </I18nProvider>
     </SafeAreaProvider>
   );

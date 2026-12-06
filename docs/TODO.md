@@ -71,6 +71,7 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] iPhone: save a place during a session (the crash), with the keyboard open the field and Save stay visible; the four buttons are clear.
 - [ ] iPhone (real build, not Expo Go): the Live Activity shows on the Lock Screen and in the Dynamic Island; Marker and This place work from there.
 - [ ] If the Live Activity doesn't show: You › Live Activity says why (send it to me).
+- [ ] iPhone: You › Animations › Reduced (or iOS Reduce Motion): the character stands still, menu pages and sheets switch without sliding; back to Full and they move again. In Romanian the session says PAUZĂ when paused and Places show "44,4268 N · 26,1025 E".
 - [ ] Save where I am (Places): the place lands where you are; the ± m goes down outside.
 - [ ] Android: `pnpm mobile` with Expo Go, then an APK from `eas build -p android --profile preview`; a session with the screen off keeps noting places.
 
@@ -362,13 +363,13 @@ Fixed:
 Still to align:
 - [ ] Main camera: the phone takes the first brand as the main camera, the computer keeps brands in click order. Add an explicit main brand to the profile.
 - [ ] Event types: the phone edits Shooty's own (same id), the computer only duplicates them; the computer's editor drops a usual place's radius on save; the phone has 4 fixed folder templates; radius step 50 vs 25; the phone's Share text can't be imported on the computer (paste).
-- [ ] Session defaults written twice (`apps/mobile/src/presets.ts` `DEFAULTS` and `apps/desktop/src/main/settings.ts` `DEFAULT_SESSION`): move to core. Same for file name cleaning (`store.ts`, desktop `index.ts`, core `sanitizeSegment`).
+- [ ] Session defaults written twice (`apps/mobile/src/presets.ts` `DEFAULTS` and `apps/desktop/src/main/settings.ts` `DEFAULT_SESSION`): move to core. File name cleaning is done: core `safeFileName` (on top of `sanitizeSegment`) for the phone's report and the computer's event type export.
 - [ ] Profile from the other device: the phone asks "Combine / Use this one instead", the computer always combines; a report carrying a profile is only read through Sync › Open file, not when it's added in Setup. Add `profile` to the report schema (today the phone adds it and the computer reads it ad hoc).
-- [ ] Animations Full / Reduced exists only on the computer; the phone follows the system setting, and only for the character.
-- [ ] Phone formats dates, numbers and coordinates by hand (`"ro-RO"` / `toFixed(4)`): use core's `INTL_TAG` and move `formatPosition` to core.
+- [x] Animations Full / Reduced exists only on the computer; the phone follows the system setting, and only for the character. Now You › Animations on the phone too (kept in `state.json`), combined with the phone's Reduce Motion (either reduces): the character stands still, menu pages, sheets and the long-press menu appear without sliding, REC stops blinking. The hold-to-stop fill stays (feedback, not decoration).
+- [x] Phone formats dates, numbers and coordinates by hand (`"ro-RO"` / `toFixed(4)`): use core's `INTL_TAG` and move `formatPosition` to core. Done: `INTL_TAG[locale]` on Home and Clock, core `formatPosition` in both apps (Places, Setup, the place capture); the report's file name uses core `formatLocalDate` in the shoot's own UTC offset.
 - [ ] The computer can add team members with no name; they reach the phone as blank rows.
-- [ ] Hardcoded phone strings: REC / PAUSE (`Session.tsx`), Live Activity / ON (`Home.tsx`), ON / OFF (`PresetEditor.tsx`), RO / EN / AUTO (`Home.tsx`), Română / English (`Setup.tsx`, use `LOCALE_NAMES`).
-- [ ] Same thing, different words: Member vs team members; "Sync" vs "Sync with the other device"; "Sync a camera" vs "Fix the time"; "Locations noted" vs "points"; "Your main camera / Also in your bag" vs "What you shoot with / My cameras". The phone reuses `desktop.*` keys: move shared ones to `common.*`.
+- [x] Hardcoded phone strings: REC / PAUSE (`Session.tsx`), Live Activity / ON (`Home.tsx`), ON / OFF (`PresetEditor.tsx`), RO / EN / AUTO (`Home.tsx`), Română / English (`Setup.tsx`, use `LOCALE_NAMES`). Also the Android location notification and the sheets' Close label. Kept on purpose, the same in both languages: GPS, QR, REC inside the Live Activity (a widget can only use its props), the SHOOTY wordmark, the example values in the folder preview.
+- [ ] Same thing, different words: ~~Member vs team members~~ (the phone says Team members / Member N / Member's name like the computer; a member with no name shows as "Member 2"); ~~"Sync" vs "Sync with the other device"~~ (the computer's dialog title too; unused `sync.paste` removed); "Sync a camera" vs "Fix the time" stay different on purpose (photographing the clock code vs typing a time by hand). Still open: "Locations noted" vs "points"; "Your main camera / Also in your bag" vs "What you shoot with / My cameras". ~~The phone reuses `desktop.*` keys~~: shared words are `common.*` now; `PresetEditor.tsx` still uses `desktop.operator.remove` and `desktop.options.transit.*` (left for the event types work).
 
 ### Phone vs computer: what one has and the other doesn't
 | | Phone | Computer |

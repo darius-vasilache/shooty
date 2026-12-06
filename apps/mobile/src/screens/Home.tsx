@@ -1,4 +1,4 @@
-import { CAMERA_BRANDS, live, removeItem, setProfile, upsertItem, type EventPreset, type ProfilePlace, type ShootyProfile } from "@shooty/core";
+import { CAMERA_BRANDS, formatPosition, INTL_TAG, live, removeItem, setProfile, upsertItem, type EventPreset, type ProfilePlace, type ShootyProfile } from "@shooty/core";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { Menu, MenuNote } from "../brand/Menu";
@@ -11,6 +11,7 @@ import { PlaceCapture } from "../PlaceCapture";
 import { RenameSheet } from "../RenameSheet";
 import { ContextMenu, type ContextAction } from "../brand/ContextMenu";
 import { explain } from "../presets";
+import type { MotionPreference } from "../motion";
 import type { PhoneState } from "../store";
 
 /**
@@ -31,6 +32,8 @@ export function Home({
   onBackToSession,
   onRenameReport,
   onDeleteReport,
+  motion,
+  onMotion,
 }: {
   profile: ShootyProfile;
   reports: PhoneState["reports"];
@@ -48,6 +51,9 @@ export function Home({
   onBackToSession?(): void;
   onRenameReport(file: string, name: string): void;
   onDeleteReport(file: string): void;
+  /** You › Animations (this phone only, like the computer's own setting). */
+  motion: MotionPreference;
+  onMotion(m: MotionPreference): void;
 }) {
   const { t, locale } = useI18n();
   const [picked, setPicked] = useState(presets[0]!.id);
@@ -55,7 +61,7 @@ export function Home({
   const [renaming, setRenaming] = useState<{ file: string; name: string } | null>(null);
   const [menu, setMenu] = useState<{ y: number; title: string; actions: ContextAction[] } | null>(null);
   const chosen = presets.find((p) => p.id === picked) ?? presets[0]!;
-  const fmt = new Intl.DateTimeFormat(locale === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fmt = new Intl.DateTimeFormat(INTL_TAG[locale], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const brands = profile.brands ?? [];
   const main = brands[0];
   const places = live(profile.places);
@@ -104,11 +110,11 @@ export function Home({
               key: p.id,
               label: p.name,
               value: p.lat !== undefined ? `${p.radiusMeters} m` : "--",
-              help: `${p.lat !== undefined ? `${p.lat.toFixed(4)}, ${p.lon!.toFixed(4)}` : t("ob.places.noPosition")} · ${t("phone.places.removeHint")}`,
+              help: `${p.lat !== undefined && p.lon !== undefined ? formatPosition({ lat: p.lat, lon: p.lon }, INTL_TAG[locale]) : t("ob.places.noPosition")} · ${t("phone.places.removeHint")}`,
               onPress: () =>
                 Alert.alert(p.name, t("phone.places.removeAsk"), [
                   { text: t("phone.session.keepGoing"), style: "cancel" },
-                  { text: t("desktop.operator.remove"), style: "destructive", onPress: () => onChange({ ...profile, places: removeItem(profile.places, p.id) }) },
+                  { text: t("common.remove"), style: "destructive", onPress: () => onChange({ ...profile, places: removeItem(profile.places, p.id) }) },
                 ]),
             })),
             { kind: "row", key: "here", label: t("phone.places.here"), help: t("ob.places.text"), onPress: () => setCapturing(true) },
@@ -164,7 +170,7 @@ export function Home({
               kind: "row",
               key: "language",
               label: t("settings.language"),
-              value: profile.locale === "ro" ? "RO" : profile.locale === "en" ? "EN" : "AUTO",
+              value: t(profile.locale === "ro" ? "common.language.ro" : profile.locale === "en" ? "common.language.en" : "common.language.auto"),
               onPress: () => onChange(setProfile(profile, { locale: profile.locale === "ro" ? "en" : profile.locale === "en" ? "system" : "ro" })),
             },
             { kind: "row", key: "setup", label: t("phone.setup.again"), onPress: onSetup },
@@ -187,11 +193,22 @@ export function Home({
               return {
                 kind: "row" as const,
                 key: "live",
-                label: "Live Activity",
-                value: !live.available ? "--" : live.problem ? "!" : "ON",
+                label: t("phone.live.title"),
+                value: !live.available ? "--" : live.problem ? "!" : t("common.on"),
                 help: !live.available ? t("phone.live.unavailable") : live.problem ? t("phone.live.problem", { message: live.problem }) : t("phone.live.ok"),
               };
             })(),
+            // Same choice as the computer's Settings › Animations; the phone's Reduce Motion counts too.
+            { kind: "section", key: "motion-section", title: t("settings.motion") },
+            ...(["full", "reduced"] as const).map<Item>((m) => ({
+              kind: "row",
+              key: `motion-${m}`,
+              label: t(m === "full" ? "settings.motion.full" : "settings.motion.reduced"),
+              help: t(m === "full" ? "phone.motion.fullHint" : "phone.motion.reducedHint"),
+              selected: motion === m,
+              choice: true,
+              onPress: () => onMotion(m),
+            })),
             { kind: "section", key: "character-section", title: t("avatar.title") },
             ...characterItems(profile, onChange, t),
           ],

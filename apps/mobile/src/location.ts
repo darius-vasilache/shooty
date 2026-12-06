@@ -33,8 +33,11 @@ try {
 
 export type LocationAccess = "always" | "whenInUse" | "denied";
 
-/** Asks for location (then, for the pocket, "Always"); starts noting positions. */
-export async function startTracking(): Promise<LocationAccess> {
+/**
+ * Asks for location (then, for the pocket, "Always"); starts noting positions. `notice` is the
+ * text of Android's ongoing notification while it notes, in the app's language.
+ */
+export async function startTracking(notice: string): Promise<LocationAccess> {
   const fg = await Location.requestForegroundPermissionsAsync();
   if (fg.status !== "granted") return "denied";
   const bg = await Location.requestBackgroundPermissionsAsync().catch(() => ({ status: "denied" as const }));
@@ -46,7 +49,7 @@ export async function startTracking(): Promise<LocationAccess> {
     pausesUpdatesAutomatically: false,
     activityType: Location.ActivityType.Other,
     showsBackgroundLocationIndicator: true,
-    foregroundService: { notificationTitle: "Shooty", notificationBody: "Noting places for your shoot" },
+    foregroundService: { notificationTitle: "Shooty", notificationBody: notice },
   };
   try {
     await Location.startLocationUpdatesAsync(LOCATION_TASK, options);
