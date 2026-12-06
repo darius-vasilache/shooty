@@ -192,7 +192,7 @@ export function Home({
                 help: !live.available ? t("phone.live.unavailable") : live.problem ? t("phone.live.problem", { message: live.problem }) : t("phone.live.ok"),
               };
             })(),
-            { kind: "section", key: "character", title: t("avatar.title") },
+            { kind: "section", key: "character-section", title: t("avatar.title") },
             ...characterItems(profile, onChange, t),
           ],
         },
