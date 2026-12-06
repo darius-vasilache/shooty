@@ -27,8 +27,7 @@ import { themeFor } from "./brand/themes";
 import { I18nProvider } from "./i18n";
 import { Crash } from "./Crash";
 import { fileUri, removeText } from "./files";
-import { builtInPresets, createTranslator, resolveLocale } from "@shooty/core";
-import { allPresets } from "./presets";
+import { allEventTypes, createTranslator, dropEventType, hasOwnVersion, isBuiltInId, resolveLocale, saveEventType, userEventTypes } from "@shooty/core";
 import { PresetEditor } from "./screens/PresetEditor";
 import { getLocales } from "expo-localization";
 import { endLive, onLiveButton, updateLive } from "./live";
@@ -78,10 +77,10 @@ export default function App() {
   // The event type open for reading and changing.
   const [editing, setEditing] = useState<{ preset: EventPreset; isNew: boolean } | null>(null);
   const locale = resolveLocale(state.profile.locale ?? "system", getLocales().map((l) => l.languageTag));
-  const presets = allPresets(locale, state.eventTypes);
-  const builtInIds = new Set(builtInPresets(locale).map((p) => p.id));
-  const savePreset = (p: EventPreset) => update((s) => ({ ...s, eventTypes: [...s.eventTypes.filter((e) => e.id !== p.id), p] }));
-  const dropPreset = (id: string) => update((s) => ({ ...s, eventTypes: s.eventTypes.filter((e) => e.id !== id) }));
+  const presets = allEventTypes(locale, userEventTypes(state.profile));
+  // Event types live in the profile, so Sync carries them (and their removals) to the computer.
+  const savePreset = (p: EventPreset) => update((s) => ({ ...s, profile: { ...s.profile, eventTypes: saveEventType(s.profile.eventTypes, p) } }));
+  const dropPreset = (id: string) => update((s) => ({ ...s, profile: { ...s.profile, eventTypes: dropEventType(s.profile.eventTypes, id) } }));
   const [last, setLast] = useState<PhoneState["reports"][number] | null>(null);
 
   // Always from the latest state (a location can take seconds to arrive), saved on every change.
@@ -281,7 +280,7 @@ export default function App() {
             key={editing.preset.id}
             preset={editing.preset}
             isNew={editing.isNew}
-            changed={builtInIds.has(editing.preset.id) && state.eventTypes.some((e) => e.id === editing.preset.id)}
+            changed={isBuiltInId(editing.preset.id) && hasOwnVersion(state.profile, editing.preset.id)}
             onSave={(p) => {
               savePreset(p);
               setScreen("home");
