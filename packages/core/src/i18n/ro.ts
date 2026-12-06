@@ -692,4 +692,5 @@ export const ro = {
   "phone.sync.useThis": "Folosește-l pe acesta",
   "phone.sync.useThisHint": "Combină păstrează ce e mai nou de fiecare parte, inclusiv ștergerile. Folosește-l pe acesta înlocuiește profilul telefonului cu cel scanat.",
   "phone.sync.replaced": "Gata: telefonul are acum profilul scanat.",
+  "phone.session.holdToStop": "ține apăsat ca să oprești",
 } as const satisfies Catalog<keyof typeof en>;

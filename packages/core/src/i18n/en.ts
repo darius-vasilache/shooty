@@ -684,4 +684,5 @@ export const en = {
   "phone.sync.useThis": "Use this one instead",
   "phone.sync.useThisHint": "Combine keeps what's newer on each side, removals too. Use this one replaces this phone's profile with the one scanned.",
   "phone.sync.replaced": "Done: this phone now has the scanned profile.",
+  "phone.session.holdToStop": "hold to stop",
 } as const satisfies Catalog;

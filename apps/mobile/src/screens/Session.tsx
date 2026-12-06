@@ -49,12 +49,14 @@ export function Session({
   const [now, setNow] = useState(Date.now());
   const [blink, setBlink] = useState(true);
   useEffect(() => {
+    // Paused: the clock stands still and REC stops blinking.
+    if (paused) return;
     const id = setInterval(() => {
       setNow(Date.now());
       setBlink((b) => !b);
     }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [paused]);
   const elapsed = Math.max(0, Math.floor((now - session.createdAt) / 1000));
   const tc = [Math.floor(elapsed / 3600), Math.floor(elapsed / 60) % 60, elapsed % 60].map((n) => String(n).padStart(2, "0")).join(":");
   const avatar = (profile.avatar && decodeAvatar(profile.avatar)) || DEFAULT_AVATAR;
@@ -64,21 +66,21 @@ export function Session({
   const gpsOk = access !== "denied";
   const num = { color: c.fg, fontFamily: theme.font.numbers };
 
-  // Stop asks: pause (come back to it), stop and keep the report, or keep going.
-  const stop = () =>
-    Alert.alert(t("phone.session.stopConfirm"), undefined, [
-      { text: t("phone.session.keepGoing"), style: "cancel" },
-      { text: t("phone.session.pause"), onPress: onPause },
-      { text: t("phone.session.stop"), style: "destructive", onPress: onStop },
-    ]);
   // The four things to do while shooting.
   const actions: Action[] = [
     { key: "here", icon: "pin", label: t("phone.session.here"), count: named.length, onPress: () => setNaming("") },
     { key: "marker", icon: "flag", label: t("phone.session.marker"), count: markers, onPress: onMarker },
     { key: "clock", icon: "qr", label: t("phone.session.clockShort"), count: syncs, onPress: onClock },
-    paused
-      ? { key: "resume", icon: "shoot", label: t("phone.session.resume"), tone: "rec", onPress: onResume }
-      : { key: "stop", icon: "stop", label: t("phone.session.stop"), tone: "rec", onPress: stop },
+    // Tap: pause / resume (yellow while paused). Hold until the bar fills: stop.
+    {
+      key: "rec",
+      icon: paused ? "shoot" : "pause",
+      label: paused ? t("phone.session.resume") : t("phone.session.pause"),
+      hint: t("phone.session.holdToStop"),
+      tone: paused ? "paused" : "rec",
+      onPress: paused ? onResume : onPause,
+      onHold: onStop,
+    },
   ];
 
   return (

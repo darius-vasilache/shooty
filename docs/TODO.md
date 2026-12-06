@@ -336,6 +336,8 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Sections in menus (a group starts its own page, its title repeated when it runs over): Cameras and Your character under You. Nikon's marks centred in the value cell. No row lit by default on a page where nothing is chosen.
 - [x] The sheet drags from anywhere, follows the finger, resists upwards, the shade fades with it; closes by speed or distance; closing from a button slides it away too.
 
+- [x] The recording button: a tap pauses (yellow, clock stands still) or resumes; holding it fills a bar across it and stops the session when full (1.4 s, with a haptic); no dialog.
+
 ### Next for the phone (asked by the owner on 2026-12-05, not done yet)
 - [ ] **Read the timecode / clock from the camera's screen** with the phone camera (OCR) as a second way to sync a camera (report `syncs` already has `method: "ocr"` with `displayed: clock | timecode`). Use the device's text recognition (iOS Vision / Android ML Kit) through an Expo module.
 - [ ] **Backup and export settings** like the desktop (profile, event types, the phone's reports): one file out, one file in.
