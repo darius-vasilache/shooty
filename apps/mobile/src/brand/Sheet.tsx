@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Easing, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { cased, useBrand } from "./Theme";
 
 /**
@@ -7,7 +7,35 @@ import { cased, useBrand } from "./Theme";
  * down to dismiss (or tapped outside), like the system's own. Used for saving a place,
  * renaming, what a scan found… Its buttons are SheetButton, all the same size.
  */
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose(): void; title?: string; children: ReactNode }) {
+export function Sheet(props: { open: boolean; onClose(): void; title?: string; children: ReactNode }) {
+  return Platform.OS === "ios" ? <NativeSheet {...props} /> : <DrawnSheet {...props} />;
+}
+
+/**
+ * iPhone: the system's own sheet (the one Apple's apps use). iOS drags it, dismisses it with a
+ * swipe down, keeps it above the keyboard, and gives it Liquid Glass on iOS 26; nothing here
+ * imitates that by hand.
+ */
+function NativeSheet({ open, onClose, title, children }: { open: boolean; onClose(): void; title?: string; children: ReactNode }) {
+  const theme = useBrand();
+  const c = theme.color;
+  return (
+    <Modal visible={open} presentationStyle="pageSheet" animationType="slide" allowSwipeDismissal onRequestClose={onClose}>
+      <View style={[styles.native, { backgroundColor: c.panel }]}>
+        <View style={styles.handleArea}>
+          <View style={[styles.handle, { backgroundColor: c.fg3 }]} />
+          {title ? <Text style={[styles.title, { color: c.fg, fontFamily: theme.font.display }]}>{cased(theme, title)}</Text> : null}
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={styles.nativeBody}>
+          {children}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+/** Android: a sheet drawn here, dragged from anywhere, above the keyboard. */
+function DrawnSheet({ open, onClose, title, children }: { open: boolean; onClose(): void; title?: string; children: ReactNode }) {
   const theme = useBrand();
   const c = theme.color;
   const { height } = useWindowDimensions();
@@ -98,6 +126,8 @@ export function SheetButton({ label, onPress, primary, disabled, danger }: { lab
 export const SheetActions = ({ children }: { children: ReactNode }) => <View style={styles.actions}>{children}</View>;
 
 const styles = StyleSheet.create({
+  native: { flex: 1 },
+  nativeBody: { paddingBottom: 40 },
   flex: { flex: 1, justifyContent: "flex-end" },
   backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.55)" },
   fill: { flex: 1 },
