@@ -1,4 +1,4 @@
-import { builtInPresets, live, type EventPreset, type Report } from "@shooty/core";
+import { builtInPresets, teamMembers, type EventPreset, type Report } from "@shooty/core";
 import { useEffect, useRef, useState } from "react";
 import type { ApplyRequest, ApplyResult, Progress, Project, ReviewSnapshot, ScanResult, SessionDefaults, UndoResult, AvatarOptions, AppSettings } from "../../shared/types";
 import { Crash } from "./components/Crash";
@@ -56,7 +56,7 @@ export function App() {
     if (operators.length > 0 || !appSettings) return;
     // A new session starts with the team from the profile (or just you, by your name).
     const me = appSettings.profile.name?.trim() ?? "";
-    const team = appSettings.profile.work === "team" ? live(appSettings.profile.team).map((m) => m.name.trim()).filter((n) => n && n !== me) : [];
+    const team = appSettings.profile.work === "team" ? teamMembers(appSettings.profile).map((m) => m.name.trim()).filter((n) => n !== me) : [];
     setOperators([me, ...team].filter((n, i) => i === 0 || n).map((name) => ({ id: crypto.randomUUID(), name, folders: [], reports: [] })));
   }, [operators.length, appSettings]);
 
@@ -237,6 +237,7 @@ export function App() {
             eventTypes={[...builtInPresets(locale), ...(appSettings.eventTypes ?? [])]}
             eventType={eventType}
             onEventType={setEventType}
+            onSettings={takeSettings}
           />
         )}
         {screen === "scanning" && <Working progress={progress} onCancel={cancelScan} title={t("desktop.scan.title")} avatar={avatar} />}

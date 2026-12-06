@@ -10,6 +10,7 @@ import { SyncDialog } from "./SyncDialog";
 import { EditorSettings } from "./EditorSettings";
 import { EventTypes } from "./EventTypes";
 import { MapSettings } from "./MapSettings";
+import { MyBrands } from "./MyBrands";
 import { MyCameras, MyPlaces } from "./ProfileLists";
 import { SessionDefaultsSettings } from "./SessionDefaults";
 import { StorageSettings } from "./StorageSettings";
@@ -140,6 +141,10 @@ export function Settings({ open, onClose, onRunSetup }: { open: boolean; onClose
                     <h3 className="label">{t("settings.places")}</h3>
                     <p className="meta settings-hint">{t("settings.places.hint")}</p>
                     <MyPlaces profile={stored.profile} editable onChange={saveProfile} />
+                  </section>
+                  <section className="my-brands">
+                    <h3 className="label">{t("ob.cameras.title")}</h3>
+                    <MyBrands profile={stored.profile} onChange={saveProfile} />
                   </section>
                   <section className="my-cameras">
                     <h3 className="label">{t("settings.cameras")}</h3>

@@ -1,13 +1,15 @@
-import type { LoadedReport } from "../../../shared/types";
+import { useState } from "react";
+import type { AppSettings, LoadedReport } from "../../../shared/types";
 import { shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { RecentProjects } from "./RecentProjects";
 import { Buddy } from "./Buddy";
 import { MadeIn } from "./MadeIn";
+import { ReportProfileDialog, takeReportProfile } from "./ProfileChoice";
 import { DEFAULT_AVATAR } from "../avatar";
 import type { AvatarOptions } from "../../../shared/types";
 import { Button, IconButton, Reveal, Select, TextAction } from "../ui";
-import type { EventPreset } from "@shooty/core";
+import type { EventPreset, ShootyProfile } from "@shooty/core";
 
 export interface OperatorDraft {
   id: string;
@@ -42,6 +44,7 @@ export function Setup({
   eventTypes = [],
   eventType = null,
   onEventType,
+  onSettings,
 }: {
   operators: OperatorDraft[];
   onChange(operators: OperatorDraft[]): void;
@@ -52,6 +55,8 @@ export function Setup({
   eventTypes?: EventPreset[];
   eventType?: EventPreset | null;
   onEventType?(preset: EventPreset | null): void;
+  /** The profile changed (a phone report's profile was combined or taken). */
+  onSettings?(settings: AppSettings): void;
 }) {
   const { t } = useI18n();
   const update = (id: string, patch: Partial<OperatorDraft>) => onChange(operators.map((o) => (o.id === id ? { ...o, ...patch } : o)));
@@ -69,6 +74,7 @@ export function Setup({
           ? t("buddy.addReport")
           : t("buddy.ready");
 
+  const [offer, setOffer] = useState<{ profile: ShootyProfile; fileName: string } | null>(null);
   const addFolders = async (op: OperatorDraft) => {
     const folders = await window.shooty.pickFolders();
     if (folders.length) update(op.id, { folders: [...new Set([...op.folders, ...folders])] });
@@ -76,7 +82,10 @@ export function Setup({
   const addReports = async (op: OperatorDraft) => {
     const reports = await window.shooty.pickReports();
     const known = new Set(op.reports.map((r) => r.path));
-    if (reports.length) update(op.id, { reports: [...op.reports, ...reports.filter((r) => !known.has(r.path))] });
+    const added = reports.filter((r) => !known.has(r.path));
+    if (reports.length) update(op.id, { reports: [...op.reports, ...added] });
+    // A phone report carries the phone's profile: offer it, once per report.
+    if (onSettings) setOffer(takeReportProfile(added));
   };
 
   return (
@@ -203,6 +212,7 @@ export function Setup({
           </Button>
         </div>
       </footer>
+      {offer && onSettings && <ReportProfileDialog offer={offer} onClose={() => setOffer(null)} onMerged={onSettings} />}
     </div>
   );
 }

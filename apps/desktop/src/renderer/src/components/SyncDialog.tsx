@@ -4,18 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import type { AppSettings } from "../../../shared/types";
 import { useI18n } from "../i18n";
 import { Modal, Segmented, TextAction } from "../ui";
+import { ProfileChoice, type ProfileHow } from "./ProfileChoice";
 
 /**
  * "Sync with the other device": no account, no server. This computer shows its profile as a
  * QR code for the phone to scan, or reads the phone's code with the webcam, or opens a file
- * (or a phone report) that carries it. Whatever arrives is combined with what's here.
+ * (or a phone report) that carries it. Whatever arrives, the user chooses, as on the phone:
+ * combine it with what's here, use it instead, or cancel.
  */
 export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProfile; onClose(): void; onMerged(settings: AppSettings): void }) {
   const { t } = useI18n();
   const [mode, setMode] = useState<"send" | "receive">("send");
   const [qr, setQr] = useState("");
   const [status, setStatus] = useState<{ kind: "idle" | "scanning" | "done" | "error"; text?: string }>({ kind: "idle" });
+  const [found, setFound] = useState<ShootyProfile | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const receiving = useRef<HTMLDivElement>(null);
   const stream = useRef<MediaStream | null>(null);
 
   useEffect(() => {
@@ -37,8 +41,15 @@ export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProf
       return;
     }
     stopCamera();
-    onMerged(await window.shooty.mergeProfile(incoming));
-    setStatus({ kind: "done", text: t("sync.done") });
+    setStatus({ kind: "idle" });
+    setFound(incoming);
+  };
+  const choose = async (how: ProfileHow) => {
+    if (!found) return;
+    const incoming = found;
+    setFound(null);
+    onMerged(await window.shooty.mergeProfile(incoming, how));
+    setStatus({ kind: "done", text: t(how === "replace" ? "sync.replaced" : "sync.done") });
   };
 
   // The webcam, read a few times a second until a Shooty profile shows up.
@@ -83,6 +94,20 @@ export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProf
         <h2 id="sync-title" className="display">
           {t("sync.title")}
         </h2>
+        {found && (
+          <ProfileChoice
+            profile={found}
+            onChoose={(how) => void choose(how)}
+            onCancel={() => {
+              // Back to where it was: the camera looks again for a code, focus on its last action.
+              setFound(null);
+              void scan();
+              window.setTimeout(() => [...(receiving.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])].pop()?.focus(), 0);
+            }}
+          />
+        )}
+        {/* Hidden, not removed, while the choice shows: the camera's <video> must stay. */}
+        <div className="sync" hidden={!!found}>
         <Segmented
           label={t("sync.title")}
           value={mode}
@@ -103,21 +128,24 @@ export function SyncDialog({ profile, onClose, onMerged }: { profile: ShootyProf
             <TextAction onClick={() => void window.shooty.exportProfile()}>{t("sync.saveFile")} ›</TextAction>
           </div>
         ) : (
-          <div className="sync-receive">
+          <div className="sync-receive" ref={receiving}>
             <video ref={video} className={`sync-video ${status.kind === "scanning" ? "on" : ""}`} muted playsInline />
             {status.kind === "error" && <TextAction onClick={() => void scan()}>{t("sync.scan")} ›</TextAction>}
             {status.kind === "scanning" && <p className="meta">{t("sync.scanning")}</p>}
             <TextAction onClick={async () => void receive(await window.shooty.importProfile())}>{t("sync.openFile")} ›</TextAction>
           </div>
         )}
+        </div>
         {status.text && (
           <p className={`meta ${status.kind === "error" ? "bad" : "good"}`} role="status">
             {status.text}
           </p>
         )}
-        <div className="modal-actions">
-          <TextAction onClick={() => (stopCamera(), onClose())}>{status.kind === "done" ? t("sync.close") : t("desktop.cancel")}</TextAction>
-        </div>
+        {!found && (
+          <div className="modal-actions">
+            <TextAction onClick={() => (stopCamera(), onClose())}>{status.kind === "done" ? t("sync.close") : t("desktop.cancel")}</TextAction>
+          </div>
+        )}
       </div>
     </Modal>
   );

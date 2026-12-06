@@ -365,21 +365,23 @@ function registerIpc(): void {
     return next;
   });
 
-  // The profile shared with the phone: combine one received (QR, file, report) with ours.
-  ipcMain.handle("profile:merge", async (_e, incoming: unknown) => {
+  // The profile shared with the phone: combine one received (QR, file, report) with ours, or
+  // take it instead of ours (the same choice the phone offers).
+  ipcMain.handle("profile:merge", async (_e, incoming: unknown, how: unknown) => {
     const other = parseProfile(incoming);
     if (!other) throw new Error("Not a Shooty profile");
     const current = await loadSettings(settingsPath);
-    const merged = mergeProfiles(current.profile, other);
+    const merged = how === "replace" ? other : mergeProfiles(current.profile, other);
     let next: AppSettings = { ...current, profile: merged };
-    // What the other device changed last applies here too.
-    const avatar = merged.avatar && (merged.updatedAt.avatar ?? 0) > (current.profile.updatedAt.avatar ?? -1) ? decodeAvatar(merged.avatar) : null;
+    // What the other device changed last applies here too (all of it, when it replaces ours).
+    const theirs = (key: "avatar" | "locale") => how === "replace" || (merged.updatedAt[key] ?? 0) > (current.profile.updatedAt[key] ?? -1);
+    const avatar = merged.avatar && theirs("avatar") ? decodeAvatar(merged.avatar) : null;
     if (avatar) next = { ...next, avatar };
-    if (merged.locale && (merged.updatedAt.locale ?? 0) > (current.profile.updatedAt.locale ?? -1)) next = { ...next, locale: merged.locale };
+    if (merged.locale && theirs("locale")) next = { ...next, locale: merged.locale };
     if (merged.setupDone) next = { ...next, onboarded: true };
     next = sanitize(next);
     await saveSettings(settingsPath, next);
-    log("profile: merged one from another device");
+    log(how === "replace" ? "profile: replaced by one from another device" : "profile: merged one from another device");
     return next;
   });
   ipcMain.handle("profile:export", async () => {
@@ -397,7 +399,7 @@ function registerIpc(): void {
     const direct = decodeProfile(text);
     if (direct) return direct;
     try {
-      return parseProfile((JSON.parse(text) as { profile?: unknown }).profile) ?? null;
+      return parseProfile(parseReportJson(text).profile);
     } catch {
       return null;
     }

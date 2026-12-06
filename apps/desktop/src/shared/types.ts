@@ -323,8 +323,8 @@ export interface ShootyApi {
   appInfo(): Promise<AppInfo>;
   /** Restarts the app (to apply hardware acceleration). */
   relaunch(): Promise<void>;
-  /** Combines a profile from the other device with this one; returns the settings after. */
-  mergeProfile(profile: ShootyProfile): Promise<AppSettings>;
+  /** Combines a profile from the other device with this one (or, "replace", takes it instead); returns the settings after. */
+  mergeProfile(profile: ShootyProfile, how?: "combine" | "replace"): Promise<AppSettings>;
   /** Saves the profile as a .shooty-profile file (to send to the phone). */
   exportProfile(): Promise<boolean>;
   /** Opens a .shooty-profile file or a phone report carrying one. */

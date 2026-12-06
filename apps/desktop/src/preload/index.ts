@@ -14,7 +14,7 @@ const api: ShootyApi = {
   platform: process.platform,
   appInfo: () => ipcRenderer.invoke("app:info"),
   relaunch: () => ipcRenderer.invoke("app:relaunch"),
-  mergeProfile: (profile) => ipcRenderer.invoke("profile:merge", profile),
+  mergeProfile: (profile, how) => ipcRenderer.invoke("profile:merge", profile, how),
   exportProfile: () => ipcRenderer.invoke("profile:export"),
   importProfile: () => ipcRenderer.invoke("profile:import"),
   exportEventType: (preset: unknown) => ipcRenderer.invoke("preset:export", preset),

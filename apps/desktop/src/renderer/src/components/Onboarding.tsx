@@ -1,5 +1,4 @@
 import {
-  CAMERA_BRANDS,
   decodeAvatar,
   EDITORS,
   encodeAvatar,
@@ -10,6 +9,7 @@ import {
   removeItem,
   renderPathTemplate,
   setProfile,
+  teamMembers,
   upsertItem,
   type LocalePreference,
   type ProfileMember,
@@ -23,6 +23,7 @@ import { useI18n } from "../i18n";
 import { Button, IconButton, Reveal, Segmented, TextAction } from "../ui";
 import { AvatarSettings } from "./AvatarSettings";
 import { Buddy } from "./Buddy";
+import { MyBrands } from "./MyBrands";
 import { MyCameras, MyPlaces } from "./ProfileLists";
 import { SyncDialog } from "./SyncDialog";
 
@@ -55,6 +56,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
   const [profile, setProfileState] = useState<ShootyProfile>(settings.profile);
   const [avatar, setAvatar] = useState<AvatarOptions>(settings.avatar ?? DEFAULT_AVATAR);
   const [syncing, setSyncing] = useState(false);
+  const [newMember, setNewMember] = useState("");
 
   // Kept as it's filled, so a sync half-way shows the other device what's there.
   const save = (next: ShootyProfile, nextAvatar = avatar) => {
@@ -64,8 +66,18 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
   const index = STEPS.indexOf(step);
   const go = (delta: number) => setStep(STEPS[Math.min(STEPS.length - 1, Math.max(0, index + delta))]!);
 
+  const addMember = () => {
+    const name = newMember.trim();
+    if (!name) return;
+    save({ ...profile, team: upsertItem<ProfileMember>(profile.team, { id: crypto.randomUUID(), name }) });
+    setNewMember("");
+  };
+
   const finish = async () => {
-    const done = setProfile(profile, { setupDone: true });
+    // A member whose name was emptied and never filled again isn't a member.
+    const blank = live(profile.team).filter((m) => !m.name.trim());
+    const cleanTeam = blank.reduce((list, m) => removeItem(list, m.id), profile.team);
+    const done = setProfile({ ...profile, team: cleanTeam }, { setupDone: true });
     const team = profile.work === "team";
     const defaults = { ...settings.defaults, ...(profile.editor ? editorDefaults(profile.editor, team) : {}) };
     // Where you edit: Resolve and Lightroom Classic get Shooty's add-on (where they're found),
@@ -79,6 +91,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
   };
 
   const members = live(profile.team);
+  const named = teamMembers(profile);
   const places = live(profile.places);
   const cameras = live(profile.cameras);
   const sample = { date: "2026-06-14", seq: 3, place: "Biserica", operator: "Ana", camera: "R7", event: "Nunta" };
@@ -162,11 +175,29 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
                       value={m.name}
                       aria-label={t("ob.work.memberName")}
                       onChange={(e) => save({ ...profile, team: upsertItem<ProfileMember>(profile.team, { id: m.id, name: e.target.value }) })}
+                      onBlur={() => {
+                        if (!m.name.trim()) save({ ...profile, team: removeItem(profile.team, m.id) });
+                      }}
                     />
                     <IconButton icon="x" size={13} label={t("desktop.operator.remove")} onClick={() => save({ ...profile, team: removeItem(profile.team, m.id) })} />
                   </div>
                 ))}
-                <TextAction onClick={() => save({ ...profile, team: upsertItem<ProfileMember>(profile.team, { id: crypto.randomUUID(), name: "" }) })}>
+                <div className="ob-row">
+                  <input
+                    maxLength={NAME_MAX}
+                    className="text-input"
+                    value={newMember}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={t("ob.work.memberName")}
+                    aria-label={t("ob.work.memberName")}
+                    onChange={(e) => setNewMember(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") addMember();
+                    }}
+                  />
+                </div>
+                <TextAction disabled={!newMember.trim()} onClick={addMember}>
                   + {t("ob.work.addMember")}
                 </TextAction>
               </div>
@@ -178,22 +209,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
           <>
             <h2 className="display">{t("ob.cameras.title")}</h2>
             <p className="lede">{t("ob.cameras.text")}</p>
-            <div className="ob-chips" role="group" aria-label={t("ob.cameras.title")}>
-              {CAMERA_BRANDS.map((b) => {
-                const on = profile.brands?.includes(b) ?? false;
-                return (
-                  <button
-                    key={b}
-                    type="button"
-                    className={`chip ${on ? "on" : ""}`}
-                    aria-pressed={on}
-                    onClick={() => save(setProfile(profile, { brands: on ? (profile.brands ?? []).filter((x) => x !== b) : [...(profile.brands ?? []), b] }))}
-                  >
-                    {t(`brand.${b}`)}
-                  </button>
-                );
-              })}
-            </div>
+            <MyBrands profile={profile} onChange={save} />
             <h3 className="label ob-sub">{t("ob.cameras.mine")}</h3>
             <MyCameras profile={profile} onChange={(next) => save(next)} />
           </>
@@ -235,7 +251,7 @@ export function Onboarding({ settings, onDone }: { settings: AppSettings; onDone
               <p className="lede">{t("ob.done.text")}</p>
               <ul className="ob-summary meta">
                 {profile.name && <li>{profile.name}</li>}
-                {profile.work && <li>{t(`ob.work.${profile.work}`)}{members.length ? ` · ${members.map((m) => m.name).filter(Boolean).join(", ")}` : ""}</li>}
+                {profile.work && <li>{t(`ob.work.${profile.work}`)}{named.length ? ` · ${named.map((m) => m.name).join(", ")}` : ""}</li>}
                 {cameras.length > 0 && <li>{cameras.map((c) => c.nickname || c.label).join(", ")}</li>}
                 {places.length > 0 && <li>{t("ob.done.places", { count: places.length })}</li>}
                 {profile.editor && <li>{t(`editor.${profile.editor}`)}</li>}
