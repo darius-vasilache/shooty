@@ -1,22 +1,25 @@
 import { AVATAR_H, AVATAR_TOP, AVATAR_W, createBuddy, drawAvatar, REST, type AvatarCode, type BuddyMode, type Pose } from "@shooty/core";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Pressable } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable } from "react-native";
 import Svg, { Rect } from "react-native-svg";
+import { useReducedMotion } from "./motion";
 
 /**
  * The same pixel photographer as on the computer, from the same code (core/avatar.ts) and the
  * same state machine (core/buddy.ts): breathes, blinks, takes pictures; tap it to make it hop.
+ * Stands still with less motion (You › Animations, or the phone's Reduce Motion), as on the computer.
  */
 export function Character({ avatar, scale = 6, mode = "idle", label }: { avatar: AvatarCode; scale?: number; mode?: BuddyMode; label: string }) {
   const buddy = useMemo(() => createBuddy(), []);
   const [pose, setPose] = useState<Pose>(REST);
-  const still = useRef(false);
+  const still = useReducedMotion();
 
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then((v) => (still.current = v));
-  }, []);
   useEffect(() => buddy.send({ type: "mode", mode }), [buddy, mode]);
   useEffect(() => {
+    if (still) {
+      setPose(REST);
+      return;
+    }
     let frame = 0;
     let last = Date.now();
     let shown = JSON.stringify(REST);
@@ -25,7 +28,7 @@ export function Character({ avatar, scale = 6, mode = "idle", label }: { avatar:
       const next = buddy.tick(now - last);
       last = now;
       const key = JSON.stringify(next);
-      if (!still.current && key !== shown) {
+      if (key !== shown) {
         shown = key;
         setPose(next);
       }
@@ -33,7 +36,7 @@ export function Character({ avatar, scale = 6, mode = "idle", label }: { avatar:
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [buddy]);
+  }, [buddy, still]);
 
   const pixels = useMemo(() => drawAvatar(avatar, pose), [avatar, pose]);
   const h = AVATAR_H + AVATAR_TOP;

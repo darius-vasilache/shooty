@@ -1,4 +1,4 @@
-import { parseCoordinates, type LatLon } from "@shooty/core";
+import { formatPosition, parseCoordinates, type LatLon } from "@shooty/core";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "../i18n";
 import { Button, Modal, Slider, TextAction } from "../ui";
@@ -8,12 +8,6 @@ export interface NewPlace {
   name: string;
   position?: LatLon;
   radiusMeters: number;
-}
-
-/** "44,4268 N · 26,1025 E" */
-export function formatPosition({ lat, lon }: LatLon, locale: string): string {
-  const fmt = new Intl.NumberFormat(locale, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-  return `${fmt.format(Math.abs(lat))} ${lat < 0 ? "S" : "N"} · ${fmt.format(Math.abs(lon))} ${lon < 0 ? "W" : "E"}`;
 }
 
 /** A place added during review: a name, and optionally where it is (coordinates or a pasted map link). */

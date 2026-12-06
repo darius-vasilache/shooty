@@ -8,6 +8,7 @@ import { cased, useBrand } from "../brand/Theme";
 import { Character } from "../Character";
 import { useI18n } from "../i18n";
 import type { LocationAccess } from "../location";
+import { useReducedMotion } from "../motion";
 
 /**
  * While shooting, the phone looks like the camera's live view: REC and the running time at the
@@ -48,6 +49,8 @@ export function Session({
   const [naming, setNaming] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [blink, setBlink] = useState(true);
+  // With less motion the REC dot stays lit instead of blinking.
+  const still = useReducedMotion();
   useEffect(() => {
     // Paused: the clock stands still and REC stops blinking.
     if (paused) return;
@@ -88,8 +91,8 @@ export function Session({
       {/* Top of the live view: REC, running time; counters on the right. */}
       <View style={styles.top}>
         <View style={styles.rec}>
-          <View style={[styles.dot, { backgroundColor: c.rec, opacity: blink ? 1 : 0.35 }]} />
-          <Text style={[styles.recText, { color: c.rec, fontFamily: theme.font.label }]}>{paused ? "PAUSE" : "REC"}</Text>
+          <View style={[styles.dot, { backgroundColor: c.rec, opacity: blink || still ? 1 : 0.35 }]} />
+          <Text style={[styles.recText, { color: c.rec, fontFamily: theme.font.label }]}>{paused ? t("phone.session.pausedTag") : t("phone.session.rec")}</Text>
           <Text style={[styles.tc, num]}>{tc}</Text>
         </View>
         <View style={styles.counters}>

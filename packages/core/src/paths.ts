@@ -45,6 +45,15 @@ export function sanitizeSegment(segment: string): string {
   return out.slice(0, 120);
 }
 
+/**
+ * A name made safe to save as one file on Windows, macOS and Linux (an exported event type, a
+ * phone report), or `fallback` when nothing usable is left. The caller adds the extension.
+ */
+export function safeFileName(name: string, fallback = "Shooty"): string {
+  const out = sanitizeSegment(name);
+  return /[^\s.-]/.test(out) ? out : fallback;
+}
+
 /** Renders a template into safe path segments (join them with the platform's separator). */
 export function renderPathTemplate(template: string, vars: TemplateVars): string[] {
   return template

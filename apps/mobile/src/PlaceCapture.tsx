@@ -1,4 +1,4 @@
-import { clampRadius, NAME_MAX } from "@shooty/core";
+import { clampRadius, formatPosition, INTL_TAG, NAME_MAX } from "@shooty/core";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { Sheet, SheetActions, SheetButton } from "./brand/Sheet";
@@ -15,7 +15,7 @@ const GOOD = 30;
  * be saved anyway, marked as rough.
  */
 export function PlaceCapture({ open, onClose, onSave }: { open: boolean; onClose(): void; onSave(place: { name: string; lat: number; lon: number; radiusMeters: number }): void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useBrand();
   const c = theme.color;
   const [name, setName] = useState("");
@@ -54,7 +54,7 @@ export function PlaceCapture({ open, onClose, onSave }: { open: boolean; onClose
         autoFocus
         value={name}
         onChangeText={setName}
-        placeholder={t("desktop.place.name")}
+        placeholder={t("common.name")}
         placeholderTextColor={c.fg3}
         returnKeyType="done"
         onSubmitEditing={() => canSave && save()}
@@ -65,7 +65,7 @@ export function PlaceCapture({ open, onClose, onSave }: { open: boolean; onClose
         <View style={[styles.dot, { backgroundColor: precise ? "#30D158" : fix ? "#FFD60A" : c.fg3 }]} />
         <Text style={[styles.status, { color: c.fg2, fontFamily: theme.font.menu }]}>{status}</Text>
       </View>
-      {fix ? <Text style={[styles.coords, { color: c.fg3, fontFamily: theme.font.numbers }]}>{`${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}`}</Text> : null}
+      {fix ? <Text style={[styles.coords, { color: c.fg3, fontFamily: theme.font.numbers }]}>{formatPosition(fix, INTL_TAG[locale])}</Text> : null}
       <SheetActions>
         <SheetButton primary disabled={!canSave} onPress={save} label={precise || !fix ? t("phone.session.hereSave") : t("phone.capture.saveRough")} />
         <SheetButton onPress={onClose} label={t("phone.capture.cancel")} />

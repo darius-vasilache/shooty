@@ -1,8 +1,8 @@
-import { live, removeItem, upsertItem, type ProfileCamera, type ProfilePlace, type ShootyProfile, NAME_MAX } from "@shooty/core";
+import { formatPosition, live, removeItem, upsertItem, type ProfileCamera, type ProfilePlace, type ShootyProfile, NAME_MAX } from "@shooty/core";
 import { useState } from "react";
 import { useI18n } from "../i18n";
 import { IconButton, Select, TextAction } from "../ui";
-import { AddPlace, formatPosition } from "./AddPlace";
+import { AddPlace } from "./AddPlace";
 
 /**
  * "My cameras" and "My places" from the profile, the same in the setup and in Settings ›

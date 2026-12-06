@@ -1,5 +1,6 @@
-import { adoptEventTypes, emptyProfile, eventPresetSchema, parseProfile, type EventPreset, type ReportInput, type ShootyProfile } from "@shooty/core";
+import { adoptEventTypes, emptyProfile, eventPresetSchema, parseProfile, safeFileName, type EventPreset, type ReportInput, type ShootyProfile } from "@shooty/core";
 import { readText, writeText } from "./files";
+import type { MotionPreference } from "./motion";
 
 /**
  * What the phone keeps, in its own documents folder: the profile (shared with the computer, event
@@ -14,6 +15,8 @@ export interface PhoneState {
   reports: Array<{ file: string; name: string; at: number; places: number; points: number }>;
   /** The session is paused: no places are noted until it's resumed. */
   paused?: boolean;
+  /** You › Animations: "reduced" leaves out sliding and the character's moves (the phone's Reduce Motion does too). */
+  motion?: MotionPreference;
 }
 
 const fresh = (): PhoneState => ({ profile: emptyProfile(), session: null, reports: [] });
@@ -33,7 +36,7 @@ export function loadState(): PhoneState {
     if (!text) return fresh();
     const raw = JSON.parse(text) as Partial<PhoneState> & { eventTypes?: unknown };
     const profile = adoptEventTypes(parseProfile(raw.profile) ?? emptyProfile(), oldEventTypes(raw.eventTypes));
-    return { profile, session: raw.session ?? null, reports: raw.reports ?? [], paused: raw.paused === true };
+    return { profile, session: raw.session ?? null, reports: raw.reports ?? [], paused: raw.paused === true, motion: raw.motion === "reduced" ? "reduced" : "full" };
   } catch {
     return fresh();
   }
@@ -45,7 +48,7 @@ export function saveState(state: PhoneState): void {
 
 /** A finished report as a `.shooty` file, ready to share. */
 export function writeReport(name: string, json: string): string {
-  const file = `${name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Shooty"}.shooty`;
+  const file = `${safeFileName(name)}.shooty`;
   writeText(file, json);
   return file;
 }

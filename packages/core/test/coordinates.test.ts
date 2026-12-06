@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseCoordinates } from "../src/coordinates.js";
+import { formatPosition, parseCoordinates } from "../src/coordinates.js";
+
+describe("formatPosition", () => {
+  it("writes four decimals with the language's decimal mark and hemisphere letters", () => {
+    expect(formatPosition({ lat: 44.42681, lon: 26.10252 }, "en-GB")).toBe("44.4268 N · 26.1025 E");
+    expect(formatPosition({ lat: 44.42681, lon: 26.10252 }, "ro-RO")).toBe("44,4268 N · 26,1025 E");
+    expect(formatPosition({ lat: -33.85, lon: -151.2 }, "en-GB")).toBe("33.8500 S · 151.2000 W");
+  });
+});
 
 const near = (p: { lat: number; lon: number } | null, lat: number, lon: number) => {
   expect(p).not.toBeNull();

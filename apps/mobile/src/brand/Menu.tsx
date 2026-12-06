@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useReducedMotion } from "../motion";
 import { Icon, type IconName } from "./Icon";
 import { cased, useBrand } from "./Theme";
 import type { BrandTheme } from "./themes";
@@ -33,6 +34,7 @@ export function Menu({ pages, initial }: { pages: MenuPage[]; initial?: MenuPage
   const subs = useMemo(() => paginate(page.items, PER_PAGE), [page]);
   const shown = Math.min(sub, subs.length - 1);
   const at = cursorOf(subs[shown] ?? [], cursor);
+  const still = useReducedMotion();
   const pager = useRef<{ scrollTo(o: { x: number; animated?: boolean }): void } | null>(null);
   const go = (i: number) => {
     setTab(i);
@@ -40,7 +42,7 @@ export function Menu({ pages, initial }: { pages: MenuPage[]; initial?: MenuPage
   };
   const toSub = (i: number) => {
     setSub(i);
-    pager.current?.scrollTo({ x: i * width, animated: true });
+    pager.current?.scrollTo({ x: i * width, animated: !still });
   };
   const help = helpOf(at);
   const id = theme.id;

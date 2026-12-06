@@ -124,7 +124,7 @@ export function PresetEditor({
             onPress={() =>
               Alert.alert(pl.name, t("phone.preset.removePlace"), [
                 { text: t("phone.capture.cancel"), style: "cancel" },
-                { text: t("desktop.operator.remove"), style: "destructive", onPress: () => setP({ ...p, places: p.places.filter((_, j) => j !== i) }) },
+                { text: t("common.remove"), style: "destructive", onPress: () => setP({ ...p, places: p.places.filter((_, j) => j !== i) }) },
               ])
             }
           />
@@ -212,7 +212,7 @@ export function PresetEditor({
         <Text accessibilityLiveRegion="polite" style={[styles.example, { color: templateOk ? c.fg2 : c.accent, fontFamily: theme.font.menu }]}>
           {templateOk ? t("phone.preset.templateExample", { example: exampleFolders(template, p, t) }) : t("settings.names.unknownToken")}
         </Text>
-        <MenuRow label={t("settings.grouping.gps")} value={gps ? "ON" : "OFF"} onPress={() => setP({ ...p, output: { ...p.output, writeGps: !gps } })} />
+        <MenuRow label={t("settings.grouping.gps")} value={gps ? t("common.on") : t("common.off")} onPress={() => setP({ ...p, output: { ...p.output, writeGps: !gps } })} />
 
         <View style={styles.more}>
           <MenuRow label={t("phone.preset.share")} onPress={() => void Share.share({ title: p.name, message: serializePreset({ ...p, builtIn: false }) })} />

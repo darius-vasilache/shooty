@@ -1,4 +1,4 @@
-import { CAMERA_BRANDS, decodeAvatar, DEFAULT_AVATAR, EDITORS, live, mainBrandOf, removeItem, setBrands, setProfile, teamMembers, upsertItem, type ProfileMember, type ProfilePlace, type ShootyProfile, NAME_MAX } from "@shooty/core";
+import { CAMERA_BRANDS, decodeAvatar, DEFAULT_AVATAR, EDITORS, formatPosition, INTL_TAG, live, LOCALE_NAMES, mainBrandOf, removeItem, setBrands, setProfile, teamMembers, upsertItem, type ProfileMember, type ProfilePlace, type ShootyProfile, NAME_MAX } from "@shooty/core";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { MenuButton, MenuNote, MenuRow } from "../brand/Menu";
@@ -18,7 +18,7 @@ type Step = (typeof STEPS)[number];
  * instead. Picking the main camera dresses the whole app like it, right away.
  */
 export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyProfile; onChange(p: ShootyProfile): void; onDone(): void; onSync(): void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useBrand();
   const c = theme.color;
   const [step, setStep] = useState<Step>("welcome");
@@ -59,7 +59,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
             />
             <MenuRow
               label={t("settings.language")}
-              value={profile.locale === "ro" ? "Română" : profile.locale === "en" ? "English" : t("settings.language.auto")}
+              value={profile.locale && profile.locale !== "system" ? LOCALE_NAMES[profile.locale] : t("settings.language.auto")}
               onPress={() => onChange(setProfile(profile, { locale: profile.locale === "ro" ? "en" : profile.locale === "en" ? "system" : "ro" }))}
             />
             <CharacterEditor profile={profile} onChange={onChange} />
@@ -73,14 +73,15 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
             <MenuRow label={t("ob.work.team")} detail={t("ob.work.team.hint")} choice picked={profile.work === "team"} selected={profile.work === "team"} onPress={() => onChange(setProfile(profile, { work: "team" }))} />
             {profile.work === "team" && (
               <>
-                <Text style={[styles.sub, { color: c.fg2, fontFamily: theme.font.label }]}>{cased(theme, t("ob.work.members"))}</Text>
-                {members.map((m) => (
-                  <MenuRow key={m.id} label={m.name} value="×" onPress={() => onChange({ ...profile, team: removeItem(profile.team, m.id) })} />
+                <Text style={[styles.sub, { color: c.fg2, fontFamily: theme.font.label }]}>{cased(theme, t("common.members"))}</Text>
+                {members.map((m, i) => (
+                  // A member named on the computer may have no name yet: "Member 2", as the computer shows it.
+                  <MenuRow key={m.id} label={m.name.trim() || t("common.member.default", { n: i + 1 })} value="×" onPress={() => onChange({ ...profile, team: removeItem(profile.team, m.id) })} />
                 ))}
                 <TextInput maxLength={NAME_MAX}
                   style={[styles.input, input]}
                   value={newMember}
-                  placeholder={t("ob.work.memberName")}
+                  placeholder={t("common.member.name")}
                   placeholderTextColor={c.fg3}
                   returnKeyType="done"
                   onChangeText={setNewMember}
@@ -139,7 +140,7 @@ export function Setup({ profile, onChange, onDone, onSync }: { profile: ShootyPr
             {title(t("ob.places.title"))}
             <MenuNote>{t("ob.places.text")}</MenuNote>
             {places.map((p) => (
-              <MenuRow key={p.id} label={p.name} detail={p.lat !== undefined ? `${p.lat.toFixed(4)}, ${p.lon!.toFixed(4)}` : t("ob.places.noPosition")} value="×" onPress={() => onChange({ ...profile, places: removeItem(profile.places, p.id) })} />
+              <MenuRow key={p.id} label={p.name} detail={p.lat !== undefined && p.lon !== undefined ? formatPosition({ lat: p.lat, lon: p.lon }, INTL_TAG[locale]) : t("ob.places.noPosition")} value="×" onPress={() => onChange({ ...profile, places: removeItem(profile.places, p.id) })} />
             ))}
             <MenuRow icon="pin" label={t("phone.places.here")} onPress={() => setCapturing(true)} />
             <PlaceCapture
