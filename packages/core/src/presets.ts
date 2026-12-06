@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createTranslator, type Locale, type MessageKey } from "./i18n/index.js";
-import { isValidTemplate } from "./paths.js";
+import { isValidTemplate, KEEP_FILE_NAMES } from "./paths.js";
 import { REPORT_FORMAT, REPORT_VERSION, sessionIdSchema, settingsSchema, type ReportInput } from "./report.js";
 
 /**
@@ -81,6 +81,54 @@ export function parsePresetFile(text: string): EventPreset {
   const preset = presetFileSchema.parse(JSON.parse(text)).preset;
   return { ...preset, builtIn: false };
 }
+
+/**
+ * A preset from text someone pasted or saved: a `.shooty-preset` file, or the phone's Share text,
+ * which share sheets and chat apps sometimes wrap with a title or extra lines. Only the JSON object
+ * inside matters. Throws when there is none or it isn't an event type.
+ */
+export function parsePresetText(text: string): EventPreset {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("No Shooty event type in this text");
+  return parsePresetFile(text.slice(start, end + 1));
+}
+
+/**
+ * What a session uses when its event type doesn't say. One copy for the phone and the computer,
+ * so an event type explained on the phone groups the same way on the computer.
+ */
+export const SESSION_DEFAULTS = {
+  radiusMeters: 200,
+  minDwellMs: 5 * 60_000,
+  transit: "nearest-in-time" as "nearest-in-time" | "unknown",
+  folderTemplate: "{seq} - {place}",
+  fileNameTemplate: KEEP_FILE_NAMES,
+  writeGps: true,
+};
+export type SessionDefaultValues = typeof SESSION_DEFAULTS;
+
+/** The range and step of an event type's "same place within" radius, the same in both editors. */
+export const PRESET_RADIUS = { min: 50, max: 1000, step: 25 } as const;
+/** How long a stop must last to count as a place, in minutes, the same in both editors. */
+export const PRESET_DWELL_MINUTES = { min: 1, max: 30, step: 1 } as const;
+
+/**
+ * Every event type to choose from: Shooty's own, each replaced by the user's change when there is
+ * one (same id, still marked built-in so it can be put back), then the user's own.
+ */
+export function allEventTypes(locale: Locale, mine: readonly EventPreset[]): EventPreset[] {
+  const changed = new Map(mine.map((p) => [p.id, p]));
+  const built = builtInPresets(locale).map((p) => {
+    const own = changed.get(p.id);
+    return own ? { ...own, builtIn: true } : p;
+  });
+  const builtIds = new Set(built.map((p) => p.id));
+  return [...built, ...mine.filter((p) => !builtIds.has(p.id))];
+}
+
+/** Whether an id is one of Shooty's own event types (a change to it can be put back). */
+export const isBuiltInId = (id: string): boolean => BUILT_INS.some((b) => b.id === id);
 
 interface BuiltIn {
   id: string;

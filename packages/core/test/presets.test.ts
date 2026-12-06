@@ -6,6 +6,7 @@ import {
   builtInPresets,
   eventPresetSchema,
   parsePresetFile,
+  parsePresetText,
   serializePreset,
   startSession,
   type EventPreset,
@@ -47,6 +48,14 @@ describe("preset validation", () => {
     const wedding = builtInPresets("en")[0]!;
     const copy = parsePresetFile(serializePreset(wedding));
     expect(copy).toEqual({ ...wedding, builtIn: false });
+  });
+
+  it("reads the phone's Share text, even wrapped by a share sheet or a chat app", () => {
+    const wedding = builtInPresets("ro")[0]!;
+    const shared = `Nuntă\n${serializePreset(wedding)}\n`;
+    expect(parsePresetText(shared)).toEqual({ ...wedding, builtIn: false });
+    expect(() => parsePresetText("hello")).toThrow();
+    expect(() => parsePresetText('{"format":"other"}')).toThrow();
   });
 });
 
