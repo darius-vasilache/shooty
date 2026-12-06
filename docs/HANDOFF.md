@@ -91,8 +91,9 @@ previous devices, hand-written folder templates, animated Start, Android parity)
 docs/TODO.md › "Next for the phone", with a phone-vs-computer feature table.
 
 1. Get the Live Activity working on the owner's iPhone (read You › Live Activity's reason).
-2. Sync event types between phone and computer (phone keeps its own in `state.json`; desktop in
-   settings; profile sync doesn't carry them yet).
+2. Event types now sync (2026-12-06): both apps keep them in the profile's `eventTypes` (lists
+   from earlier versions are moved in at start); a change to a built-in keeps its id, a removal
+   marker puts it back. Owner checks in docs/TODO.md.
 3. Phone: camera sync by reading the camera's screen (OCR); in/out, good/bad logs; Android test.
 4. Desktop: export choice per event type, Resolve Studio / Premiere panels with Shooty's look later;
    add-on updates without an app update.

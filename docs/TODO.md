@@ -66,6 +66,12 @@ Built and tested here (Linux, software rendering, sample files), not yet confirm
 - [ ] Windows installer: the page "Your editing programs" shows after the folder, in Romanian when the installer is; untick Premiere Pro: it doesn't appear anywhere in Shooty; tick Resolve: Workspace › Scripts › Shooty is there after the first start.
 - [ ] iPhone app on your iPhone (docs/IOS.md, `npx expo run:ios --device` on the Mac): first start, Start a wedding, put the phone in a pocket and walk around (Always location), This place, Marker, Sync a camera (photograph the code with the Canon), Stop, AirDrop the report to the computer and sort with it: places come from the phone, the camera's clock is fixed from the QR photo.
 - [ ] Phone ↔ computer sync: Sync with the other device on both; the name, character, places and cameras end up the same.
+- [ ] Event types the same on both (2026-12-06): on the computer, Settings › Sessions › Event types › Edit on Wedding, change it, Save: the list says "Built in · Changed"; Put back brings Shooty's own back. On the phone the same (Put back Shooty's version).
+- [ ] Event types travel with Sync: make one on the phone and change Festival there, Sync with the computer (both ways): both show on the computer, and the computer's changes reach the phone; delete one on one side, it goes on the other after the next sync. The QR code still reads with a few event types in it.
+- [ ] Event types you had before this update are still there on both devices (moved into the profile on the first start).
+- [ ] Computer: Event types › Paste from the phone: paste the phone's Share text (AirDrop / Notes / a chat), Add: the type shows with its places. Import from a file also opens that text saved as a .txt.
+- [ ] Computer: a usual place's radius from a shared event type survives Edit › Save. The radius moves in 25 m steps (50 m – 1 km) on both.
+- [ ] Phone event type editor: under the 4 quick layouts, write your own (tap the parts to add them), the example updates as you type; an unknown part shows the warning and Save / Start are off.
 - [ ] Sync QR at error correction L (2026-12-06): the iPhone still reads the computer's code and the webcam reads the phone's, from a normal distance; a place saved indoors with Precise Location off no longer empties the profile.
 - [ ] The camera looks on a real iPhone: pick Canon, then Sony, Nikon, Fujifilm, Panasonic in Cameras; menus, colours, fonts and the live view change, everything still works. Tell what feels off compared with your own Canon's menus.
 - [ ] iPhone: save a place during a session (the crash), with the keyboard open the field and Save stay visible; the four buttons are clear.
@@ -191,11 +197,11 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 
 ## Event types
 
-- [x] Settings › Sessions › Event types: Shooty's own (Wedding, Festival, Photo session, Corporate, Travel) and yours. Edit, duplicate (the way to change a built-in one), delete, export a `.shooty-preset` file, import one.
+- [x] Settings › Sessions › Event types: Shooty's own (Wedding, Festival, Photo session, Corporate, Travel) and yours. Edit (Shooty's own too, like on the phone: the change keeps its id, Put back restores it), duplicate, delete, export a `.shooty-preset` file, import one (a file or the phone's Share text pasted).
 - [x] Editor: name, description, usual places (with or without coordinates / a map link), radius, dwell, between places, folder layout (live example), write GPS.
 - [x] First screen: "Event type" (default none = your Settings). The session takes its name, usual places (with a position they catch files; without, they wait in the review), grouping and folder layout; a phone report's own event still wins. Kept in the project, so reopening keeps it.
 - [ ] Icon and alone / team in the editor; file names per event type.
-- [x] Same editor in the phone app (`apps/mobile/src/screens/PresetEditor.tsx`). Syncing event types between the two is still to do (see "Next for the phone").
+- [x] Same editor in the phone app (`apps/mobile/src/screens/PresetEditor.tsx`). Both keep event types in the profile, so Sync carries them (2026-12-06).
 - [ ] PC → phone, offline: "Send to phone" shows a QR code with the preset; the phone scans it. Phone → PC: a report already carries its event; offer "Save as event type".
 
 ## Feedback from the first real test (Canon EOS R, 132 photos, Windows)
@@ -317,14 +323,14 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [x] Live Activity on the Lock Screen and in the Dynamic Island while recording (REC, event, running time, counts) with Marker and This place buttons (expo-widgets; real build, iOS 16.2+, buttons iOS 17+).
 - [x] Android set up (background location notification, adaptive icon, APK builds): docs/ANDROID.md.
 - [x] Tabs along the bottom in every look (same place everywhere), each look's header on top (page numbers, centred title, ‹ 1/2 ›…); the page's main action (Start) fixed above the tabs, only the list scrolls. Selection frames square and closed all round.
-- [x] Event types explained in plain words from their settings (usual places, radius, when a stop counts, between places, folders, GPS) and editable on the phone: name, description, usual places, radius and stop time with − / +, between places, folder layout, GPS; Shooty's own can be changed and put back; new ones. (Phone only for now; syncing them with the computer is to do.)
+- [x] Event types explained in plain words from their settings (usual places, radius, when a stop counts, between places, folders, GPS) and editable on the phone: name, description, usual places, radius and stop time with − / +, between places, folder layout, GPS; Shooty's own can be changed and put back; new ones. They sync with the computer (in the profile).
 - [x] Saving a place: a sheet that follows the GPS live (± m) and saves only a precise fix (or a rough one after 15 s, marked); old last-known positions no longer used.
 - [x] You › Live Activity: whether this build can show one, and iOS's reason if it didn't start.
 - [x] Phone menus: the same pages in every look (6 rows a page, from data), swipe left / right between pages, page numbers in every header; marks drawn as icons (no ✓ × characters); controls that did nothing removed (Sony ? / MENU, page dots, Fujifilm BACK / SET); tab bar aligned with the content; Sync tab opens Sync directly; main camera marked with an icon (no cut words).
 - [x] Session: menu button (the app's menu while recording goes on; Start becomes "Back to recording"); Stop offers Pause; a paused session shows PAUSE and a Resume button, no places noted meanwhile.
 - [x] Event type editor: radius and stop time coloured from white to the accent by size; glass back button; Share (the .shooty-preset text through the share sheet).
 - [x] Lists dismiss the keyboard by dragging (interactive, like WhatsApp) in the menus, setup and editor.
-- [ ] Sync event types between phone and computer.
+- [x] Sync event types between phone and computer: `eventTypes` in the profile (per-item time, removal markers, merged like places); a change to a built-in keeps its id, a removal marker puts it back on both.
 
 - [x] Pages slide side by side while swiping (a horizontal pager, like posts); Cameras moved from its own tab into You; reports have a Send button of their own and a hold menu (Send, Rename, Delete).
 
@@ -346,7 +352,7 @@ A place is stored as name + latitude + longitude + radius. An address is only an
 - [ ] **Backup and export settings** like the desktop (profile, event types, the phone's reports): one file out, one file in.
 - [ ] **Import reports** from other devices (a team member's `.shooty`), and **continue an existing report** (reopen a stopped one and keep adding).
 - [ ] **Previously connected devices** in Sync (the computers this phone synced with, last time) so syncing again is one tap.
-- [ ] **Folder structure written by hand** with tokens, like the desktop's template field (now four fixed choices).
+- [x] **Folder structure written by hand** with tokens, like the desktop's template field (the four layouts stay as quick choices above it, live example).
 - [ ] **Delete / hide built-in event types** from the list; import a shared `.shooty-preset` on the phone.
 - [ ] **Animated Start button** (phone and desktop): a red pixel gradient moving across inside the button, off with reduced motion.
 - [ ] **Keyboard**: check every field rises with the keyboard and goes back down (Setup name / member / place, Places capture sheet, Session place name, Preset editor); the native interactive dismiss is on for lists.
@@ -361,8 +367,9 @@ Fixed:
 
 Still to align:
 - [ ] Main camera: the phone takes the first brand as the main camera, the computer keeps brands in click order. Add an explicit main brand to the profile.
-- [ ] Event types: the phone edits Shooty's own (same id), the computer only duplicates them; the computer's editor drops a usual place's radius on save; the phone has 4 fixed folder templates; radius step 50 vs 25; the phone's Share text can't be imported on the computer (paste).
-- [ ] Session defaults written twice (`apps/mobile/src/presets.ts` `DEFAULTS` and `apps/desktop/src/main/settings.ts` `DEFAULT_SESSION`): move to core. Same for file name cleaning (`store.ts`, desktop `index.ts`, core `sanitizeSegment`).
+- [x] Event types: the computer now edits Shooty's own like the phone (same id, Put back); its editor keeps a usual place's radius; the phone has a free template with tokens next to the 4 quick ones; both step the radius by 25 m (50 m – 1 km, `PRESET_RADIUS` in core); the computer imports the phone's Share text (paste, or the text as a file).
+- [x] Session defaults in one place: core's `SESSION_DEFAULTS`, used by the phone's explanations and editor and the computer's settings.
+- [ ] File name cleaning written three times (`store.ts`, desktop `index.ts`, core `sanitizeSegment`).
 - [ ] Profile from the other device: the phone asks "Combine / Use this one instead", the computer always combines; a report carrying a profile is only read through Sync › Open file, not when it's added in Setup. Add `profile` to the report schema (today the phone adds it and the computer reads it ad hoc).
 - [ ] Animations Full / Reduced exists only on the computer; the phone follows the system setting, and only for the character.
 - [ ] Phone formats dates, numbers and coordinates by hand (`"ro-RO"` / `toFixed(4)`): use core's `INTL_TAG` and move `formatPosition` to core.
@@ -375,14 +382,14 @@ Still to align:
 |---|---|---|
 | Show own profile as QR | yes (Sync › Show my code) | yes (Settings › General › Sync with the other device › Send) |
 | Scan the other's QR | yes (camera) | yes (webcam, or a file / pasted code) |
-| Event types: edit | yes (phone only) | yes (Settings › Sessions) |
-| Event types: share | share sheet (text) | `.shooty-preset` file export / import |
-| Event types sync between them | no | no |
+| Event types: edit (Shooty's own too, put back) | yes | yes (Settings › Sessions) |
+| Event types: share | share sheet (text) | `.shooty-preset` file export / import, paste the phone's text |
+| Event types sync between them | yes (in the profile) | yes (in the profile) |
 | Saved places | add here (GPS), remove | add by coordinates / map, rename, move, remove |
 | Camera nicknames / owners | view | edit |
 | Backup / export all settings | no | profile export (file), storage folders |
 | Character editor | rows (tap to change) | full editor + code copy / paste |
-| Folder / file name templates | 4 fixed choices in event types | free templates with tokens |
+| Folder / file name templates | 4 quick choices + free folder template in event types | free templates with tokens |
 | Clock sync | shows the QR | reads it from photos |
 | Reports | makes them | reads them |
 
