@@ -1,6 +1,7 @@
 import {
   describeReason,
   describeWarning,
+  distanceMeters,
   formatLocalDate,
   isValidTemplate,
   organize,
@@ -19,7 +20,8 @@ import { COLOR_LABELS, type ApplyRequest, type Marks, type ScanResult, type Scan
 import { formatOffset, formatTimeRange, keys, shortPath } from "../format";
 import { useI18n } from "../i18n";
 import { Button, ContextMenu, Icon, Menu, Modal, ProgressLine, Reveal, Segmented, Select, Slider, TextAction, Toggle, useCountUp, type MenuItem } from "../ui";
-import { AddPlace, type NewPlace } from "./AddPlace";
+import { AddPlace, formatPosition, type NewPlace } from "./AddPlace";
+import { NewCamera } from "./NewCamera";
 import { activeShooters, operatorLabel, type OperatorDraft } from "./Setup";
 
 const KIND_LABEL: Record<GroupKind, MessageKey> = {
@@ -104,7 +106,13 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   const [contextAt, setContextAt] = useState<{ x: number; y: number } | null>(null);
   // A copied location: the place it belongs to and, if known, the exact position.
   const [clipboard, setClipboard] = useState<{ groupId: string; position?: LatLon; fileName: string } | null>(null);
-  const [pastedGps, setPastedGps] = useState<Record<string, LatLon>>({});
+  // Positions given by hand (pasted or typed); written into photos that have none.
+  const [handGps, setHandGps] = useState<Record<string, LatLon>>({});
+  const [locating, setLocating] = useState<{ ids: string[]; key: number } | null>(null);
+  // Files put on another camera by hand (file → camera key), and cameras the user named.
+  const [cameraMoves, setCameraMoves] = useState<Record<string, string>>({});
+  const [extraCameras, setExtraCameras] = useState<Array<{ key: string; name: string }>>([]);
+  const [namingCamera, setNamingCamera] = useState<string[] | null>(null);
   const stageRef = useRef<HTMLElement>(null);
   // Two full rows of tiles per place, whatever the window width: the last slot is "+N files".
   const [columns, setColumns] = useState(4);
@@ -124,13 +132,49 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   const PREVIEW = columns * 2 - 1;
   const sectionRefs = useRef(new Map<string, HTMLElement>());
 
-  const media = useMemo(() => new Map(scan.media.map((m) => [m.id, m])), [scan.media]);
+  // Every camera body in the session: its name, its clocks, and whether it's a phone.
+  const bodies = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; clocks: Set<string>; phone: boolean }>();
+    for (const m of scan.media) {
+      const key = bodyOf(m.clock);
+      const body = map.get(key) ?? { key, label: m.cameraLabel, clocks: new Set<string>(), phone: true };
+      body.clocks.add(m.clock);
+      if (!m.trustedClock) body.phone = false;
+      map.set(key, body);
+    }
+    for (const c of extraCameras) map.set(c.key, { key: c.key, label: c.name, clocks: new Set(), phone: false });
+    return map;
+  }, [scan.media, extraCameras]);
+
+  // The files as the plan sees them. A file put on another camera follows that camera's clock (its
+  // synced one, when it has one for this kind of time), so its time and place change at once.
+  const sessionMedia = useMemo(() => {
+    if (!Object.keys(cameraMoves).length) return scan.media;
+    const synced = new Set(scan.syncs.map((s) => s.clock));
+    return scan.media.map((m): ScannedMedia => {
+      const body = cameraMoves[m.id] ? bodies.get(cameraMoves[m.id]!) : undefined;
+      if (!body) return m;
+      const own = `${body.key}:${m.kind}:${m.timeBasis}`;
+      const sameBasis = [...body.clocks].filter((c) => c.endsWith(`:${m.timeBasis}`));
+      const clock = sameBasis.find((c) => c === own && synced.has(c)) ?? sameBasis.find((c) => synced.has(c)) ?? own;
+      const { trustedClock: _own, ...rest } = m;
+      return { ...rest, clock, cameraLabel: body.label, ...(body.phone && m.timeBasis === "utc" ? { trustedClock: true } : {}) };
+    });
+  }, [scan.media, scan.syncs, cameraMoves, bodies]);
+
+  const scanned = useMemo(() => new Map(scan.media.map((m) => [m.id, m])), [scan.media]);
+  const media = useMemo(() => new Map(sessionMedia.map((m) => [m.id, m])), [sessionMedia]);
+  const cameraCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of sessionMedia) counts.set(bodyOf(m.clock), (counts.get(bodyOf(m.clock)) ?? 0) + 1);
+    return counts;
+  }, [sessionMedia]);
 
   const plan: Plan = useMemo(
     () =>
       organize({
         operators: operators.filter((o) => o.folders.length).map((o) => ({ id: o.id, name: o.name, reports: reports[o.id] ?? [] })),
-        media: scan.media,
+        media: sessionMedia,
         syncPoints: scan.syncs,
         options,
         locale,
@@ -138,7 +182,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
           p.position ? [{ id: p.id, name: p.name, origin: "manual" as const, lat: p.position.lat, lon: p.position.lon, radiusMeters: p.radiusMeters }] : [],
         ),
       }),
-    [operators, reports, scan, options, locale, userPlaces],
+    [operators, reports, scan, sessionMedia, options, locale, userPlaces],
   );
   // A user place's group: the plan's (it may have merged with a phone's place of the same name), or its own id.
   const userGroupIds = useMemo(() => new Map(userPlaces.map((p) => [plan.placeIds[p.id] ?? p.id, p])), [userPlaces, plan]);
@@ -157,7 +201,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     const why = new Map<string, CheckReason>();
     for (const a of plan.assignments) {
       const m = media.get(a.mediaId)!;
-      const own = overrides[a.mediaId];
+      // A place the user added may have merged with a phone's place of the same name: follow it there.
+      const own = overrides[a.mediaId] && overrides[a.mediaId] !== CHECK ? (plan.placeIds[overrides[a.mediaId]!] ?? overrides[a.mediaId]) : overrides[a.mediaId];
       if (own) {
         where.set(a.mediaId, own);
         if (own === CHECK) why.set(a.mediaId, "manual");
@@ -218,7 +263,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
               operator: operatorName.get(m.operatorId),
               camera: cameraName(m.cameraLabel),
             }),
-            ...((pastedGps[id] ?? a.position) && m.kind === "photo" ? { gps: pastedGps[id] ?? a.position } : {}),
+            ...((handGps[id] ?? a.position) && m.kind === "photo" ? { gps: handGps[id] ?? a.position } : {}),
             ...(marks[id] && Object.keys(marks[id]!).length ? { marks: marks[id] } : {}),
           };
         }),
@@ -229,7 +274,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     ],
     // groupName depends on names
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [places, checkIds, checkOutput, checkFolder, template, names, media, assignments, operatorName, utcOffset, marks, pastedGps],
+    [places, checkIds, checkOutput, checkFolder, template, names, media, assignments, operatorName, utcOffset, marks, handGps],
   );
 
   const placeActions = (g: (typeof places)[number]): MenuItem[] => {
@@ -269,6 +314,53 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   };
 
   const addPlace = (place: NewPlace) => setUserPlaces((list) => [...list, { ...place, id: `user-${crypto.randomUUID()}` }]);
+
+  /**
+   * Gives files a position typed or pasted by hand. With a name it's a new place; without, they
+   * join the place whose circle holds the position, or a new one named after it.
+   */
+  const setLocation = (ids: readonly string[], place: NewPlace) => {
+    const position = place.position;
+    if (!position) return;
+    let target: string | undefined;
+    if (!place.name) {
+      let nearest = Number.POSITIVE_INFINITY;
+      for (const g of places) {
+        const mine = userGroupIds.get(g.id);
+        const center = mine?.position ?? g.center;
+        if (!center) continue;
+        const d = distanceMeters(center, position);
+        if (d <= (mine?.radiusMeters ?? options.radiusMeters) && d < nearest) {
+          nearest = d;
+          target = g.id;
+        }
+      }
+    }
+    if (!target) {
+      const id = `user-${crypto.randomUUID()}`;
+      setUserPlaces((list) => [...list, { name: place.name || formatPosition(position, intlLocale), position, radiusMeters: place.radiusMeters, id }]);
+      target = id;
+    }
+    sendTo(ids, target);
+    setHandGps((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, position])) }));
+  };
+
+  /** Puts files on a camera; on the one their own metadata names, they're simply back. */
+  const moveCamera = (ids: readonly string[], key: string) =>
+    setCameraMoves((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        if (bodyOf(scanned.get(id)!.clock) === key) delete next[id];
+        else next[id] = key;
+      }
+      return next;
+    });
+
+  const createCamera = (ids: readonly string[], name: string) => {
+    const key = `new-${crypto.randomUUID()}`;
+    setExtraCameras((list) => [...list, { key, name }]);
+    moveCamera(ids, key);
+  };
 
   // Files in the order they appear on screen, for Shift ranges.
   const visualOrder = useMemo(() => [...checkIds, ...places.flatMap((g) => g.mediaIds)], [checkIds, places]);
@@ -344,7 +436,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
     if (!ids.length) return [];
     const one = ids.length === 1 ? ids[0]! : null;
     const oneFile = one ? media.get(one)! : null;
-    const onePosition = one ? (pastedGps[one] ?? assignments.get(one)?.position) : undefined;
+    const onePosition = one ? (handGps[one] ?? assignments.get(one)?.position) : undefined;
+    const movedCamera = ids.filter((id) => cameraMoves[id]);
     const rating = same(ids, (m) => m.rating ?? 0);
     const flag = same(ids, (m) => (m.pick ? "pick" : m.reject ? "reject" : "none"));
     const label = same(ids, (m) => m.label ?? "none");
@@ -354,6 +447,56 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         items: [
           ...places.map((p) => ({ label: `${String(p.seq).padStart(2, "0")} · ${groupName(p)}`, onSelect: () => sendTo(ids, p.id) })),
           { label: t("desktop.check.title"), onSelect: () => sendTo(ids, CHECK) },
+        ],
+      },
+      {
+        label: t("desktop.location.menu"),
+        items: [
+          {
+            label: t("desktop.location.copy"),
+            ...(!one
+              ? { disabled: true, hint: t("desktop.location.oneOnly") }
+              : placement.where.get(one) === CHECK && !onePosition
+                ? { disabled: true, hint: t("desktop.location.none") }
+                : {}),
+            onSelect: () => {
+              if (!one || !oneFile) return;
+              setClipboard({ groupId: placement.where.get(one)!, fileName: oneFile.fileName, ...(onePosition ? { position: onePosition } : {}) });
+            },
+          },
+          { label: t("desktop.location.set"), onSelect: () => setLocating({ ids, key: Date.now() }) },
+          clipboard
+            ? {
+                label: t("desktop.location.paste", { count: ids.length }),
+                hint: t("desktop.location.pasteHint", { file: clipboard.fileName }),
+                onSelect: () => {
+                  sendTo(ids, clipboard.groupId);
+                  if (clipboard.position) setHandGps((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, clipboard.position!])) }));
+                },
+              }
+            : { label: t("desktop.location.paste", { count: ids.length }), disabled: true, hint: t("desktop.location.nothing") },
+        ],
+      },
+      {
+        label: t("desktop.camera.menu"),
+        items: [
+          ...[...bodies.values()].map((b) => ({
+            label: cameraName(b.label),
+            hint: t("count.files", { count: cameraCounts.get(b.key) ?? 0 }),
+            checked: ids.every((id) => bodyOf(media.get(id)!.clock) === b.key),
+            onSelect: () => moveCamera(ids, b.key),
+          })),
+          { label: t("desktop.camera.new"), onSelect: () => setNamingCamera([...ids]) },
+          {
+            label: t("desktop.camera.restore"),
+            ...(movedCamera.length
+              ? one
+                ? { hint: t("desktop.camera.from", { camera: cameraName(scanned.get(one)!.cameraLabel) }) }
+                : {}
+              : { disabled: true, hint: t("desktop.camera.restoreNone") }),
+            onSelect: () =>
+              setCameraMoves((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !movedCamera.includes(id)))),
+          },
         ],
       },
       {
@@ -387,28 +530,6 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
           },
         ],
       },
-      {
-        label: t("desktop.location.copy"),
-        disabled: !one,
-        ...(one && placement.where.get(one) === CHECK && !onePosition ? { disabled: true, hint: t("desktop.location.none") } : {}),
-        onSelect: () => {
-          if (!one || !oneFile) return;
-          const groupId = placement.where.get(one)!;
-          setClipboard({ groupId, fileName: oneFile.fileName, ...(onePosition ? { position: onePosition } : {}) });
-        },
-      },
-      ...(clipboard
-        ? [
-            {
-              label: t("desktop.location.paste", { count: ids.length }),
-              hint: t("desktop.location.pasteHint", { file: clipboard.fileName }),
-              onSelect: () => {
-                sendTo(ids, clipboard.groupId);
-                if (clipboard.position) setPastedGps((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, clipboard.position!])) }));
-              },
-            },
-          ]
-        : []),
       ...(one ? [{ label: t("desktop.check.reveal"), onSelect: () => void window.shooty.revealMedia(one) }] : []),
       { label: t("desktop.select.clear"), onSelect: () => setSelected(new Set()) },
     ];
@@ -430,7 +551,6 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
   // One row per camera body. Its photos and clips can keep separate clocks (and syncs) inside,
   // but people think in cameras, not clocks.
   const cameras = useMemo(() => {
-    const body = (clock: string) => clock.split(":").slice(0, -2).join(":");
     const byBody = new Map<
       string,
       {
@@ -443,8 +563,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         untrusted?: boolean;
       }
     >();
-    for (const m of scan.media) {
-      const key = body(m.clock);
+    for (const m of sessionMedia) {
+      const key = bodyOf(m.clock);
       const entry = byBody.get(key) ?? { clock: key, label: m.cameraLabel, kinds: new Set(), count: 0, operators: new Set<string>(), clocks: new Map(), untrusted: false };
       entry.count++;
       entry.kinds.add(m.kind);
@@ -464,7 +584,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       }
       return { ...c, kind: c.kinds.has("photo") ? ("photo" as const) : ("video" as const), drift: synced ? drift : null, phone: !c.untrusted };
     });
-  }, [scan, utcOffset, operatorName]);
+  }, [sessionMedia, scan.syncs, utcOffset, operatorName]);
 
   const warnings = [
     ...plan.warnings.map((w) =>
@@ -473,7 +593,7 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
         { t, locale },
         {
           operator: (id) => operatorName.get(id) ?? t("desktop.operator.default", { n: 1 }),
-          clock: (key) => cameraName(scan.media.find((m) => m.clock === key)?.cameraLabel),
+          clock: (key) => cameraName(sessionMedia.find((m) => m.clock === key)?.cameraLabel),
         },
       ),
     ),
@@ -739,7 +859,8 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
                     cameraName(m.cameraLabel),
                     clipLogs[m.id] ? t("desktop.review.logPreview", { profile: LOG_LABEL[clipLogs[m.id]!] }) : "",
                     describeReason(a.reason, { t, locale }),
-                    a.positionSource === "file" ? t("desktop.review.fileGps") : "",
+                    handGps[m.id] ? t("desktop.location.byHand") : a.positionSource === "file" ? t("desktop.review.fileGps") : "",
+                    cameraMoves[m.id] ? t("desktop.camera.byHand") : "",
                     m.timeSource === "file" ? t("desktop.fileTime") : "",
                   ]
                     .filter(Boolean)
@@ -968,6 +1089,20 @@ export function Review({ operators, scan, onBack, onApply }: Props) {
       </aside>
 
       <AddPlace open={adding} onClose={() => setAdding(false)} onAdd={addPlace} defaultRadius={options.radiusMeters} />
+      {locating && (
+        <AddPlace
+          key={locating.key}
+          open
+          onClose={() => setLocating(null)}
+          onAdd={(place) => setLocation(locating.ids, place)}
+          defaultRadius={options.radiusMeters}
+          setFor={locating.ids.length}
+          {...(locating.ids.length === 1 && (handGps[locating.ids[0]!] ?? assignments.get(locating.ids[0]!)?.position)
+            ? { initial: handGps[locating.ids[0]!] ?? assignments.get(locating.ids[0]!)!.position! }
+            : {})}
+        />
+      )}
+      <NewCamera open={namingCamera !== null} onClose={() => setNamingCamera(null)} onCreate={(name) => namingCamera && createCamera(namingCamera, name)} />
 
       <Modal open={confirming} onClose={() => setConfirming(false)} labelledBy="confirm-title">
         <h2 id="confirm-title" className="display">
@@ -1009,6 +1144,9 @@ function joinPath(folder: string, name: string): string {
   const sep = separator(folder);
   return folder.endsWith(sep) ? `${folder}${name}` : `${folder}${sep}${name}`;
 }
+
+/** The camera body a clock belongs to: "Canon EOS R6#0123:photo:naive-local" → "Canon EOS R6#0123". */
+const bodyOf = (clock: string) => clock.split(":").slice(0, -2).join(":");
 
 const LOG_LABEL: Record<NonNullable<ScannedMedia["log"]>, string> = { "canon-log3": "C-Log3", "apple-log": "Apple Log" };
 

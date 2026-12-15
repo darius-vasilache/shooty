@@ -30,9 +30,10 @@ Planned in four batches, smallest first. Each batch ships on its own and gets it
 - [x] Keyboard, as in photo editors: 0–5 stars, P pick, X reject, U clear the flag, on the focused file or the whole selection.
 
 **Batch 3: context menu, regrouped**
-- [ ] **Location ›** Copy location · Set location manually (same dialog as "Add place": coordinates or a map link, later the map) · Paste location.
-- [ ] **Camera ›** Assign to another camera (pick from the session's cameras: for files with no serial, or two bodies mixed up) · New camera… (name it; files get their own clock sync) · Back to the camera from the file. The choice changes which clock the files follow, so the times and places update at once. Ties in with "My cameras" later.
-- [ ] Keep: Move to ›, Stars ›, Pick / Reject, Label ›, Show in folder, Deselect.
+- [x] **Location ›** Copy location · Set location manually (same dialog as "Add place": coordinates or a map link, later the map) · Paste location. With a name the files make a new place; without, they join the place whose circle holds the position, or a new one named after it. The position is written into photos that have no GPS of their own (a file's own GPS is never overwritten).
+- [x] **Camera ›** the session's cameras (for files with no serial, or two bodies mixed up) · New camera… (name it; its files keep a clock of their own) · Back to the camera from the file. A file follows the new camera's clock, the synced one when there is one, so the times and places update at once. *Later:* ties in with "My cameras".
+- [x] Keep: Move to ›, Stars ›, Pick / Reject, Label ›, Show in folder, Deselect.
+- [x] Ticks in menus (current camera, stars, flag, label) were invisible; they show now, and are read out as checked.
 
 **Batch 4: previews made once, kept, managed**
 - [x] **Never make the same preview twice.** Previews used to go to a temporary folder deleted at every scan. They now stay in a lasting cache keyed by file name + size + modified time (+ preview version), not the folder, so a folder opened again, or the sorted folder after a move, loads its tiles straight away, even from the NAS. The log profile found while drawing is kept with them.

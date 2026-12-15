@@ -692,7 +692,8 @@ button:disabled {
   color: var(--fg);
 }
 
-.option[aria-selected="true"] {
+.option[aria-selected="true"],
+.option[aria-checked="true"] {
   color: var(--fg);
 }
 
@@ -701,7 +702,8 @@ button:disabled {
   opacity: 0;
 }
 
-.option[aria-selected="true"] .icon {
+.option[aria-selected="true"] .icon,
+.option[aria-checked="true"] .icon {
   opacity: 1;
 }
 

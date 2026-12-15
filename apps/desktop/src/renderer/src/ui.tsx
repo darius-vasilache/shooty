@@ -662,7 +662,8 @@ function MenuPopup({
         <div
           key={`${stack.length}-${i}`}
           id={`${id}-${i}`}
-          role="menuitem"
+          role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+          aria-checked={item.checked === undefined ? undefined : item.checked}
           aria-disabled={item.disabled || undefined}
           className={`option ${i === active ? "active" : ""} ${item.danger ? "danger" : ""} ${item.disabled ? "disabled" : ""}`}
           onPointerEnter={() => setActive(i)}
